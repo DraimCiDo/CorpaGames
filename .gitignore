@@ -11,8 +11,8 @@ CMakeUserPresets.json
 libs/
 
 # Accidental colcon workspace junk (ROS tooling) - not used by Arachnel
-install/
-log/
+/install/
+/log/
 
 # Local IDE
 .vscode/
