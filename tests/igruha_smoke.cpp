@@ -1,0 +1,56 @@
+#include "plugin_interface.h"
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QLibrary>
+#include <QTemporaryDir>
+using namespace arachnel::core;
+namespace {
+bool write(const QString& path, const QByteArray& data)
+{
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+}
+}
+int main(int argc, char** argv)
+{
+    QTemporaryDir tmp;
+    qputenv("XDG_DATA_HOME", tmp.path().toUtf8());
+    QCoreApplication app(argc, argv);
+    app.setApplicationName("corpagames-igruha-test");
+    if (argc != 2 || !tmp.isValid()) return 1;
+    QLibrary lib(QString::fromLocal8Bit(argv[1]));
+    using Create = ISourcePlugin* (*)(const char*);
+    using Destroy = void (*)(ISourcePlugin*);
+    auto create = reinterpret_cast<Create>(lib.resolve("arachnel_plugin_create"));
+    auto destroy = reinterpret_cast<Destroy>(lib.resolve("arachnel_plugin_destroy"));
+    if (!create || !destroy) return 2;
+    const QString root = tmp.path() + "/plugin";
+    if (!write(root + "/games-arachnel.json", R"({"entries":[{"id":"igruha-17934","title":"Hela: of Mice & Magic","installKind":1,"version":"","uploadDate":"2026-12-01T17:39:40+02:00","sourcePageUrl":"https://itorrents-igruha.org/17934-hela.html","uris":[]}]})")) return 3;
+    auto* p = create(root.toUtf8().constData());
+    bool ok = p && p->id() == "igruha" && p->capabilities().contains("resolve_download");
+    if (ok) {
+        const auto rows = p->catalog();
+        ok = rows.size() == 1 && rows.first().sourceId == "igruha"
+            && rows.first().installKind == InstallKind::Installer && rows.first().version.isEmpty()
+            && p->search("hela").size() == 1;
+    }
+    const auto download = tmp.path() + "/download";
+    ok = ok && write(download + "/Hela.exe", "MZ-fixture");
+    if (ok) {
+        InstallContext ctx;
+        ctx.downloadPath = download;
+        ctx.targetPath = tmp.path() + "/installed";
+        ctx.installKind = InstallKind::PortableArchive;
+        const auto result = p->installFromDownload(ctx);
+        ok = result.success && QFileInfo::exists(result.installPath + "/Hela.exe");
+        LibraryGame game; game.installPath = result.installPath;
+        const auto launch = p->launchInfo(game);
+        ok = ok && QFileInfo(launch.executable).fileName() == "Hela.exe"
+            && !launch.environmentExtras.contains("SteamAppId") && launch.wineDllOverrides.isEmpty();
+    }
+    destroy(p);
+    return ok ? 0 : 4;
+}

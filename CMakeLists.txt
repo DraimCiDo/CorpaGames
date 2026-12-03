@@ -207,16 +207,19 @@ else()
 endif()
 
 include(CTest)
-option(CORPAGAMES_BUILD_SOURCES "Build the FreeTP and Online-Fix source plugins" ON)
+option(CORPAGAMES_BUILD_SOURCES "Build the bundled game source plugins" ON)
 if(CORPAGAMES_BUILD_SOURCES)
     set(ARACHNEL_SDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
     add_subdirectory(sources/freetp)
     add_subdirectory(sources/onlinefix)
+    add_subdirectory(sources/igruha)
     add_custom_target(corpagames_source_bundles
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_BINARY_DIR}/sources/freetp/plugin-bundle" "${CMAKE_BINARY_DIR}/plugins/freetp"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${CMAKE_BINARY_DIR}/sources/onlinefix/plugin-bundle" "${CMAKE_BINARY_DIR}/plugins/online-fix"
-        DEPENDS freetp_plugin onlinefix_plugin)
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_BINARY_DIR}/sources/igruha/plugin-bundle" "${CMAKE_BINARY_DIR}/plugins/igruha"
+        DEPENDS freetp_plugin onlinefix_plugin igruha_plugin)
     add_dependencies(arachnel_app corpagames_source_bundles)
 endif()

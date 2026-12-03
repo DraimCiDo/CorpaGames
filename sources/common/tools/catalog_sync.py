@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE if (HERE / 'catalog.py').exists() else HERE.parents[1] / 'onlinefix' / 'tools'))
 import catalog
+import igruha
 
 FREETP_FEED = 'https://gitlab.com/BadKiko/freetp-hydra-link/-/raw/main/games-arachnel.json?ref_type=heads'
 ONLINEFIX_FEED = 'https://raw.githubusercontent.com/ArnamentGames/HydraLinks/main/onlinefix.json'
@@ -217,6 +218,18 @@ def sync(source, output, force=False, max_items=None):
             errors.append({'stage': 'feed', 'error': str(error)})
         save()
         urls = discover_freetp()
+    elif source == 'igruha':
+        discovered = igruha.discover()
+        for url, row in discovered.items():
+            entries[url] = row
+        state['entries'] = {url: entries[url] for url in discovered}
+        entries = state['entries']
+        state['lastComplete'] = time.time()
+        status.update(phase='complete', discovered=len(discovered), checked=len(discovered),
+                      completedAt=datetime.now(timezone.utc).isoformat())
+        save()
+        print(json.dumps(dict(status, entries=len(entries))), flush=True)
+        return
     else:
         urls = discover_onlinefix()
     if source == 'online-fix':
@@ -295,7 +308,7 @@ def sync(source, output, force=False, max_items=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', choices=['freetp', 'online-fix'], required=True)
+    parser.add_argument('--source', choices=['freetp', 'online-fix', 'igruha'], required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--force', action='store_true')
     parser.add_argument('--article')
@@ -304,7 +317,8 @@ def main():
     args = parser.parse_args()
     if args.article:
         previous = read_json(args.previous, {}).get('entries', [{}])[0] if args.previous else None
-        row = (catalog.read_article(args.article) if args.source == 'online-fix'
+        row = (igruha.read_article(args.article, previous) if args.source == 'igruha'
+               else catalog.read_article(args.article) if args.source == 'online-fix'
                else freetp_article(args.article, previous))
         atomic_json(args.output, {'entries': [row]})
         return

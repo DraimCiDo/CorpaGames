@@ -1,6 +1,6 @@
 # CorpaGames
 
-A Linux / Steam Deck game launcher based on [Arachnel](https://github.com/BadKiko/Arachnel), with FreeTP and Online-Fix source plugins built from the same SDK as the application.
+A Linux / Steam Deck game launcher based on [Arachnel](https://github.com/BadKiko/Arachnel), with FreeTP, Online-Fix and Igruha source plugins built from the same SDK as the application.
 
 This is an initial implementation, not a verified multiplayer release. Full catalog indexing, matching, source selection, native plugin loading, archive installation and runtime selection have automated checks. A successful process launch does not prove that multiplayer works; each game still needs a two-client lobby test on the target device.
 
@@ -30,13 +30,13 @@ Install `build-onlinefix/dist/online-fix.arach` through Settings → Plugins →
 
 ## Full catalogs and automatic updates
 
-Both plugins bundle complete source snapshots: 3,186 FreeTP entries and 2,069 Online-Fix entries in the current snapshot. Updates run incrementally in the background every six hours. Old data stays available during refresh and offline; changed snapshots appear without restarting the app.
+The plugins bundle full source snapshots: 3,186 FreeTP entries, 2,069 Online-Fix entries and 25,280 Igruha sitemap entries. Igruha includes announcement pages, so its indexed count is not a count of downloadable releases. Updates run incrementally in the background every six hours. Old data stays available during refresh and offline; changed snapshots appear without restarting the app.
 
 Matching games appear as one card with a source count. The installation panel lets you switch sources and shows version, update date and size. The most recently updated source is selected by default; version and automatic download availability break ties. The chosen source keeps its own download and installation pipeline.
 
-Online-Fix resolves current public torrent links when Install is pressed, including games without a cached magnet. FreeTP links requiring browser verification have an Open download page action. Browser sign-in, CAPTCHA and hoster-only downloads are not automated.
+Online-Fix resolves current public torrent links when Install is pressed, including games without a cached magnet. Igruha resolves its primary public torrent through the source download page and uses the repack/portable installer. FreeTP links requiring browser verification have an Open download page action. Browser sign-in, CAPTCHA and hoster-only downloads are not automated.
 
-See [coverage, update behavior and matching rules](docs/FULL_CATALOGS.md). The larger Steam catalog from Arachnel is a separate source, not part of these two sites.
+See [coverage, update behavior and matching rules](docs/FULL_CATALOGS.md). The larger Steam catalog from Arachnel is a separate source, not part of these sites.
 
 ## Proton and multiplayer
 

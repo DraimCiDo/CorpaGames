@@ -43,17 +43,28 @@ int main(int argc, char** argv)
         return 7;
     if (catalogOfferPreferred(browser, newest))
         return 8;
-    if (argc == 3) {
+    if (argc >= 3) {
         QFile ftFile(QString::fromLocal8Bit(argv[1])), ofFile(QString::fromLocal8Bit(argv[2]));
         if (!ftFile.open(QIODevice::ReadOnly) || !ofFile.open(QIODevice::ReadOnly))
             return 10;
-        auto real = mergeCatalogOffers({{"freetp", parseCatalogFeed(ftFile.readAll(), "freetp")},
-            {"online-fix", parseCatalogFeed(ofFile.readAll(), "online-fix")}}, {"freetp", "online-fix"}, {"online-fix"});
+        QHash<QString, QVector<CatalogEntry>> sourceRows{
+            {"freetp", parseCatalogFeed(ftFile.readAll(), "freetp")},
+            {"online-fix", parseCatalogFeed(ofFile.readAll(), "online-fix")}};
+        QStringList active{"freetp", "online-fix"};
+        if (argc == 4) {
+            QFile igFile(QString::fromLocal8Bit(argv[3]));
+            if (!igFile.open(QIODevice::ReadOnly)) return 12;
+            sourceRows.insert("igruha", parseCatalogFeed(igFile.readAll(), "igruha"));
+            active.append("igruha");
+        }
+        auto real = mergeCatalogOffers(sourceRows, active, {"online-fix", "igruha"});
         const auto group = real.entryIdToOfferGroup.value("freetp-7434");
         const auto rows = real.installOffers.value(group);
         if (group.isEmpty() || group != real.entryIdToOfferGroup.value("online-fix-18315")
-            || rows.size() != 2 || rows.first().sourceId != "online-fix")
+            || rows.size() != (argc == 4 ? 3 : 2) || rows.first().sourceId != "online-fix")
             return 11;
+        if (argc == 4 && group != real.entryIdToOfferGroup.value("igruha-17934")) return 13;
+        printf("Hela offers: %lld\n", static_cast<long long>(rows.size()));
         printf("Live Hela source selection: %s %s\n", qPrintable(rows.first().sourceId), qPrintable(rows.first().version));
         printf("Unified full catalog: %lld cards; %lld multi-source games\n", static_cast<long long>(real.merged.size()), static_cast<long long>(real.installOffers.size()));
     }

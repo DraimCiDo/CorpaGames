@@ -4,6 +4,7 @@ Implemented:
 
 - Arachnel application base with a separate CorpaGames settings identity and fork-specific update/crash-report URLs.
 - FreeTP plugin vendored and built against the application's SDK.
+- Igruha API v4 native plugin with a 25,280-entry sitemap snapshot, six-hour updates, on-demand public torrent resolution and shared repack/portable installation.
 - Online-Fix API v4 native plugin with a full source index, lazy public torrent resolution, incremental background refresh and offline snapshots.
 - Complete FreeTP sitemap reconciliation, conservative cross-source grouping, source selection and freshness recommendations. See FULL_CATALOGS.md.
 - Password-protected portable installation with first-volume selection, path/link validation, staging and replacement rollback.

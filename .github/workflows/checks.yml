@@ -23,7 +23,15 @@ jobs:
           cmake --build build-onlinefix -j2
           ctest --test-dir build-onlinefix --output-on-failure
           build-onlinefix/catalog_offers catalogs/freetp.json catalogs/online-fix.json
+      - name: Build native Igruha plugin
+        run: |
+          cmake -S sources/igruha -B build-igruha -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-igruha -j2
+          ctest --test-dir build-igruha --output-on-failure
+          build-onlinefix/catalog_offers catalogs/freetp.json catalogs/online-fix.json catalogs/igruha.json
       - uses: actions/upload-artifact@v4
         with:
           name: online-fix-linux-qt6.8
-          path: build-onlinefix/dist/online-fix.arach
+          path: |
+            build-onlinefix/dist/online-fix.arach
+            build-igruha/dist/igruha.arach

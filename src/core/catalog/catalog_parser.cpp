@@ -180,8 +180,6 @@ CatalogEntry parseRyuuEntryObject(const QJsonObject& obj, const QString& sourceI
         entry.sizeLabel = obj.value(QStringLiteral("fileSize")).toString();
     entry.uploadDate = obj.value(QStringLiteral("uploadDate")).toString();
     entry.version = obj.value(QStringLiteral("version")).toString();
-    if (entry.version.isEmpty() && !entry.uploadDate.isEmpty())
-        entry.version = entry.uploadDate.left(10);
     entry.itemKind = CatalogItemKind::Game;
     entry.metadataPending = false;
     entry.hasWorkshop = obj.value(QStringLiteral("hasWorkshop")).toBool(false);
