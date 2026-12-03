@@ -161,6 +161,11 @@ QStringList PluginHost::pluginSearchRoots()
     if (!roots.contains(sidecar, Qt::CaseInsensitive))
         roots << sidecar;
 
+    if (!qEnvironmentVariableIsEmpty("CORPAGAMES_APPDIR")) {
+        roots.removeAll(sidecar);
+        roots.prepend(sidecar);
+    }
+
     return roots;
 }
 

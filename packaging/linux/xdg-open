@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+for name in PATH LD_LIBRARY_PATH LD_PRELOAD QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QML_IMPORT_PATH QML2_IMPORT_PATH SSL_CERT_FILE SSL_CERT_DIR PYTHONHOME PYTHONPATH QT_QPA_PLATFORM; do
+    eval "value=\${CORPAGAMES_HOST_${name}-}"
+    if [ -n "$value" ]; then export "$name=$value"; else unset "$name"; fi
+done
+exec /usr/bin/xdg-open "$@"

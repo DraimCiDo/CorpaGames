@@ -1,4 +1,5 @@
 #include "launch_resolver.h"
+#include "appimage_environment.h"
 
 #include "file_utils.h"
 #include "install_heuristics.h"
@@ -54,6 +55,7 @@ QProcessEnvironment buildProtonEnvironment(const QString& gameId, const QString&
                                            ProtonManager& manager)
 {
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    restoreAppImageHostEnvironment(env);
     // Host Steam / NixOS sessions often inject steam-runtime into LD_LIBRARY_PATH.
     // That breaks /usr/bin/env (ATTR_1.3) and unrelated host tools. Keep a clean
     // baseline; Proton and optional run.sh set up what they need themselves.
@@ -238,6 +240,7 @@ ResolvedLaunch resolveLaunch(const LaunchInfo& pluginInfo, const LibraryGame& ga
     resolved.arguments = pluginInfo.argumentsPrefix + arguments;
     resolved.workingDirectory = workDir;
     resolved.environment = QProcessEnvironment::systemEnvironment();
+    restoreAppImageHostEnvironment(resolved.environment);
     resolved.environment.remove(QStringLiteral("LD_PRELOAD"));
     for (auto it = pluginInfo.environmentExtras.constBegin();
          it != pluginInfo.environmentExtras.constEnd(); ++it) {

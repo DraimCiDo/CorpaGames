@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+unset LD_LIBRARY_PATH LD_PRELOAD PYTHONHOME PYTHONPATH
+export SSL_CERT_FILE="${SSL_CERT_FILE:-$prefix/share/corpagames/ca-certificates.crt}"
+exec "$prefix/python/bin/python3" -E -s "$@"

@@ -1,4 +1,5 @@
 #include "windows_runner.h"
+#include "appimage_environment.h"
 
 #include "proton_manager.h"
 
@@ -248,6 +249,7 @@ bool runWindowsProgramAndWait(const QString& program, const QStringList& argumen
     }
 
     QProcessEnvironment qenv = QProcessEnvironment::systemEnvironment();
+    restoreAppImageHostEnvironment(qenv);
     // Steam-runtime on LD_LIBRARY_PATH breaks /usr/bin/env in the Proton script.
     qenv.remove(QStringLiteral("LD_LIBRARY_PATH"));
     qenv.remove(QStringLiteral("STEAM_RUNTIME"));
