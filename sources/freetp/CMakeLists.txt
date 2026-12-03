@@ -51,7 +51,8 @@ add_library(freetp_plugin SHARED
     src/plugin_entry.cpp
 )
 
-target_include_directories(freetp_plugin PRIVATE src)
+target_sources(freetp_plugin PRIVATE ../common/src/catalog_process_cache.cpp)
+target_include_directories(freetp_plugin PRIVATE ../common/src src)
 # start-group: Linux ar is single-pass; windows_runner needs ProtonManager from the same .a
 if(UNIX AND NOT APPLE)
     target_link_libraries(freetp_plugin PRIVATE
@@ -96,6 +97,19 @@ set(_FREETP_ARACH "${CMAKE_CURRENT_BINARY_DIR}/dist/freetp.arach")
 set(_FREETP_ARACH_STAGING "${CMAKE_CURRENT_BINARY_DIR}/_staging_freetp_arach/freetp")
 
 arachnel_stage_plugin_bundle(freetp_plugin freetp "${_PLUGIN_BUNDLE_DIR}")
+add_custom_command(TARGET freetp_plugin POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_PLUGIN_BUNDLE_DIR}/tools"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/../common/tools" "${_PLUGIN_BUNDLE_DIR}/tools"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../onlinefix/tools/catalog.py" "${_PLUGIN_BUNDLE_DIR}/tools/catalog.py")
+file(GLOB _catalog_scripts CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../common/tools/*.py"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../onlinefix/tools/*.py")
+set_property(TARGET freetp_plugin APPEND PROPERTY LINK_DEPENDS ${_catalog_scripts})
+if(EXISTS "${ARACHNEL_SDK_DIR}/catalogs/freetp.json")
+    set_property(TARGET freetp_plugin APPEND PROPERTY LINK_DEPENDS "${ARACHNEL_SDK_DIR}/catalogs/freetp.json")
+    add_custom_command(TARGET freetp_plugin POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARACHNEL_SDK_DIR}/catalogs/freetp.json" "${_PLUGIN_BUNDLE_DIR}/games-arachnel.json")
+endif()
 
 add_custom_command(TARGET freetp_plugin POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/_staging_freetp_arach"

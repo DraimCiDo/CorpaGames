@@ -68,3 +68,8 @@ __pycache__/
 # CorpaGames local source builds
 build-*/
 !sources/freetp/
+
+# Catalog sync checkpoints are local; only distributable snapshots belong in Git.
+/catalogs/*.lock
+/catalogs/*.state.json
+/catalogs/*.status.json

@@ -1,3 +1,5 @@
+#include <QCoreApplication>
+#include "catalog_process_cache.h"
 #include "onlinefix_plugin.h"
 #include "catalog_parser.h"
 #include "install_heuristics.h"
@@ -22,35 +24,14 @@ QString cachePath()
 OnlineFixPlugin::OnlineFixPlugin(QString root) : m_root(std::move(root)), m_backend(m_root) {}
 QStringList OnlineFixPlugin::capabilities() const
 {
-    return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"), QStringLiteral("launch")};
+    return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"), QStringLiteral("launch"), QStringLiteral("background_catalog"), QStringLiteral("resolve_download")};
 }
 QVector<CatalogEntry> OnlineFixPlugin::catalog() const
 {
-    if (m_loaded.isValid() && m_loaded.secsTo(QDateTime::currentDateTime()) < 21600)
-        return m_catalog;
-    const QString path = cachePath();
-    const QFileInfo cached(path);
-    if (m_refreshRequested || !cached.exists() || cached.lastModified().secsTo(QDateTime::currentDateTime()) > 21600) {
-        QProcess process;
-        process.start(QStringLiteral("python3"), {m_root + QStringLiteral("/tools/catalog.py"),
-                      QStringLiteral("--output"), path});
-        if (!process.waitForFinished(90000)) {
-            process.kill();
-            process.waitForFinished(3000);
-        }
-        if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
-            qWarning().noquote() << "Online-Fix catalog refresh failed:" << process.readAllStandardError();
-    }
+    const auto bytes = readSourceCatalog(m_root, id(), m_refreshRequested);
     m_refreshRequested = false;
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        file.setFileName(m_root + QStringLiteral("/games-arachnel.json"));
-    if (!file.isOpen() && !file.open(QIODevice::ReadOnly))
-        return m_catalog;
-    if (file.isOpen())
-        m_catalog = parseCatalogFeed(file.readAll(), id());
-    if (!m_catalog.isEmpty())
-        m_loaded = QDateTime::currentDateTime();
+    if (!bytes.isEmpty())
+        m_catalog = parseCatalogFeed(bytes, id());
     return m_catalog;
 }
 QVector<CatalogEntry> OnlineFixPlugin::search(const QString& query) const
@@ -74,13 +55,13 @@ InstallResult OnlineFixPlugin::installFromDownload(const InstallContext& ctx) co
     QProcess process;
     process.start(QStringLiteral("python3"), {m_root + QStringLiteral("/tools/install.py"), ctx.downloadPath, ctx.targetPath});
     if (!process.waitForStarted(15000)) {
-        result.error = QStringLiteral("Python 3 is required to install Online-Fix games");
+        result.error = QCoreApplication::translate("Core", "Python 3 is required to install Online-Fix games");
         return result;
     }
     if (!process.waitForFinished(7200000)) {
         process.kill();
         process.waitForFinished(3000);
-        result.error = QStringLiteral("Online-Fix extraction timed out; inspect the installation directory before retrying");
+        result.error = QCoreApplication::translate("Core", "Online-Fix extraction timed out; inspect the installation directory before retrying");
         return result;
     }
     result.success = process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
@@ -133,4 +114,9 @@ void OnlineFixPlugin::resetCatalogCache()
     m_catalog.clear();
     m_refreshRequested = true;
 }
+}
+
+arachnel::core::CatalogEntry corpagames::OnlineFixPlugin::resolveDownload(const arachnel::core::CatalogEntry& entry) const
+{
+    return resolveSourceDownload(m_root, id(), entry);
 }

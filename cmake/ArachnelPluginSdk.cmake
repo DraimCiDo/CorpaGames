@@ -18,6 +18,7 @@ function(arachnel_plugin_sdk_init ARACHNEL_ROOT)
 
     set(_ARACHNEL_PLUGIN_SDK_SOURCES
         ${ARACHNEL_ROOT}/src/core/catalog/catalog_parser.cpp
+        ${ARACHNEL_ROOT}/src/core/catalog/catalog_offer_merge.cpp
         ${ARACHNEL_ROOT}/src/core/catalog/catalog_types.cpp
         ${ARACHNEL_ROOT}/src/core/catalog/catalog_genre_normalize.cpp
         ${ARACHNEL_ROOT}/src/core/install/online_fix_config.cpp

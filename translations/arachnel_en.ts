@@ -19,7 +19,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+167"/>
+        <location line="+170"/>
         <source>Settings</source>
         <translation type="unfinished">Settings</translation>
     </message>
@@ -83,12 +83,7 @@
 <context>
     <name>AppWindow</name>
     <message>
-        <location filename="../qml/app/AppWindow.qml" line="+20"/>
-        <source>Arachnel</source>
-        <translation>Arachnel</translation>
-    </message>
-    <message>
-        <location line="+254"/>
+        <location filename="../qml/app/AppWindow.qml" line="+274"/>
         <source>Library</source>
         <translation>Library</translation>
     </message>
@@ -361,11 +356,19 @@
 <context>
     <name>CatalogGameCard</name>
     <message>
-        <location filename="../qml/components/CatalogGameCard.qml" line="+66"/>
+        <location filename="../qml/components/CatalogGameCard.qml" line="+71"/>
         <location line="+2"/>
         <location line="+1"/>
         <source>playing</source>
         <translation>playing</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+6"/>
+        <source>%n source(s)</source>
+        <translation type="unfinished">
+            <numerusform>%n source</numerusform>
+            <numerusform>%n sources</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -650,25 +653,25 @@
         <translation>Torrent</translation>
     </message>
     <message>
+        <location line="+2"/>
         <location filename="../src/core/jobs/job_kind.cpp" line="+11"/>
-        <location filename="../src/core/catalog/catalog_types.cpp" line="+2"/>
         <source>Download</source>
         <translation>Download</translation>
     </message>
     <message>
-        <location filename="../src/core/install/install_kind.cpp" line="+11"/>
         <location filename="../src/core/catalog/catalog_model.cpp" line="+624"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+11"/>
         <source>Portable</source>
         <translation>Portable</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location filename="../src/core/catalog/catalog_model.cpp" line="+2"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+2"/>
         <source>Installer</source>
         <translation>Installer</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+2"/>
         <source>Bundled fix</source>
         <translation>Bundled fix</translation>
     </message>
@@ -678,8 +681,8 @@
         <translation>Separate fix</translation>
     </message>
     <message>
-        <location line="+2"/>
         <location filename="../src/core/catalog/catalog_model.cpp" line="+56"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+2"/>
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
@@ -736,13 +739,13 @@
         <translation>Installing add-on…</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+278"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+281"/>
+        <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <source>Preparing…</source>
         <translation>Preparing…</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <source>Preparing Steam…</source>
         <translation>Preparing Steam…</translation>
     </message>
@@ -825,10 +828,10 @@
     </message>
     <message>
         <location line="-165"/>
+        <location filename="../src/core/launch/launch_controller.cpp" line="+817"/>
         <location filename="../src/core/library/library_controller.cpp" line="+419"/>
         <location line="+42"/>
         <location line="+58"/>
-        <location filename="../src/core/launch/launch_controller.cpp" line="+819"/>
         <source>Couldn&apos;t update DLC unlocks.</source>
         <translation>Couldn&apos;t update DLC unlocks.</translation>
     </message>
@@ -930,20 +933,20 @@
         <translation>Cancelled</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+282"/>
+        <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <location filename="../src/core/jobs/job_status.cpp" line="+8"/>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+263"/>
         <location filename="../src/core/library/library_facade_sync.cpp" line="+233"/>
         <source>Install failed</source>
         <translation>Install failed</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+182"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+183"/>
         <source>Catalog error: %1</source>
         <translation>Catalog error: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+437"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+434"/>
         <source>Game not found for add-on</source>
         <translation>Game not found for add-on</translation>
     </message>
@@ -959,7 +962,7 @@
         <translation>Could not find game to install: %1</translation>
     </message>
     <message>
-        <location line="-457"/>
+        <location line="-454"/>
         <location line="+33"/>
         <source>Moving %1</source>
         <translation>Moving %1</translation>
@@ -975,7 +978,7 @@
         <translation>Move failed</translation>
     </message>
     <message>
-        <location line="+377"/>
+        <location line="+374"/>
         <source>Download complete - install manually</source>
         <translation>Download complete - install manually</translation>
     </message>
@@ -1035,13 +1038,13 @@
         <translation>Add-on installed: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/runtime/proton_facade.cpp" line="+34"/>
+        <location filename="../src/core/runtime/proton_facade.cpp" line="+35"/>
         <source>Preparing runtime environment…</source>
         <translation>Preparing runtime environment…</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_controller.cpp" line="+83"/>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+173"/>
+        <location filename="../src/core/library/library_controller.cpp" line="+83"/>
         <location filename="../src/core/library/library_facade_ops.cpp" line="+217"/>
         <location line="+39"/>
         <location line="+37"/>
@@ -1070,7 +1073,7 @@
         <translation>%1 update(s) available</translation>
     </message>
     <message>
-        <location filename="../src/core/runtime/proton_facade.cpp" line="+205"/>
+        <location filename="../src/core/runtime/proton_facade.cpp" line="+217"/>
         <source>Install Proton-GE in Settings → Launch before downloading games</source>
         <translation>Install Proton-GE in Settings → Launch before downloading games</translation>
     </message>
@@ -1080,7 +1083,7 @@
         <translation>Install %1 (Proton-GE) in Settings → Launch before downloading games</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-147"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-150"/>
         <source>No download link for %1</source>
         <translation>No download link for %1</translation>
     </message>
@@ -1234,8 +1237,8 @@
         <translation>Steamless is not available</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+270"/>
-        <location line="+226"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+273"/>
+        <location line="+131"/>
         <source>%1 · %2 games</source>
         <translation>%1 · %2 games</translation>
     </message>
@@ -1245,7 +1248,7 @@
         <translation>%1 sources · %2 games</translation>
     </message>
     <message>
-        <location line="+385"/>
+        <location line="+394"/>
         <source>Catalog empty or unavailable: %1</source>
         <translation>Catalog empty or unavailable: %1</translation>
     </message>
@@ -1255,7 +1258,7 @@
         <translation>No catalog URL configured for source %1</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+141"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+144"/>
         <source>Game not found: %1</source>
         <translation>Game not found: %1</translation>
     </message>
@@ -1291,7 +1294,7 @@
         <translation>Runtime install did not register in the Proton prefix: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/launch/launch_controller.cpp" line="-581"/>
+        <location filename="../src/core/launch/launch_controller.cpp" line="-578"/>
         <source>Game process started (PID %1)</source>
         <translation>Game process started (PID %1)</translation>
     </message>
@@ -1318,7 +1321,7 @@
     </message>
     <message>
         <location line="-7"/>
-        <location line="+304"/>
+        <location line="+305"/>
         <source>Online Fix quit right after launch</source>
         <translation>Online Fix quit right after launch</translation>
     </message>
@@ -1349,7 +1352,7 @@
     </message>
     <message>
         <location line="+90"/>
-        <location filename="../src/core/launch/launch_facade.cpp" line="+144"/>
+        <location filename="../src/core/launch/launch_facade.cpp" line="+150"/>
         <source>No launch has been attempted for this game yet.</source>
         <translation>No launch has been attempted for this game yet.</translation>
     </message>
@@ -1402,7 +1405,7 @@
         <translation>Executable override: %1</translation>
     </message>
     <message>
-        <location line="-576"/>
+        <location line="-577"/>
         <source>not installed</source>
         <translation>not installed</translation>
     </message>
@@ -1427,7 +1430,7 @@
         <translation>Exited quickly. If game output is empty, check Player.log in the diagnostics below.</translation>
     </message>
     <message>
-        <location line="+120"/>
+        <location line="+121"/>
         <source>Running</source>
         <translation>Running</translation>
     </message>
@@ -1492,12 +1495,7 @@
         <translation>Player.log: not found under Proton prefix yet</translation>
     </message>
     <message>
-        <location line="+241"/>
-        <source>Failed to prepare runtime (Proton/Wine)</source>
-        <translation>Failed to prepare runtime (Proton/Wine)</translation>
-    </message>
-    <message>
-        <location line="+9"/>
+        <location line="+246"/>
         <source>Steamless removed SteamStub from %1 file(s)</source>
         <translation>Steamless removed SteamStub from %1 file(s)</translation>
     </message>
@@ -1517,7 +1515,7 @@
         <translation>Ubisoft game detected - applied launcher-less Steam mode</translation>
     </message>
     <message>
-        <location line="+57"/>
+        <location line="+61"/>
         <source>Online Fix overlay detected</source>
         <translation>Online Fix overlay detected</translation>
     </message>
@@ -1592,7 +1590,7 @@
     </message>
     <message>
         <location line="+6"/>
-        <location filename="../src/core/runtime/proton_facade.cpp" line="-188"/>
+        <location filename="../src/core/runtime/proton_facade.cpp" line="-210"/>
         <source>Failed to launch game</source>
         <translation>Failed to launch game</translation>
     </message>
@@ -1607,7 +1605,7 @@
         <translation>Source &quot;%1&quot; is disabled in settings</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-247"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-266"/>
         <source>Could not resolve application data folder</source>
         <translation>Could not resolve application data folder</translation>
     </message>
@@ -1644,7 +1642,17 @@
         <translation>Catalog entry not found: %1</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+18"/>
+        <source>Checking download for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Complete the download on the source website</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>No Steam App ID for %1</source>
         <translation>No Steam App ID for %1</translation>
     </message>
@@ -1682,7 +1690,7 @@
         <translation>Update finished, but version info is incomplete. Refresh the catalog and update again if the chip stays.</translation>
     </message>
     <message>
-        <location line="-270"/>
+        <location line="-267"/>
         <source>No catalog sources enabled</source>
         <translation>No catalog sources enabled</translation>
     </message>
@@ -1805,9 +1813,9 @@
     <message>
         <location line="+190"/>
         <location line="+17"/>
-        <location filename="../src/core/launch/launch_controller.cpp" line="-270"/>
+        <location filename="../src/core/launch/launch_controller.cpp" line="-274"/>
         <location line="+6"/>
-        <location line="+260"/>
+        <location line="+264"/>
         <source>unknown error</source>
         <translation>unknown error</translation>
     </message>
@@ -1871,8 +1879,8 @@
         <location line="+17"/>
         <location filename="../src/core/launch/launch_controller.cpp" line="-633"/>
         <location line="+82"/>
-        <location line="+283"/>
-        <location line="+234"/>
+        <location line="+279"/>
+        <location line="+238"/>
         <source>Steamless: %1</source>
         <translation>Steamless: %1</translation>
     </message>
@@ -1903,15 +1911,15 @@
         <translation>Archive extraction failed (code %1)</translation>
     </message>
     <message>
-        <location line="+43"/>
         <location filename="../src/core/launch/process_launcher.cpp" line="+291"/>
+        <location filename="../src/core/plugins/plugin_host_packages.cpp" line="+43"/>
         <location filename="../src/core/runtime/windows_runner.cpp" line="+118"/>
         <location line="+108"/>
         <source>File not found: %1</source>
         <translation>File not found: %1</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location filename="../src/core/plugins/plugin_host_packages.cpp" line="+4"/>
         <source>Only .arach packages are supported</source>
         <translation>Only .arach packages are supported</translation>
     </message>
@@ -2015,7 +2023,7 @@
         <translation>%1 failed to start.</translation>
     </message>
     <message>
-        <location filename="../src/core/plugins/plugin_host_async.cpp" line="+218"/>
+        <location filename="../src/core/plugins/plugin_host_async.cpp" line="+236"/>
         <source>%1 needs a different Arachnel plugin API. Update the app or reinstall a matching plugin.</source>
         <translation>%1 needs a different Arachnel plugin API. Update the app or reinstall a matching plugin.</translation>
     </message>
@@ -2087,13 +2095,13 @@
         <translation>Arachnel %1 (pre-release) is available</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+136"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+133"/>
+        <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
         <source>Arachnel %1 is available</source>
         <translation>Arachnel %1 is available</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
         <source>Arachnel is up to date (%1)</source>
         <translation>Arachnel is up to date (%1)</translation>
     </message>
@@ -2185,7 +2193,7 @@
         <translation>Automatic installer launch is only available on Windows</translation>
     </message>
     <message>
-        <location filename="../src/core/install/online_fix_overlay.cpp" line="+708"/>
+        <location filename="../src/core/install/online_fix_overlay.cpp" line="+710"/>
         <source>Not installed</source>
         <translation>Not installed</translation>
     </message>
@@ -2261,7 +2269,7 @@
         <translation>Catalog is empty or format not recognized</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_parser.cpp" line="+482"/>
+        <location filename="../src/core/catalog/catalog_parser.cpp" line="+484"/>
         <source>Empty server response</source>
         <translation>Empty server response</translation>
     </message>
@@ -2347,14 +2355,14 @@
         <translation>Could not track installer process</translation>
     </message>
     <message>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="-298"/>
         <location filename="../src/core/library/library_controller.cpp" line="-43"/>
         <location line="+21"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-301"/>
         <source>Game removed: %1</source>
         <translation>Game removed: %1</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location filename="../src/core/library/library_controller.cpp" line="-13"/>
         <source>Removing %1...</source>
         <translation>Removing %1...</translation>
     </message>
@@ -2374,20 +2382,20 @@
         <translation>Already moving: %1</translation>
     </message>
     <message>
-        <location line="+16"/>
-        <location line="+12"/>
         <location filename="../src/core/facade/core_wiring_services.cpp" line="+76"/>
+        <location filename="../src/core/library/library_controller.cpp" line="+16"/>
+        <location line="+12"/>
         <source>Game moved: %1</source>
         <translation>Game moved: %1</translation>
     </message>
     <message>
-        <location line="-4"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-16"/>
+        <location line="-16"/>
+        <location filename="../src/core/library/library_controller.cpp" line="-4"/>
         <source>Could not move: %1</source>
         <translation>Could not move: %1</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location filename="../src/core/library/library_controller.cpp" line="+17"/>
         <source>Moving %1…</source>
         <translation>Moving %1…</translation>
     </message>
@@ -2563,9 +2571,81 @@
         <translation>steam_api repair: provided %1 next to the game executable (source: %2)</translation>
     </message>
     <message>
-        <location filename="../src/core/runtime/proton_manager.cpp" line="+511"/>
+        <location filename="../src/core/runtime/proton_manager.cpp" line="+513"/>
         <source>Normalized legacy Proton prefix marker %1 -&gt; %2 (backup: %3)</source>
         <translation>Normalized legacy Proton prefix marker %1 -&gt; %2 (backup: %3)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/runtime/runtime_dependency_service_helpers.h" line="+93"/>
+        <source>Could not write file: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Could not start installer: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Installer timed out: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Installer failed (%1): %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/core/social/social_http.h" line="+25"/>
+        <location line="+19"/>
+        <source>Can&apos;t reach the relay</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <source>Invalid or expired code</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Too many tries, wait a bit</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Relay rejected the request</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Relay TLS failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Relay timed out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Relay request failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../src/core/torrent/torrent_session_internal.h" line="+49"/>
+        <location line="+6"/>
+        <source>Torrent error %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../sources/onlinefix/src/onlinefix_plugin.cpp" line="+58"/>
+        <source>Python 3 is required to install Online-Fix games</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Online-Fix extraction timed out; inspect the installation directory before retrying</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -2667,22 +2747,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+148"/>
+        <location line="+151"/>
         <source>Discover</source>
         <translation type="unfinished">Discover</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+17"/>
+        <location line="+8"/>
         <source>All games</source>
         <translation type="unfinished">All games</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+7"/>
         <source>Refresh</source>
         <translation type="unfinished">Refresh</translation>
     </message>
     <message>
-        <location line="+249"/>
+        <location line="+317"/>
         <source>Open game</source>
         <translation type="unfinished">Open game</translation>
     </message>
@@ -2719,11 +2800,6 @@
     <message>
         <location line="+26"/>
         <source>Up next</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+79"/>
-        <source>Wheel or ↑ ↓ to browse · Enter opens · M sound</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2908,7 +2984,7 @@
 <context>
     <name>FriendCodePin</name>
     <message>
-        <location filename="../qml/components/FriendCodePin.qml" line="+23"/>
+        <location filename="../qml/components/FriendCodePin.qml" line="+27"/>
         <source>Friend code</source>
         <translation>Friend code</translation>
     </message>
@@ -2917,7 +2993,7 @@
     <name>FriendsPage</name>
     <message>
         <location filename="../qml/app/FriendsPage.qml" line="+32"/>
-        <location line="+207"/>
+        <location line="+209"/>
         <source>Friends</source>
         <translation>Friends</translation>
     </message>
@@ -2927,7 +3003,7 @@
         <translation>Offline</translation>
     </message>
     <message>
-        <location line="-292"/>
+        <location line="-294"/>
         <source>Change in settings</source>
         <translation>Change in settings</translation>
     </message>
@@ -2937,19 +3013,19 @@
         <translation>Create a friend code</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Share it with someone on another device.</source>
         <translation>Share it with someone on another device.</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+120"/>
+        <location line="+121"/>
         <source>New code</source>
         <translation>New code</translation>
     </message>
     <message>
-        <location line="-119"/>
-        <location line="+120"/>
+        <location line="-120"/>
+        <location line="+121"/>
         <source>Create code</source>
         <translation>Create code</translation>
     </message>
@@ -2964,18 +3040,18 @@
         <translation>Open</translation>
     </message>
     <message>
-        <location line="-317"/>
-        <location line="+187"/>
+        <location line="-319"/>
+        <location line="+189"/>
         <source>You appear as %1</source>
         <translation>You appear as %1</translation>
     </message>
     <message>
-        <location line="-65"/>
+        <location line="-66"/>
         <source>Add a friend</source>
         <translation>Add a friend</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>Add friend</source>
         <translation>Add friend</translation>
     </message>
@@ -2990,7 +3066,7 @@
         <translation>Online</translation>
     </message>
     <message>
-        <location line="-299"/>
+        <location line="-301"/>
         <source>Friends you add can see when you are online and which game you are playing.</source>
         <translation>Friends you add can see when you are online and which game you are playing.</translation>
     </message>
@@ -3063,18 +3139,17 @@
     </message>
     <message>
         <location line="+32"/>
-        <location line="+133"/>
         <source>Links</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="-121"/>
-        <location line="+192"/>
+        <location line="+12"/>
+        <location line="+76"/>
         <source>Share</source>
         <translation>Share</translation>
     </message>
     <message>
-        <location line="-182"/>
+        <location line="-66"/>
         <source>Source page</source>
         <translation>Source page</translation>
     </message>
@@ -3109,12 +3184,12 @@
         <translation>Launch log</translation>
     </message>
     <message>
-        <location line="+415"/>
+        <location line="+299"/>
         <source>Copy link</source>
         <translation>Copy link</translation>
     </message>
     <message>
-        <location line="-362"/>
+        <location line="-246"/>
         <source>Install failed</source>
         <translation>Install failed</translation>
     </message>
@@ -3135,55 +3210,37 @@
     </message>
     <message>
         <location line="+72"/>
-        <location line="+356"/>
         <source>Remove from favorites</source>
         <translation>Remove from favorites</translation>
     </message>
     <message>
-        <location line="-356"/>
-        <location line="+356"/>
+        <location line="+0"/>
         <source>Add to favorites</source>
         <translation>Add to favorites</translation>
     </message>
     <message>
-        <location line="-322"/>
-        <location line="+610"/>
+        <location line="+34"/>
+        <location line="+494"/>
         <source>Delete</source>
         <translation>Delete</translation>
     </message>
     <message>
-        <location line="-675"/>
+        <location line="-559"/>
         <source>Update</source>
         <translation>Update</translation>
     </message>
     <message>
         <location line="+153"/>
-        <location line="+197"/>
         <source>Description</source>
         <translation>Description</translation>
     </message>
     <message>
-        <location line="-172"/>
+        <location line="+25"/>
         <source>Description is not available yet.</source>
         <translation>Description is not available yet.</translation>
     </message>
     <message>
-        <location line="+171"/>
-        <source>Overview</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Media</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+43"/>
-        <source>Back to top</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+72"/>
+        <location line="+172"/>
         <source>Suggest to friends</source>
         <translation>Suggest to friends</translation>
     </message>
@@ -3213,7 +3270,7 @@
         <translation>Close</translation>
     </message>
     <message>
-        <location line="-517"/>
+        <location line="-401"/>
         <source>Ready to download from Steam CDN. Online Fix can be included when needed.</source>
         <translation>Ready to download from Steam CDN. Online Fix can be included when needed.</translation>
     </message>
@@ -3223,12 +3280,12 @@
         <translation>Build number of the game files. A higher number means a newer build.</translation>
     </message>
     <message>
-        <location line="+564"/>
+        <location line="+448"/>
         <source>Back</source>
         <translation>Back</translation>
     </message>
     <message>
-        <location line="-352"/>
+        <location line="-236"/>
         <source>More actions</source>
         <translation>More actions</translation>
     </message>
@@ -3236,24 +3293,34 @@
 <context>
     <name>GameDetailsMediaPreview</name>
     <message>
-        <location filename="../qml/components/GameDetailsMediaPreview.qml" line="+118"/>
+        <location filename="../qml/components/GameDetailsMediaPreview.qml" line="+149"/>
         <source>Gameplay video</source>
         <translation>Gameplay video</translation>
     </message>
     <message>
-        <location line="+158"/>
-        <location line="+203"/>
+        <location line="+153"/>
+        <source>Couldn&apos;t load the video</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Try again</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+70"/>
+        <location line="+207"/>
         <source>Close</source>
         <translation>Close</translation>
     </message>
     <message>
-        <location line="-170"/>
-        <location line="+179"/>
+        <location line="-181"/>
+        <location line="+190"/>
         <source>Open in browser</source>
         <translation>Open in browser</translation>
     </message>
     <message>
-        <location line="-118"/>
+        <location line="-129"/>
         <source>Screenshot %1 of %2</source>
         <translation>Screenshot %1 of %2</translation>
     </message>
@@ -3261,11 +3328,6 @@
         <location line="+3"/>
         <source>Screenshots</source>
         <translation>Screenshots</translation>
-    </message>
-    <message>
-        <location line="-75"/>
-        <source>Space - pause, ← → - seek, M - mute</source>
-        <translation>Space - pause, ← → - seek, M - mute</translation>
     </message>
 </context>
 <context>
@@ -3660,7 +3722,22 @@
         <translation>Unknown source</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+7"/>
+        <source>Recommended</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Version %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Updated %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+23"/>
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
@@ -3668,23 +3745,43 @@
 <context>
     <name>InstallStudio</name>
     <message>
-        <location filename="../qml/components/InstallStudio.qml" line="+246"/>
+        <location filename="../qml/components/InstallStudio.qml" line="+31"/>
+        <source>Recommended</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Version %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Updated %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Download on website</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+229"/>
         <source>Installation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+7"/>
-        <location line="+211"/>
+        <location line="+220"/>
         <source>Cancel</source>
         <translation type="unfinished">Cancel</translation>
     </message>
     <message>
-        <location line="-194"/>
+        <location line="-203"/>
         <source>Unknown source</source>
         <translation type="unfinished">Unknown source</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+27"/>
         <source>Loading DLC…</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3733,6 +3830,11 @@
         <source>Install</source>
         <translation type="unfinished">Install</translation>
     </message>
+    <message>
+        <location line="+0"/>
+        <source>Open download page</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>LaunchLogDialog</name>
@@ -3770,12 +3872,12 @@
 <context>
     <name>LibraryContent</name>
     <message>
-        <location filename="../qml/app/LibraryContent.qml" line="+40"/>
+        <location filename="../qml/app/LibraryContent.qml" line="+48"/>
         <source>Library</source>
         <translation type="unfinished">Library</translation>
     </message>
     <message numerus="yes">
-        <location line="+8"/>
+        <location line="+25"/>
         <source>%n source(s)</source>
         <translation type="unfinished">
             <numerusform>%n source</numerusform>
@@ -3799,12 +3901,12 @@
         </translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+128"/>
         <source>Running</source>
         <translation>Running</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+40"/>
         <source>Open catalog</source>
         <translation type="unfinished">Open catalog</translation>
     </message>
@@ -3849,8 +3951,8 @@
         <translation>My library</translation>
     </message>
     <message numerus="yes">
-        <location line="-294"/>
-        <location line="+299"/>
+        <location line="-299"/>
+        <location line="+304"/>
         <source>%n game(s)</source>
         <translation>
             <numerusform>%n game</numerusform>
@@ -5171,7 +5273,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>SettingsScreen</name>
     <message>
-        <location filename="../qml/settings/SettingsScreen.qml" line="+17"/>
+        <location filename="../qml/settings/SettingsScreen.qml" line="+19"/>
         <source>Plugins</source>
         <translation type="unfinished">Plugins</translation>
     </message>
@@ -5211,7 +5313,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation type="unfinished">About</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+40"/>
         <source>Settings</source>
         <translation type="unfinished">Settings</translation>
     </message>
@@ -5476,12 +5578,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Check for game updates</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Arachnel</source>
-        <translation>Arachnel</translation>
-    </message>
-    <message>
-        <location line="+3"/>
+        <location line="+12"/>
         <source>Current version: %1</source>
         <translation>Current version: %1</translation>
     </message>

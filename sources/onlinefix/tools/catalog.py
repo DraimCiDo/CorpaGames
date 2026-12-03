@@ -9,21 +9,45 @@ import json
 from pathlib import Path
 import re
 import sys
+import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 BASE = 'https://online-fix.me/'
 LIMIT = 4 * 1024 * 1024
+_RATE_LOCK = threading.Lock()
+_NEXT_REQUEST = {}
+
+def wait_for_host(url):
+    host = urllib.parse.urlsplit(url).hostname
+    with _RATE_LOCK:
+        delay = max(0, _NEXT_REQUEST.get(host, 0) - time.monotonic())
+        _NEXT_REQUEST[host] = time.monotonic() + delay + 0.5
+    if delay:
+        time.sleep(delay)
 
 
-def fetch(url, referer=BASE):
+def fetch(url, referer=BASE, limit=LIMIT):
     if urllib.parse.urlsplit(url).scheme != 'https':
         raise ValueError('HTTPS is required')
     request = urllib.request.Request(url, headers={
         'User-Agent': 'CorpaGames/0.1 (Arachnel source plugin)', 'Referer': referer})
-    with urllib.request.urlopen(request, timeout=12) as response:
-        data = response.read(LIMIT + 1)
-    if len(data) > LIMIT:
+    wait_for_host(url)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            data = response.read(limit + 1)
+    except urllib.error.HTTPError as error:
+        if error.code == 429:
+            try:
+                seconds = min(300, max(30, int(error.headers.get('Retry-After', '60'))))
+            except ValueError:
+                seconds = 60
+            with _RATE_LOCK:
+                _NEXT_REQUEST[urllib.parse.urlsplit(url).hostname] = time.monotonic() + seconds
+        raise
+    if len(data) > limit:
         raise ValueError('Response exceeds metadata limit')
     return data
 
@@ -43,6 +67,9 @@ class Links(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.links = []
         self.title = ''
+        self.labels = {}
+        self._href = None
+        self._label = []
         self.in_title = False
         self.feed(source)
 
@@ -50,14 +77,23 @@ class Links(HTMLParser):
         attrs = dict(attrs)
         if tag == 'a' and attrs.get('href'):
             self.links.append(attrs['href'])
+            self._href = attrs['href']
+            self._label = []
         if tag == 'h1' and attrs.get('id') == 'news-title':
             self.in_title = True
 
     def handle_endtag(self, tag):
+        if tag == 'a' and self._href:
+            label = ' '.join(self._label).strip()
+            if len(label) > len(self.labels.get(self._href, '')):
+                self.labels[self._href] = label
+            self._href = None
         if tag == 'h1':
             self.in_title = False
 
     def handle_data(self, data):
+        if self._href:
+            self._label.append(data)
         if self.in_title:
             self.title += data
 
@@ -133,9 +169,14 @@ def article_urls(source, page_url=BASE):
     return list(dict.fromkeys(urls))
 
 
-def read_article(url):
+def read_article(url, previous=None):
     source = decode_page(fetch(url))
     page = Links(source)
+    modified = re.search(r'itemprop=["\']dateModified["\'][^>]*>([^<]+)', source, re.I)
+    published = re.search(r'itemprop=["\']datePublished["\'][^>]*>([^<]+)', source, re.I)
+    stamp = (modified or published).group(1).strip() if modified or published else ''
+    if previous and stamp and previous.get('uploadDate') == stamp:
+        return previous
     if not page.title.strip():
         raise ValueError('Game title missing; the site may require browser verification')
     directories = []
@@ -172,6 +213,8 @@ def read_article(url):
         'title': re.sub(r'\s+(?:по сети|Online)$', '', page.title.strip(), flags=re.I),
         'sourcePageUrl': url, 'version': version.group(1) if version else '',
         'sizeLabel': f'{max(sizes) / 1024**3:.2f} GB',
+        'uploadDate': stamp,
+        'steamAppId': next(iter(re.findall(r'(?:store\.steampowered\.com/app/|store_trailers/)(\d+)', source)), ''),
         'needsOnlineFix': True, 'uris': magnets,
     }
 

@@ -4,7 +4,8 @@ Implemented:
 
 - Arachnel application base with a separate CorpaGames settings identity and fork-specific update/crash-report URLs.
 - FreeTP plugin vendored and built against the application's SDK.
-- Online-Fix API v4 native plugin, real public catalog/torrent adapter, bounded refresh and offline fallback.
+- Online-Fix API v4 native plugin with a full source index, lazy public torrent resolution, incremental background refresh and offline snapshots.
+- Complete FreeTP sitemap reconciliation, conservative cross-source grouping, source selection and freshness recommendations. See FULL_CATALOGS.md.
 - Password-protected portable installation with first-volume selection, path/link validation, staging and replacement rollback.
 - Proton Steam runtime selection using toolmanifest.vdf and GE version fallback, including Runtime 4.
 - Early-exit handling preserves the online-fix setting for BundledFix games.
@@ -16,7 +17,7 @@ Verified locally:
 
 - Full application builds on CachyOS with Qt 6.12.1 and loads both native plugins with matching API v4 / CatalogEntry layout.
 - The QML interface starts; FreeTP loaded 2,863 catalog entries in the startup probe.
-- 9 Python checks and 3 native CTest checks pass.
+- Catalog sync and multi-source regression checks extend the original Python and native checks; see FULL_CATALOGS.md.
 - Public metadata retrieval for PC Store Together produced a real magnet, title and version 1.2.2. A first-page live scan produced 41 downloadable entries and skipped 3 pages with missing public torrents or an HTTP 401 response.
 
 Local game test on CachyOS:
@@ -36,8 +37,8 @@ Not yet verified:
 
 Not implemented:
 
-- Authenticated Online-Fix sessions, hoster/drive downloads and CAPTCHA interaction.
-- Standalone Fix Repair installation and a GUI for a full-site catalog scan.
+- Authenticated Online-Fix sessions, hoster/drive downloads and CAPTCHA interaction (source-page handoff is available).
+- Standalone Fix Repair installation. Full catalog scans run automatically in the background.
 - Universal AppImage release packaging for the fork.
 
 A native build or an installation test with a dummy executable is not evidence that a real game's multiplayer works.

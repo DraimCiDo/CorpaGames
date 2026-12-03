@@ -142,11 +142,23 @@ void CoreController::installCatalogEntry(const QString& entryId, const QString& 
 void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
                                                  const QString& libraryId,
                                                  const QVariantList& addonIdsVariant,
-                                                 const QString& installMode)
+                                                 const QString& installMode, bool resolveDownload)
 {
-    if (!ensureProtonReady())
-        return;
-
+    if (resolveDownload && m_pluginHost) {
+        auto* plugin = m_pluginHost->plugin(entryIn.sourceId);
+        if (plugin && plugin->capabilities().contains(QStringLiteral("resolve_download"))) {
+            if (m_resolvingDownloads.contains(entryIn.id))
+                return;
+            m_resolvingDownloads.insert(entryIn.id);
+            showNotice(QCoreApplication::translate("Core", "Checking download for %1").arg(entryIn.title));
+            m_pluginHost->resolveDownloadAsync(entryIn, [this, entryIn, libraryId, addonIdsVariant, installMode](CatalogEntry resolved) {
+                m_resolvingDownloads.remove(entryIn.id);
+                if (!m_prepareShutdownDone)
+                    installResolvedCatalogEntry(resolved, libraryId, addonIdsVariant, installMode, false);
+            });
+            return;
+        }
+    }
     const CatalogEntry& entry = entryIn;
     const QString entryId = entry.id;
 
@@ -154,9 +166,16 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
         m_pluginHost && m_pluginHost->pluginOwnsDownload(entry.sourceId);
 
     if (!ownsDownload && entry.magnetUris.isEmpty()) {
-        showNotice(QCoreApplication::translate("Core", "No download link for %1").arg(entry.title));
+        if (!entry.sourcePageUrl.isEmpty()) {
+            openExternalUrl(entry.sourcePageUrl);
+            showNotice(QCoreApplication::translate("Core", "Complete the download on the source website"));
+        } else {
+            showNotice(QCoreApplication::translate("Core", "No download link for %1").arg(entry.title));
+        }
         return;
     }
+    if (!ensureProtonReady())
+        return;
 
     if (ownsDownload && entry.steamAppId.isEmpty() && entry.magnetUris.isEmpty()) {
         showNotice(QCoreApplication::translate("Core", "No Steam App ID for %1").arg(entry.title));

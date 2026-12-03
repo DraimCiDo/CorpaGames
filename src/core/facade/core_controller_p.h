@@ -64,9 +64,10 @@
     void syncCatalogInstallKind(const QString&, InstallKind);
     void syncInstallKindProbeSuspension();
     void applyCachedMetadata(CatalogEntry&) const;
+    QSet<QString> m_resolvingDownloads;
     void installResolvedCatalogEntry(const CatalogEntry& entry, const QString& libraryId,
                                      const QVariantList& addonIdsVariant,
-                                     const QString& installMode);
+                                     const QString& installMode, bool resolveDownload = true);
     void enrichLibraryGameCover(LibraryGame&) const;
     void prepareRuntimeDependenciesForGame(const LibraryGame&, std::function<void(bool)> done);
     void setRuntimeSetupActive(const LibraryGame&, const QString&);

@@ -15,7 +15,8 @@ add_library(onlinefix_plugin SHARED
     ${FREETP_SOURCE}/archive_installer.cpp
     ${FREETP_SOURCE}/installer_runner.cpp
     ${FREETP_SOURCE}/linux_fix_launch.cpp)
-target_include_directories(onlinefix_plugin PRIVATE src ${FREETP_SOURCE})
+target_sources(onlinefix_plugin PRIVATE ../common/src/catalog_process_cache.cpp)
+target_include_directories(onlinefix_plugin PRIVATE ../common/src src ${FREETP_SOURCE})
 target_link_libraries(onlinefix_plugin PRIVATE arachnel_plugin_sdk Qt6::Core Qt6::Network)
 if(UNIX AND NOT APPLE)
     target_link_options(onlinefix_plugin PRIVATE "LINKER:-Bsymbolic")
@@ -25,6 +26,19 @@ set(STAGE "${CMAKE_CURRENT_BINARY_DIR}/package/online-fix")
 set_target_properties(onlinefix_plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${BUNDLE}" RUNTIME_OUTPUT_DIRECTORY "${BUNDLE}")
 arachnel_stage_plugin_bundle(onlinefix_plugin online-fix "${BUNDLE}")
+add_custom_command(TARGET onlinefix_plugin POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${BUNDLE}/tools"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/../common/tools" "${BUNDLE}/tools"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../onlinefix/tools/catalog.py" "${BUNDLE}/tools/catalog.py")
+file(GLOB _catalog_scripts CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../common/tools/*.py"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../onlinefix/tools/*.py")
+set_property(TARGET onlinefix_plugin APPEND PROPERTY LINK_DEPENDS ${_catalog_scripts})
+if(EXISTS "${ARACHNEL_SDK_DIR}/catalogs/online-fix.json")
+    set_property(TARGET onlinefix_plugin APPEND PROPERTY LINK_DEPENDS "${ARACHNEL_SDK_DIR}/catalogs/online-fix.json")
+    add_custom_command(TARGET onlinefix_plugin POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ARACHNEL_SDK_DIR}/catalogs/online-fix.json" "${BUNDLE}/games-arachnel.json")
+endif()
 add_custom_command(TARGET onlinefix_plugin POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/tools" "${BUNDLE}/tools"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${STAGE}"
@@ -46,4 +60,9 @@ if(BUILD_TESTING)
     add_executable(onlinefix_config ../../tests/onlinefix_config.cpp)
     target_link_libraries(onlinefix_config PRIVATE arachnel_plugin_sdk Qt6::Core)
     add_test(NAME onlinefix_config COMMAND onlinefix_config)
+endif()
+if(BUILD_TESTING)
+    add_executable(catalog_offers ../../tests/catalog_offers.cpp)
+    target_link_libraries(catalog_offers PRIVATE arachnel_plugin_sdk Qt6::Core)
+    add_test(NAME catalog_offers COMMAND catalog_offers)
 endif()

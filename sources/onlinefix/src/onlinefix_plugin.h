@@ -9,7 +9,7 @@ public:
     QString id() const override { return QStringLiteral("online-fix"); }
     QString name() const override { return QStringLiteral("Online-Fix"); }
     QString description() const override { return QStringLiteral("Public Online-Fix torrent catalog"); }
-    QString version() const override { return QStringLiteral("0.1.0"); }
+    QString version() const override { return QStringLiteral("0.2.0"); }
     QStringList capabilities() const override;
     QVector<arachnel::core::CatalogEntry> catalog() const override;
     QVector<arachnel::core::CatalogEntry> search(const QString& query) const override;
@@ -21,6 +21,7 @@ public:
                                         const arachnel::core::CatalogEntry& remote) const override;
     arachnel::core::LaunchInfo launchInfo(const arachnel::core::LibraryGame& local) const override;
     void resetCatalogCache() override;
+    arachnel::core::CatalogEntry resolveDownload(const arachnel::core::CatalogEntry& entry) const override;
 private:
     QString m_root;
     freetp::FreetpPlugin m_backend;

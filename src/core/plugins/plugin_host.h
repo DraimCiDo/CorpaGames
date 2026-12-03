@@ -99,6 +99,7 @@ public:
     void setBeforeUnloadHook(std::function<void()> hook);
     /** Block until install / owned-download workers leave plugin code. */
     void waitForInFlightPluginWorkers();
+    void resolveDownloadAsync(const CatalogEntry& entry, std::function<void(CatalogEntry)> callback);
     bool hasInFlightPluginWorkers() const;
 
     static QStringList pluginSearchRoots();

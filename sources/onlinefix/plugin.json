@@ -1,7 +1,7 @@
 {
   "id": "online-fix",
   "name": "Online-Fix",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "apiVersion": 4,
   "library": "onlinefix_plugin",
   "iconName": "storefront",

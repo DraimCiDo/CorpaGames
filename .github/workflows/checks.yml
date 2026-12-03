@@ -22,6 +22,7 @@ jobs:
           cmake -S sources/onlinefix -B build-onlinefix -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build-onlinefix -j2
           ctest --test-dir build-onlinefix --output-on-failure
+          build-onlinefix/catalog_offers catalogs/freetp.json catalogs/online-fix.json
       - uses: actions/upload-artifact@v4
         with:
           name: online-fix-linux-qt6.8

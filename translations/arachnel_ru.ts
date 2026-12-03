@@ -19,7 +19,7 @@
         <translation>Поиск игр</translation>
     </message>
     <message>
-        <location line="+167"/>
+        <location line="+170"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
@@ -83,12 +83,7 @@
 <context>
     <name>AppWindow</name>
     <message>
-        <location filename="../qml/app/AppWindow.qml" line="+20"/>
-        <source>Arachnel</source>
-        <translation>Arachnel</translation>
-    </message>
-    <message>
-        <location line="+254"/>
+        <location filename="../qml/app/AppWindow.qml" line="+274"/>
         <source>Library</source>
         <translation>Библиотека</translation>
     </message>
@@ -362,11 +357,20 @@
 <context>
     <name>CatalogGameCard</name>
     <message>
-        <location filename="../qml/components/CatalogGameCard.qml" line="+66"/>
+        <location filename="../qml/components/CatalogGameCard.qml" line="+71"/>
         <location line="+2"/>
         <location line="+1"/>
         <source>playing</source>
         <translation>играют</translation>
+    </message>
+    <message numerus="yes">
+        <location line="+6"/>
+        <source>%n source(s)</source>
+        <translation>
+                <numerusform>%n источник</numerusform>
+                <numerusform>%n источника</numerusform>
+                <numerusform>%n источников</numerusform>
+            </translation>
     </message>
 </context>
 <context>
@@ -651,25 +655,25 @@
         <translation>Торрент</translation>
     </message>
     <message>
+        <location line="+2"/>
         <location filename="../src/core/jobs/job_kind.cpp" line="+11"/>
-        <location filename="../src/core/catalog/catalog_types.cpp" line="+2"/>
         <source>Download</source>
         <translation>Загрузка</translation>
     </message>
     <message>
-        <location filename="../src/core/install/install_kind.cpp" line="+11"/>
         <location filename="../src/core/catalog/catalog_model.cpp" line="+624"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+11"/>
         <source>Portable</source>
         <translation>Портабл</translation>
     </message>
     <message>
         <location line="+2"/>
-        <location filename="../src/core/catalog/catalog_model.cpp" line="+2"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+2"/>
         <source>Installer</source>
         <translation>Установщик</translation>
     </message>
     <message>
-        <location line="+2"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+2"/>
         <source>Bundled fix</source>
         <translation>Встроенный фикс</translation>
     </message>
@@ -679,8 +683,8 @@
         <translation>Отдельный фикс</translation>
     </message>
     <message>
-        <location line="+2"/>
         <location filename="../src/core/catalog/catalog_model.cpp" line="+56"/>
+        <location filename="../src/core/install/install_kind.cpp" line="+2"/>
         <source>Unknown</source>
         <translation>Неизвестно</translation>
     </message>
@@ -737,13 +741,13 @@
         <translation>Установка дополнения…</translation>
     </message>
     <message>
-        <location line="+1"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+278"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+281"/>
+        <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <source>Preparing…</source>
         <translation>Подготовка…</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <source>Preparing Steam…</source>
         <translation>Подготовка Steam…</translation>
     </message>
@@ -826,10 +830,10 @@
     </message>
     <message>
         <location line="-165"/>
+        <location filename="../src/core/launch/launch_controller.cpp" line="+817"/>
         <location filename="../src/core/library/library_controller.cpp" line="+419"/>
         <location line="+42"/>
         <location line="+58"/>
-        <location filename="../src/core/launch/launch_controller.cpp" line="+819"/>
         <source>Couldn&apos;t update DLC unlocks.</source>
         <translation>Не удалось обновить разблокировку DLC.</translation>
     </message>
@@ -931,20 +935,20 @@
         <translation>Отменено</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+282"/>
+        <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <location filename="../src/core/jobs/job_status.cpp" line="+8"/>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+263"/>
         <location filename="../src/core/library/library_facade_sync.cpp" line="+233"/>
         <source>Install failed</source>
         <translation>Ошибка установки</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+182"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+183"/>
         <source>Catalog error: %1</source>
         <translation>Ошибка каталога: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+437"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+434"/>
         <source>Game not found for add-on</source>
         <translation>Игра не найдена для дополнения</translation>
     </message>
@@ -960,7 +964,7 @@
         <translation>Не удалось найти игру для установки: %1</translation>
     </message>
     <message>
-        <location line="-457"/>
+        <location line="-454"/>
         <location line="+33"/>
         <source>Moving %1</source>
         <translation>Перемещение %1</translation>
@@ -976,7 +980,7 @@
         <translation>Не удалось переместить</translation>
     </message>
     <message>
-        <location line="+377"/>
+        <location line="+374"/>
         <source>Download complete - install manually</source>
         <translation>Загрузка завершена - установите вручную</translation>
     </message>
@@ -1036,13 +1040,13 @@
         <translation>Дополнение установлено: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/runtime/proton_facade.cpp" line="+34"/>
+        <location filename="../src/core/runtime/proton_facade.cpp" line="+35"/>
         <source>Preparing runtime environment…</source>
         <translation>Подготовка среды выполнения…</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_controller.cpp" line="+83"/>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+173"/>
+        <location filename="../src/core/library/library_controller.cpp" line="+83"/>
         <location filename="../src/core/library/library_facade_ops.cpp" line="+217"/>
         <location line="+39"/>
         <location line="+37"/>
@@ -1071,7 +1075,7 @@
         <translation>Доступно обновлений: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/runtime/proton_facade.cpp" line="+205"/>
+        <location filename="../src/core/runtime/proton_facade.cpp" line="+217"/>
         <source>Install Proton-GE in Settings → Launch before downloading games</source>
         <translation>Установите Proton-GE в Настройки → Запуск перед скачиванием игр</translation>
     </message>
@@ -1081,7 +1085,7 @@
         <translation>Установите %1 (Proton-GE) в Настройки → Запуск перед скачиванием игр</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-147"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-150"/>
         <source>No download link for %1</source>
         <translation>Нет ссылки для загрузки: %1</translation>
     </message>
@@ -1235,8 +1239,8 @@
         <translation>Steamless недоступен</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+270"/>
-        <location line="+226"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+273"/>
+        <location line="+131"/>
         <source>%1 · %2 games</source>
         <translation>%1 · %2 игр</translation>
     </message>
@@ -1246,7 +1250,7 @@
         <translation>%1 источников · %2 игр</translation>
     </message>
     <message>
-        <location line="+385"/>
+        <location line="+394"/>
         <source>Catalog empty or unavailable: %1</source>
         <translation>Каталог пуст или недоступен: %1</translation>
     </message>
@@ -1256,7 +1260,7 @@
         <translation>Для источника %1 не задан URL каталога</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+141"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+144"/>
         <source>Game not found: %1</source>
         <translation>Игра не найдена: %1</translation>
     </message>
@@ -1292,7 +1296,7 @@
         <translation>Установка runtime не зарегистрировалась в префиксе Proton: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/launch/launch_controller.cpp" line="-581"/>
+        <location filename="../src/core/launch/launch_controller.cpp" line="-578"/>
         <source>Game process started (PID %1)</source>
         <translation>Процесс игры запущен (PID %1)</translation>
     </message>
@@ -1319,7 +1323,7 @@
     </message>
     <message>
         <location line="-7"/>
-        <location line="+304"/>
+        <location line="+305"/>
         <source>Online Fix quit right after launch</source>
         <translation>Online Fix сразу завершился после запуска</translation>
     </message>
@@ -1350,7 +1354,7 @@
     </message>
     <message>
         <location line="+90"/>
-        <location filename="../src/core/launch/launch_facade.cpp" line="+144"/>
+        <location filename="../src/core/launch/launch_facade.cpp" line="+150"/>
         <source>No launch has been attempted for this game yet.</source>
         <translation>Запуск этой игры ещё не пытались выполнить.</translation>
     </message>
@@ -1403,7 +1407,7 @@
         <translation>Переопределение исполняемого файла: %1</translation>
     </message>
     <message>
-        <location line="-576"/>
+        <location line="-577"/>
         <source>not installed</source>
         <translation>не установлен</translation>
     </message>
@@ -1428,7 +1432,7 @@
         <translation>Быстрый выход. Если вывода игры нет, смотри Player.log в диагностике ниже.</translation>
     </message>
     <message>
-        <location line="+120"/>
+        <location line="+121"/>
         <source>Running</source>
         <translation>Запущена</translation>
     </message>
@@ -1493,12 +1497,7 @@
         <translation>Player.log: пока нет в префиксе Proton</translation>
     </message>
     <message>
-        <location line="+241"/>
-        <source>Failed to prepare runtime (Proton/Wine)</source>
-        <translation>Не удалось подготовить runtime (Proton/Wine)</translation>
-    </message>
-    <message>
-        <location line="+9"/>
+        <location line="+246"/>
         <source>Steamless removed SteamStub from %1 file(s)</source>
         <translation>Steamless снял SteamStub с %1 файл(ов)</translation>
     </message>
@@ -1518,7 +1517,7 @@
         <translation>Обнаружена игра Ubisoft - применён режим запуска без стороннего лаунчера (Steam mode)</translation>
     </message>
     <message>
-        <location line="+57"/>
+        <location line="+61"/>
         <source>Online Fix overlay detected</source>
         <translation>Обнаружен оверлей Online Fix</translation>
     </message>
@@ -1593,7 +1592,7 @@
     </message>
     <message>
         <location line="+6"/>
-        <location filename="../src/core/runtime/proton_facade.cpp" line="-188"/>
+        <location filename="../src/core/runtime/proton_facade.cpp" line="-210"/>
         <source>Failed to launch game</source>
         <translation>Не удалось запустить игру</translation>
     </message>
@@ -1608,7 +1607,7 @@
         <translation>Источник «%1» выключен в настройках</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-247"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-266"/>
         <source>Could not resolve application data folder</source>
         <translation>Не удалось определить папку данных приложения</translation>
     </message>
@@ -1645,7 +1644,17 @@
         <translation>Запись каталога не найдена: %1</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="+18"/>
+        <source>Checking download for %1</source>
+        <translation>Проверка загрузки %1</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Complete the download on the source website</source>
+        <translation>Завершите скачивание на сайте источника</translation>
+    </message>
+    <message>
+        <location line="+10"/>
         <source>No Steam App ID for %1</source>
         <translation>Нет Steam App ID для %1</translation>
     </message>
@@ -1703,7 +1712,7 @@
         <translation>Обновление завершено, но сведения о версии неполные. Обновите каталог и повторите обновление, если метка останется.</translation>
     </message>
     <message>
-        <location line="-270"/>
+        <location line="-267"/>
         <source>No catalog sources enabled</source>
         <translation>Нет включённых источников каталога</translation>
     </message>
@@ -1801,9 +1810,9 @@
     <message>
         <location line="+190"/>
         <location line="+17"/>
-        <location filename="../src/core/launch/launch_controller.cpp" line="-270"/>
+        <location filename="../src/core/launch/launch_controller.cpp" line="-274"/>
         <location line="+6"/>
-        <location line="+260"/>
+        <location line="+264"/>
         <source>unknown error</source>
         <translation>неизвестная ошибка</translation>
     </message>
@@ -1867,8 +1876,8 @@
         <location line="+17"/>
         <location filename="../src/core/launch/launch_controller.cpp" line="-633"/>
         <location line="+82"/>
-        <location line="+283"/>
-        <location line="+234"/>
+        <location line="+279"/>
+        <location line="+238"/>
         <source>Steamless: %1</source>
         <translation>Steamless: %1</translation>
     </message>
@@ -1899,15 +1908,15 @@
         <translation>Ошибка распаковки (код %1)</translation>
     </message>
     <message>
-        <location line="+43"/>
         <location filename="../src/core/launch/process_launcher.cpp" line="+291"/>
+        <location filename="../src/core/plugins/plugin_host_packages.cpp" line="+43"/>
         <location filename="../src/core/runtime/windows_runner.cpp" line="+118"/>
         <location line="+108"/>
         <source>File not found: %1</source>
         <translation>Файл не найден: %1</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location filename="../src/core/plugins/plugin_host_packages.cpp" line="+4"/>
         <source>Only .arach packages are supported</source>
         <translation>Поддерживаются только пакеты с расширением .arach</translation>
     </message>
@@ -2011,7 +2020,7 @@
         <translation>%1 не удалось запустить.</translation>
     </message>
     <message>
-        <location filename="../src/core/plugins/plugin_host_async.cpp" line="+218"/>
+        <location filename="../src/core/plugins/plugin_host_async.cpp" line="+236"/>
         <source>%1 needs a different Arachnel plugin API. Update the app or reinstall a matching plugin.</source>
         <translation>%1 требует другой API плагинов Arachnel. Обновите приложение или переустановите подходящий плагин.</translation>
     </message>
@@ -2088,13 +2097,13 @@
         <translation>Доступен Arachnel %1 (пререлиз)</translation>
     </message>
     <message>
-        <location line="+3"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+136"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+133"/>
+        <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
         <source>Arachnel %1 is available</source>
         <translation>Доступен Arachnel %1</translation>
     </message>
     <message>
-        <location line="+3"/>
+        <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
         <source>Arachnel is up to date (%1)</source>
         <translation>Arachnel актуален (%1)</translation>
     </message>
@@ -2186,7 +2195,7 @@
         <translation>Автозапуск установщика доступен только на Windows</translation>
     </message>
     <message>
-        <location filename="../src/core/install/online_fix_overlay.cpp" line="+708"/>
+        <location filename="../src/core/install/online_fix_overlay.cpp" line="+710"/>
         <source>Not installed</source>
         <translation>Не установлен</translation>
     </message>
@@ -2262,7 +2271,7 @@
         <translation>Каталог пуст или формат не распознан</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_parser.cpp" line="+482"/>
+        <location filename="../src/core/catalog/catalog_parser.cpp" line="+484"/>
         <source>Empty server response</source>
         <translation>Пустой ответ сервера</translation>
     </message>
@@ -2348,14 +2357,14 @@
         <translation>Не удалось отследить процесс установки</translation>
     </message>
     <message>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="-298"/>
         <location filename="../src/core/library/library_controller.cpp" line="-43"/>
         <location line="+21"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-301"/>
         <source>Game removed: %1</source>
         <translation>Игра удалена: %1</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location filename="../src/core/library/library_controller.cpp" line="-13"/>
         <source>Removing %1...</source>
         <translation>Удаление %1...</translation>
     </message>
@@ -2375,20 +2384,20 @@
         <translation>Уже перемещается: %1</translation>
     </message>
     <message>
-        <location line="+16"/>
-        <location line="+12"/>
         <location filename="../src/core/facade/core_wiring_services.cpp" line="+76"/>
+        <location filename="../src/core/library/library_controller.cpp" line="+16"/>
+        <location line="+12"/>
         <source>Game moved: %1</source>
         <translation>Игра перемещена: %1</translation>
     </message>
     <message>
-        <location line="-4"/>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-16"/>
+        <location line="-16"/>
+        <location filename="../src/core/library/library_controller.cpp" line="-4"/>
         <source>Could not move: %1</source>
         <translation>Не удалось переместить: %1</translation>
     </message>
     <message>
-        <location line="+17"/>
+        <location filename="../src/core/library/library_controller.cpp" line="+17"/>
         <source>Moving %1…</source>
         <translation>Перемещение %1…</translation>
     </message>
@@ -2564,9 +2573,81 @@
         <translation>steam_api: рядом с exe добавлен %1 (источник: %2)</translation>
     </message>
     <message>
-        <location filename="../src/core/runtime/proton_manager.cpp" line="+511"/>
+        <location filename="../src/core/runtime/proton_manager.cpp" line="+513"/>
         <source>Normalized legacy Proton prefix marker %1 -&gt; %2 (backup: %3)</source>
         <translation>Нормализован маркер Proton prefix %1 -&gt; %2 (бэкап: %3)</translation>
+    </message>
+    <message>
+        <location filename="../src/core/runtime/runtime_dependency_service_helpers.h" line="+93"/>
+        <source>Could not write file: %1</source>
+        <translation>Не удалось записать файл: %1</translation>
+    </message>
+    <message>
+        <location line="+35"/>
+        <source>Could not start installer: %1</source>
+        <translation>Не удалось запустить установщик: %1</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Installer timed out: %1</source>
+        <translation>Превышено время ожидания установщика: %1</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Installer failed (%1): %2</source>
+        <translation>Ошибка установщика (%1): %2</translation>
+    </message>
+    <message>
+        <location filename="../src/core/social/social_http.h" line="+25"/>
+        <location line="+19"/>
+        <source>Can&apos;t reach the relay</source>
+        <translation>Не удалось подключиться к серверу</translation>
+    </message>
+    <message>
+        <location line="-13"/>
+        <source>Invalid or expired code</source>
+        <translation>Код неверен или истёк</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Too many tries, wait a bit</source>
+        <translation>Слишком много попыток. Подождите немного</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Relay rejected the request</source>
+        <translation>Сервер отклонил запрос</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Relay TLS failed</source>
+        <translation>Ошибка защищённого соединения с сервером</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Relay timed out</source>
+        <translation>Сервер не ответил вовремя</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Relay request failed</source>
+        <translation>Ошибка запроса к серверу</translation>
+    </message>
+    <message>
+        <location filename="../src/core/torrent/torrent_session_internal.h" line="+49"/>
+        <location line="+6"/>
+        <source>Torrent error %1</source>
+        <translation>Ошибка торрента %1</translation>
+    </message>
+    <message>
+        <location filename="../sources/onlinefix/src/onlinefix_plugin.cpp" line="+58"/>
+        <source>Python 3 is required to install Online-Fix games</source>
+        <translation>Для установки игр Online-Fix нужен Python 3</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Online-Fix extraction timed out; inspect the installation directory before retrying</source>
+        <translation>Время распаковки Online-Fix истекло. Проверьте папку установки перед повторной попыткой</translation>
     </message>
 </context>
 <context>
@@ -2668,22 +2749,23 @@
         <translation>Для одного</translation>
     </message>
     <message>
-        <location line="+148"/>
+        <location line="+151"/>
         <source>Discover</source>
         <translation>Подборки</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+17"/>
+        <location line="+8"/>
         <source>All games</source>
         <translation>Все игры</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+7"/>
         <source>Refresh</source>
         <translation>Обновить</translation>
     </message>
     <message>
-        <location line="+249"/>
+        <location line="+317"/>
         <source>Open game</source>
         <translation>Открыть игру</translation>
     </message>
@@ -2721,11 +2803,6 @@
         <location line="+26"/>
         <source>Up next</source>
         <translation>Дальше</translation>
-    </message>
-    <message>
-        <location line="+79"/>
-        <source>Wheel or ↑ ↓ to browse · Enter opens · M sound</source>
-        <translation>Колесо или ↑ ↓ — листать · Enter — открыть · M — звук</translation>
     </message>
 </context>
 <context>
@@ -2909,7 +2986,7 @@
 <context>
     <name>FriendCodePin</name>
     <message>
-        <location filename="../qml/components/FriendCodePin.qml" line="+23"/>
+        <location filename="../qml/components/FriendCodePin.qml" line="+27"/>
         <source>Friend code</source>
         <translation>Код друга</translation>
     </message>
@@ -2918,7 +2995,7 @@
     <name>FriendsPage</name>
     <message>
         <location filename="../qml/app/FriendsPage.qml" line="+32"/>
-        <location line="+207"/>
+        <location line="+209"/>
         <source>Friends</source>
         <translation>Друзья</translation>
     </message>
@@ -2928,7 +3005,7 @@
         <translation>Не в сети</translation>
     </message>
     <message>
-        <location line="-292"/>
+        <location line="-294"/>
         <source>Change in settings</source>
         <translation>Изменить в настройках</translation>
     </message>
@@ -2938,19 +3015,19 @@
         <translation>Создать код друга</translation>
     </message>
     <message>
-        <location line="+15"/>
+        <location line="+16"/>
         <source>Share it with someone on another device.</source>
         <translation>Отправьте его человеку на другом устройстве.</translation>
     </message>
     <message>
         <location line="+9"/>
-        <location line="+120"/>
+        <location line="+121"/>
         <source>New code</source>
         <translation>Новый код</translation>
     </message>
     <message>
-        <location line="-119"/>
-        <location line="+120"/>
+        <location line="-120"/>
+        <location line="+121"/>
         <source>Create code</source>
         <translation>Создать код</translation>
     </message>
@@ -2965,18 +3042,18 @@
         <translation>Открыть</translation>
     </message>
     <message>
-        <location line="-317"/>
-        <location line="+187"/>
+        <location line="-319"/>
+        <location line="+189"/>
         <source>You appear as %1</source>
         <translation>Вас видно как %1</translation>
     </message>
     <message>
-        <location line="-65"/>
+        <location line="-66"/>
         <source>Add a friend</source>
         <translation>Добавить друга</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+13"/>
         <source>Add friend</source>
         <translation>Добавить друга</translation>
     </message>
@@ -2991,7 +3068,7 @@
         <translation>В сети</translation>
     </message>
     <message>
-        <location line="-299"/>
+        <location line="-301"/>
         <source>Friends you add can see when you are online and which game you are playing.</source>
         <translation>Друзья, которых вы добавите, видят, когда вы в сети и в какую игру играете.</translation>
     </message>
@@ -3065,18 +3142,17 @@
     </message>
     <message>
         <location line="+32"/>
-        <location line="+133"/>
         <source>Links</source>
         <translation>Ссылки</translation>
     </message>
     <message>
-        <location line="-121"/>
-        <location line="+192"/>
+        <location line="+12"/>
+        <location line="+76"/>
         <source>Share</source>
         <translation>Поделиться</translation>
     </message>
     <message>
-        <location line="-182"/>
+        <location line="-66"/>
         <source>Source page</source>
         <translation>Страница на источнике</translation>
     </message>
@@ -3106,12 +3182,12 @@
         <translation>Лог запуска</translation>
     </message>
     <message>
-        <location line="+415"/>
+        <location line="+299"/>
         <source>Copy link</source>
         <translation>Скопировать ссылку</translation>
     </message>
     <message>
-        <location line="-362"/>
+        <location line="-246"/>
         <source>Install failed</source>
         <translation>Ошибка установки</translation>
     </message>
@@ -3137,55 +3213,37 @@
     </message>
     <message>
         <location line="+72"/>
-        <location line="+356"/>
         <source>Remove from favorites</source>
         <translation>Убрать из избранного</translation>
     </message>
     <message>
-        <location line="-356"/>
-        <location line="+356"/>
+        <location line="+0"/>
         <source>Add to favorites</source>
         <translation>В избранное</translation>
     </message>
     <message>
-        <location line="-322"/>
-        <location line="+610"/>
+        <location line="+34"/>
+        <location line="+494"/>
         <source>Delete</source>
         <translation>Удалить</translation>
     </message>
     <message>
-        <location line="-675"/>
+        <location line="-559"/>
         <source>Update</source>
         <translation>Обновление</translation>
     </message>
     <message>
         <location line="+153"/>
-        <location line="+197"/>
         <source>Description</source>
         <translation>Описание</translation>
     </message>
     <message>
-        <location line="-172"/>
+        <location line="+25"/>
         <source>Description is not available yet.</source>
         <translation>Описание пока недоступно.</translation>
     </message>
     <message>
-        <location line="+171"/>
-        <source>Overview</source>
-        <translation>Обзор</translation>
-    </message>
-    <message>
-        <location line="+2"/>
-        <source>Media</source>
-        <translation>Медиа</translation>
-    </message>
-    <message>
-        <location line="+43"/>
-        <source>Back to top</source>
-        <translation>Наверх</translation>
-    </message>
-    <message>
-        <location line="+72"/>
+        <location line="+172"/>
         <source>Suggest to friends</source>
         <translation>Предложить друзьям</translation>
     </message>
@@ -3215,7 +3273,7 @@
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location line="-517"/>
+        <location line="-401"/>
         <source>Ready to download from Steam CDN. Online Fix can be included when needed.</source>
         <translation>Готово к загрузке с Steam CDN. При необходимости можно включить Online Fix.</translation>
     </message>
@@ -3225,12 +3283,12 @@
         <translation>Номер сборки файлов игры. Чем он больше, тем новее сборка.</translation>
     </message>
     <message>
-        <location line="+564"/>
+        <location line="+448"/>
         <source>Back</source>
         <translation>Назад</translation>
     </message>
     <message>
-        <location line="-352"/>
+        <location line="-236"/>
         <source>More actions</source>
         <translation>Ещё действия</translation>
     </message>
@@ -3238,24 +3296,34 @@
 <context>
     <name>GameDetailsMediaPreview</name>
     <message>
-        <location filename="../qml/components/GameDetailsMediaPreview.qml" line="+118"/>
+        <location filename="../qml/components/GameDetailsMediaPreview.qml" line="+149"/>
         <source>Gameplay video</source>
         <translation>Видео геймплея</translation>
     </message>
     <message>
-        <location line="+158"/>
-        <location line="+203"/>
+        <location line="+153"/>
+        <source>Couldn&apos;t load the video</source>
+        <translation>Не удалось загрузить видео</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Try again</source>
+        <translation>Повторить</translation>
+    </message>
+    <message>
+        <location line="+70"/>
+        <location line="+207"/>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
     <message>
-        <location line="-170"/>
-        <location line="+179"/>
+        <location line="-181"/>
+        <location line="+190"/>
         <source>Open in browser</source>
         <translation>Открыть в браузере</translation>
     </message>
     <message>
-        <location line="-118"/>
+        <location line="-129"/>
         <source>Screenshot %1 of %2</source>
         <translation>Скриншот %1 из %2</translation>
     </message>
@@ -3263,11 +3331,6 @@
         <location line="+3"/>
         <source>Screenshots</source>
         <translation>Скриншоты</translation>
-    </message>
-    <message>
-        <location line="-75"/>
-        <source>Space - pause, ← → - seek, M - mute</source>
-        <translation>Пробел - пауза, ← → - перемотка, M - звук</translation>
     </message>
 </context>
 <context>
@@ -3666,7 +3729,22 @@
         <translation>Неизвестный источник</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+7"/>
+        <source>Recommended</source>
+        <translation>Рекомендуется</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Version %1</source>
+        <translation>Версия %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Updated %1</source>
+        <translation>Обновлено %1</translation>
+    </message>
+    <message>
+        <location line="+23"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
@@ -3674,23 +3752,43 @@
 <context>
     <name>InstallStudio</name>
     <message>
-        <location filename="../qml/components/InstallStudio.qml" line="+246"/>
+        <location filename="../qml/components/InstallStudio.qml" line="+31"/>
+        <source>Recommended</source>
+        <translation>Рекомендуется</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Version %1</source>
+        <translation>Версия %1</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Updated %1</source>
+        <translation>Обновлено %1</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Download on website</source>
+        <translation>Скачивание на сайте</translation>
+    </message>
+    <message>
+        <location line="+229"/>
         <source>Installation</source>
         <translation>Установка</translation>
     </message>
     <message>
         <location line="+7"/>
-        <location line="+211"/>
+        <location line="+220"/>
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
     <message>
-        <location line="-194"/>
+        <location line="-203"/>
         <source>Unknown source</source>
         <translation>Неизвестный источник</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+27"/>
         <source>Loading DLC…</source>
         <translation>Загружаем DLC…</translation>
     </message>
@@ -3739,6 +3837,11 @@
         <source>Install</source>
         <translation>Установить</translation>
     </message>
+    <message>
+        <location line="+0"/>
+        <source>Open download page</source>
+        <translation>Открыть страницу загрузки</translation>
+    </message>
 </context>
 <context>
     <name>LaunchLogDialog</name>
@@ -3776,12 +3879,12 @@
 <context>
     <name>LibraryContent</name>
     <message>
-        <location filename="../qml/app/LibraryContent.qml" line="+40"/>
+        <location filename="../qml/app/LibraryContent.qml" line="+48"/>
         <source>Library</source>
         <translation>Библиотека</translation>
     </message>
     <message numerus="yes">
-        <location line="+8"/>
+        <location line="+25"/>
         <source>%n source(s)</source>
         <translation>
             <numerusform>%n источник</numerusform>
@@ -3808,12 +3911,12 @@
         </translation>
     </message>
     <message>
-        <location line="+124"/>
+        <location line="+128"/>
         <source>Running</source>
         <translation>Запущена</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+40"/>
         <source>Open catalog</source>
         <translation>Открыть каталог</translation>
     </message>
@@ -3858,8 +3961,8 @@
         <translation>Моя библиотека</translation>
     </message>
     <message numerus="yes">
-        <location line="-294"/>
-        <location line="+299"/>
+        <location line="-299"/>
+        <location line="+304"/>
         <source>%n game(s)</source>
         <translation>
             <numerusform>%n игра</numerusform>
@@ -5182,7 +5285,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>SettingsScreen</name>
     <message>
-        <location filename="../qml/settings/SettingsScreen.qml" line="+17"/>
+        <location filename="../qml/settings/SettingsScreen.qml" line="+19"/>
         <source>Plugins</source>
         <translation>Плагины</translation>
     </message>
@@ -5222,7 +5325,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>О приложении</translation>
     </message>
     <message>
-        <location line="+36"/>
+        <location line="+40"/>
         <source>Settings</source>
         <translation>Настройки</translation>
     </message>
@@ -5487,12 +5590,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Проверять обновления игр</translation>
     </message>
     <message>
-        <location line="+9"/>
-        <source>Arachnel</source>
-        <translation>Arachnel</translation>
-    </message>
-    <message>
-        <location line="+3"/>
+        <location line="+12"/>
         <source>Current version: %1</source>
         <translation>Текущая версия: %1</translation>
     </message>

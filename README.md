@@ -2,7 +2,7 @@
 
 A Linux / Steam Deck game launcher based on [Arachnel](https://github.com/BadKiko/Arachnel), with FreeTP and Online-Fix source plugins built from the same SDK as the application.
 
-This is an initial implementation, not a verified multiplayer release. Catalog retrieval, native plugin loading, archive installation and runtime selection have automated checks. A successful process launch does not prove that multiplayer works; each game still needs a two-client lobby test on the target device.
+This is an initial implementation, not a verified multiplayer release. Full catalog indexing, matching, source selection, native plugin loading, archive installation and runtime selection have automated checks. A successful process launch does not prove that multiplayer works; each game still needs a two-client lobby test on the target device.
 
 ## Build and run
 
@@ -28,20 +28,15 @@ cmake --build build-onlinefix -j4
 
 Install `build-onlinefix/dist/online-fix.arach` through Settings → Plugins → Install from file. Use a host built from the same SDK checkout and Qt toolchain; this package is not a universal binary for arbitrary distributions.
 
-## Online-Fix catalog
+## Full catalogs and automatic updates
 
-The plugin refreshes the first index page on demand and keeps a six-hour local cache. Only public torrent delivery is supported. Game pages without a public torrent, authentication challenges and failed requests are reported to stderr; a completely failed refresh preserves the previous catalog. No account credentials are collected.
+Both plugins bundle complete source snapshots: 3,186 FreeTP entries and 2,069 Online-Fix entries in the current snapshot. Updates run incrementally in the background every six hours. Old data stays available during refresh and offline; changed snapshots appear without restarting the app.
 
-For a larger catalog or a specific game, create a snapshot in the plugin bundle before building it:
+Matching games appear as one card with a source count. The installation panel lets you switch sources and shows version, update date and size. The most recently updated source is selected by default; version and automatic download availability break ties. The chosen source keeps its own download and installation pipeline.
 
-```sh
-python3 sources/onlinefix/tools/catalog.py --pages 10 --output sources/onlinefix/games-arachnel.json
-python3 sources/onlinefix/tools/catalog.py --article 'https://online-fix.me/games/CATEGORY/GAME.html' --output sources/onlinefix/games-arachnel.json
-```
+Online-Fix resolves current public torrent links when Install is pressed, including games without a cached magnet. FreeTP links requiring browser verification have an Open download page action. Browser sign-in, CAPTCHA and hoster-only downloads are not automated.
 
-The snapshot is used offline; a stale AppData cache takes priority. A scan supports up to 100 index pages. The first-page refresh is intentionally bounded; it does not represent the entire site. Catalog data is generated from live pages, never invented. Torrent info hashes are calculated from the original bencoded info bytes.
-
-Downloads use the launcher's existing torrent queue. Portable archives are installed through 7-Zip with the site's archive password. Multi-part RAR and split 7z/ZIP start from the first volume. Installation stages files next to the destination and replaces an existing installation only after extraction and executable checks succeed. Separate `Fix Repair` directories are excluded from base-game archive selection. Standalone repair application and hoster/drive downloads are not implemented yet.
+See [coverage, update behavior and matching rules](docs/FULL_CATALOGS.md). The larger Steam catalog from Arachnel is a separate source, not part of these two sites.
 
 ## Proton and multiplayer
 

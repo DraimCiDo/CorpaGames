@@ -69,6 +69,24 @@ bool PluginHost::hasInFlightPluginWorkers() const
     return false;
 }
 
+void PluginHost::resolveDownloadAsync(const CatalogEntry& entry, std::function<void(CatalogEntry)> callback)
+{
+    auto* source = plugin(entry.sourceId);
+    if (!source || !source->capabilities().contains(QStringLiteral("resolve_download"))) {
+        callback(entry);
+        return;
+    }
+    trackPluginWorker(QtConcurrent::run([source, entry, callback]() {
+        CatalogEntry resolved = entry;
+        try {
+            resolved = source->resolveDownload(entry);
+        } catch (...) {
+        }
+        if (auto* app = QCoreApplication::instance())
+            QTimer::singleShot(0, app, [callback, resolved]() { callback(resolved); });
+    }));
+}
+
 void PluginHost::runInstallAsync(ISourcePlugin* plugin, const InstallContext& ctx,
                                  InstallCallback callback)
 {

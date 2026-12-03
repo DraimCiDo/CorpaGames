@@ -85,7 +85,9 @@ CatalogEntry parseDownloadObject(const QJsonObject& obj, const QString& sourceId
     entry.sourcePageUrl = obj.value(QStringLiteral("articleUrl")).toString().trimmed();
     entry.sizeLabel = obj.value(QStringLiteral("fileSize")).toString();
     entry.uploadDate = obj.value(QStringLiteral("uploadDate")).toString();
-    entry.version = entry.uploadDate.left(10);
+    entry.version = obj.value(QStringLiteral("version")).toString();
+    entry.steamAppId = obj.value(QStringLiteral("steamAppId")).toString();
+    entry.description = obj.value(QStringLiteral("description")).toString();
     entry.itemKind = itemKindFromString(obj.value(QStringLiteral("kind")).toString());
     entry.parentEntryId = obj.value(QStringLiteral("parentTitle")).toString();
     entry.metadataPending = false;

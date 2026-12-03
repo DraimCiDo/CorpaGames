@@ -111,8 +111,11 @@ MD.BottomSheet {
 
                             MD.Label {
                                 Layout.fillWidth: true
-                                visible: !!(modelData.sizeLabel && modelData.sizeLabel.length)
-                                text: modelData.sizeLabel || ""
+                                visible: text.length > 0
+                                text: [modelData.recommended && root.offers.length > 1 ? qsTr("Recommended") : "",
+                                       modelData.version ? qsTr("Version %1").arg(modelData.version) : "",
+                                       modelData.uploadDate ? qsTr("Updated %1").arg(modelData.uploadDate.substring(0, 10)) : "",
+                                       modelData.sizeLabel || ""].filter(function (x) { return x.length > 0 }).join(" · ")
                                 color: MD.Token.color.on_surface_variant
                                 typescale: MD.Token.typescale.body_small
                             }

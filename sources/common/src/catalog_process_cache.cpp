@@ -1,0 +1,113 @@
+#include "plugin_catalog_json.h"
+#include "catalog_parser.h"
+#include <QTemporaryDir>
+#include "catalog_process_cache.h"
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QHash>
+#include <QProcess>
+#include <QSaveFile>
+#include <QStandardPaths>
+
+namespace corpagames {
+QByteArray readSourceCatalog(const QString& pluginRoot, const QString& sourceId, bool force)
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+        + QStringLiteral("/plugin-catalog-cache/") + sourceId;
+    QDir().mkpath(folder);
+    const QString path = folder + QStringLiteral("/games-arachnel.json");
+    bool needsSeed = !QFileInfo::exists(path);
+    if (!needsSeed) {
+        QFile existing(path);
+        if (existing.open(QIODevice::ReadOnly))
+            needsSeed = !QJsonDocument::fromJson(existing.readAll()).object().contains(QStringLiteral("sync"));
+    }
+    if (needsSeed) {
+        QFile bundled(pluginRoot + QStringLiteral("/games-arachnel.json"));
+        if (bundled.open(QIODevice::ReadOnly)) {
+            QSaveFile out(path);
+            const auto bytes = bundled.readAll();
+            if (out.open(QIODevice::WriteOnly) && out.write(bytes) == bytes.size())
+                out.commit();
+        }
+    }
+    static QMutex mutex;
+    static QHash<QString, qint64> attempted;
+    {
+        QMutexLocker lock(&mutex);
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        if (force || now - attempted.value(path) >= 60) {
+            attempted[path] = now;
+            const QString script = pluginRoot + QStringLiteral("/tools/catalog_sync.py");
+            QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+            if (python.isEmpty())
+                python = QStandardPaths::findExecutable(QStringLiteral("python"));
+            if (!python.isEmpty() && QFileInfo::exists(script)) {
+                QProcess process;
+                process.setProgram(python);
+                QStringList args{script, QStringLiteral("--source"), sourceId,
+                                 QStringLiteral("--output"), path};
+                if (force)
+                    args.append(QStringLiteral("--force"));
+                process.setArguments(args);
+                process.setStandardOutputFile(folder + QStringLiteral("/sync.log"), QIODevice::Append);
+                process.setStandardErrorFile(folder + QStringLiteral("/sync.log"), QIODevice::Append);
+                process.startDetached();
+            }
+        }
+    }
+    QFile cache(path);
+    if (!cache.open(QIODevice::ReadOnly))
+        return {};
+    return cache.readAll();
+}
+arachnel::core::CatalogEntry resolveSourceDownload(const QString& pluginRoot, const QString& sourceId,
+                                                   const arachnel::core::CatalogEntry& entry)
+{
+    QTemporaryDir temporary;
+    if (!temporary.isValid())
+        return entry;
+    const QString output = temporary.filePath(QStringLiteral("resolved.json"));
+    const QString previous = temporary.filePath(QStringLiteral("previous.json"));
+    QFile seed(previous);
+    if (!seed.open(QIODevice::WriteOnly))
+        return entry;
+    seed.write(arachnel::core::serializePluginCatalogJson({entry}));
+    seed.close();
+    QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+    if (python.isEmpty())
+        python = QStandardPaths::findExecutable(QStringLiteral("python"));
+    QProcess process;
+    process.start(python, {pluginRoot + QStringLiteral("/tools/catalog_sync.py"),
+        QStringLiteral("--source"), sourceId, QStringLiteral("--article"), entry.sourcePageUrl,
+        QStringLiteral("--previous"), previous, QStringLiteral("--output"), output});
+    if (!process.waitForFinished(60000)) {
+        process.kill();
+        process.waitForFinished(3000);
+        return entry;
+    }
+    QFile file(output);
+    if (!file.open(QIODevice::ReadOnly))
+        return entry;
+    const auto rows = arachnel::core::parseCatalogFeed(file.readAll(), sourceId);
+    if (rows.isEmpty())
+        return entry;
+    auto resolved = rows.first();
+    resolved.id = entry.id;
+    resolved.sourceId = entry.sourceId;
+    if (resolved.steamAppId.isEmpty())
+        resolved.steamAppId = entry.steamAppId;
+    if (resolved.coverUrl.isEmpty())
+        resolved.coverUrl = entry.coverUrl;
+    if (resolved.remoteCoverUrl.isEmpty())
+        resolved.remoteCoverUrl = entry.remoteCoverUrl;
+    return resolved;
+}
+
+}

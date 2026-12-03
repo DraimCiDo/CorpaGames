@@ -1,3 +1,4 @@
+#include "catalog_process_cache.h"
 #include "freetp_plugin.h"
 
 #include "archive_installer.h"
@@ -26,7 +27,7 @@ namespace freetp {
 namespace {
 
 constexpr auto kSourceId = "freetp";
-constexpr qint64 kCatalogCacheTtlMs = 5 * 60 * 1000;
+constexpr qint64 kCatalogCacheTtlMs = 30 * 1000;
 
 QString readManifestString(const QString& rootPath, const QString& key)
 {
@@ -44,6 +45,7 @@ QByteArray fetchCatalogUrl(const QUrl& url)
 
     QNetworkAccessManager nam;
     QNetworkRequest request(url);
+    request.setTransferTimeout(15000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel-FreeTP/1"));
@@ -97,30 +99,13 @@ bool writeCatalogCache(const QString& path, const QByteArray& payload)
     return cache.write(payload) == payload.size();
 }
 
-QByteArray readCatalogBytes(const QString& rootPath)
+QByteArray readCatalogBytes(const QString& rootPath, bool force)
 {
-    const QString cachePath = writableCatalogCachePath();
-
-    // Fresh AppData cache (5 minutes) — do not pin a JSON inside the plugin folder.
-    if (catalogCacheIsFresh(cachePath)) {
-        const QByteArray cached = readFileBytes(cachePath);
-        if (!cached.isEmpty())
-            return cached;
-    }
-
-    const QString catalogUrl = readManifestString(rootPath, QStringLiteral("catalogUrl"));
-    const QByteArray remote = fetchCatalogUrl(QUrl(catalogUrl));
-    if (!remote.isEmpty()) {
-        writeCatalogCache(cachePath, remote);
-        return remote;
-    }
-
-    // Offline: prefer stale AppData cache, then optional bundled snapshot.
-    const QByteArray stale = readFileBytes(cachePath);
-    if (!stale.isEmpty())
-        return stale;
-
-    return readFileBytes(rootPath + QStringLiteral("/games-arachnel.json"));
+    const QByteArray cached = corpagames::readSourceCatalog(rootPath, QStringLiteral("freetp"), force);
+    if (!cached.isEmpty())
+        return cached;
+    const auto fallback = fetchCatalogUrl(QUrl(readManifestString(rootPath, QStringLiteral("catalogUrl"))));
+    return fallback;
 }
 
 bool shouldUseInnoInstaller(const QString& contentRoot,
@@ -184,11 +169,12 @@ QString FreetpPlugin::version() const
 QStringList FreetpPlugin::capabilities() const
 {
     return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
-            QStringLiteral("launch")};
+            QStringLiteral("launch"), QStringLiteral("background_catalog")};
 }
 
 void FreetpPlugin::resetCatalogCache()
 {
+    m_refreshRequested = true;
     m_catalogLoaded = false;
     m_catalogLoadedAt = {};
     // Intentionally leak the old vector. On Linux AppImage, the host can interpose
@@ -208,7 +194,8 @@ void FreetpPlugin::ensureCatalogLoaded() const
             return;
     }
 
-    const QByteArray payload = readCatalogBytes(m_rootPath);
+    const QByteArray payload = readCatalogBytes(m_rootPath, m_refreshRequested);
+    m_refreshRequested = false;
     // Leak-swap like resetCatalogCache - avoid CatalogEntry::~ across a mismatched
     // host/plugin layout when clearing thousands of rows (Windows/Linux crashes).
     if (!m_catalog.isEmpty()) {

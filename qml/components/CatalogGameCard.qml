@@ -17,6 +17,11 @@ Item {
     required property string installKindLabel
     required property bool metadataPending
 
+    readonly property int sourceCount: {
+        const _bulk = Core.catalog.bulkUpdating
+        const _count = Core.catalog.count
+        return entryId.length ? Core.installOffersForEntry(entryId).length : 0
+    }
     property bool compactRow: false
     property int currentPlayers: -1
     property bool peekArmed: false
@@ -71,6 +76,8 @@ Item {
 
     readonly property string metaLine: {
         const parts = []
+        if (root.sourceCount > 1)
+            parts.push(qsTr("%n source(s)", "", root.sourceCount))
         if (root.playersLabel.length > 0)
             parts.push(root.playersLabel)
         if ((root.version || "").length > 0)

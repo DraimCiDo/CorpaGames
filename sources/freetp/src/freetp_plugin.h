@@ -46,6 +46,7 @@ private:
     void ensureCatalogLoaded() const;
 
     QString m_rootPath;
+    mutable bool m_refreshRequested = false;
     mutable QVector<arachnel::core::CatalogEntry> m_catalog;
     mutable bool m_catalogLoaded = false;
     mutable QDateTime m_catalogLoadedAt;

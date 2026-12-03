@@ -172,6 +172,9 @@ public:
         (void)local;
         return {};
     }
+    /** Optional resolve_download capability; append-only for older plugin vtables. */
+    virtual CatalogEntry resolveDownload(const CatalogEntry& entry) const { return entry; }
+
 };
 
 } // namespace arachnel::core

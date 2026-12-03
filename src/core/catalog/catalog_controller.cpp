@@ -1,3 +1,4 @@
+#include "catalog_offer_merge.h"
 #include "catalog_controller.h"
 
 #include "catalog_disk_cache.h"
@@ -275,7 +276,10 @@ bool CatalogController::isSourceCacheFresh(const QString& sourceId) const
     const qint64 loadedAt = m_sourceLoadedAtMs.value(sourceId, 0);
     if (loadedAt <= 0)
         return false;
-    return (QDateTime::currentMSecsSinceEpoch() - loadedAt) < kCatalogCacheTtlMs;
+    const auto* source = m_sources->pluginById(sourceId);
+    const qint64 ttl = source && source->capabilities.contains(QStringLiteral("background_catalog"))
+        ? 60 * 1000 : kCatalogCacheTtlMs;
+    return (QDateTime::currentMSecsSinceEpoch() - loadedAt) < ttl;
 }
 
 void CatalogController::refreshStaleSources()
@@ -464,11 +468,7 @@ void CatalogController::rebuildMergedCatalog()
     if (loadedSourceIds.isEmpty())
         return;
 
-    struct MergeResult {
-        QVector<CatalogEntry> merged;
-        QHash<QString, QVector<CatalogEntry>> installOffers;
-        QHash<QString, QString> entryIdToOfferGroup;
-    };
+    using MergeResult = CatalogOfferMerge;
 
     const quint64 generation = ++m_mergeGeneration;
     const QStringList activeSourceIds = m_activeSourceIds;
@@ -478,6 +478,12 @@ void CatalogController::rebuildMergedCatalog()
         bySource.insert(sourceId, m_catalogBySource.value(sourceId));
 
     QSet<QString> enabledIds(loadedSourceIds.begin(), loadedSourceIds.end());
+    QSet<QString> ownedDownloadSources;
+    for (const auto& source : m_sources->plugins())
+        if ((source.capabilities.contains(QStringLiteral("owns_download"))
+            || source.capabilities.contains(QStringLiteral("resolve_download"))))
+            ownedDownloadSources.insert(source.id);
+
 
     auto* watcher = new QFutureWatcher<MergeResult>(this);
     connect(watcher, &QFutureWatcher<MergeResult>::finished, this,
@@ -489,105 +495,8 @@ void CatalogController::rebuildMergedCatalog()
                                          std::move(result.entryIdToOfferGroup));
             });
     watcher->setFuture(QtConcurrent::run(
-        [bySource = std::move(bySource), activeSourceIds, enabledIds]() -> MergeResult {
-            MergeResult out;
-            QHash<QString, QVector<CatalogEntry>> groups;
-            QStringList groupOrder;
-
-            // Steam rows key by app id; FreeTP often has no steamAppId yet and keys by title.
-            // Map title → steam:* so "The Forest" from both sources becomes one card.
-            QHash<QString, QString> titleToSteamKey;
-            for (const QString& sourceId : activeSourceIds) {
-                if (!enabledIds.contains(sourceId))
-                    continue;
-                const auto it = bySource.constFind(sourceId);
-                if (it == bySource.cend())
-                    continue;
-                for (const CatalogEntry& entry : it.value()) {
-                    const QString appId = entry.steamAppId.trimmed();
-                    if (appId.isEmpty())
-                        continue;
-                    const QString titleKey = normalizeTitleKey(entry.title);
-                    if (titleKey.isEmpty())
-                        continue;
-                    titleToSteamKey.insert(titleKey, QStringLiteral("steam:%1").arg(appId));
-                }
-            }
-
-            for (const QString& sourceId : activeSourceIds) {
-                if (!enabledIds.contains(sourceId))
-                    continue;
-                const auto it = bySource.constFind(sourceId);
-                if (it == bySource.cend())
-                    continue;
-                for (const CatalogEntry& entry : it.value()) {
-                    CatalogEntry copy = entry;
-                    copy.id = repairCatalogEntryId(copy.id);
-                    QString key = offerGroupKey(copy);
-                    if (key.startsWith(QLatin1String("title:"))) {
-                        const QString steamKey =
-                            titleToSteamKey.value(normalizeTitleKey(copy.title));
-                        if (!steamKey.isEmpty())
-                            key = steamKey;
-                    }
-                    if (!groups.contains(key))
-                        groupOrder.append(key);
-                    groups[key].append(std::move(copy));
-                }
-            }
-
-            out.merged.reserve(groups.size());
-            for (const QString& key : groupOrder) {
-                QVector<CatalogEntry> offers = groups.take(key);
-                if (offers.isEmpty())
-                    continue;
-
-                QVector<CatalogEntry> uniqueOffers;
-                QSet<QString> seenSources;
-                for (CatalogEntry& offer : offers) {
-                    if (seenSources.contains(offer.sourceId))
-                        continue;
-                    seenSources.insert(offer.sourceId);
-                    uniqueOffers.append(std::move(offer));
-                }
-                offers = std::move(uniqueOffers);
-
-                int bestIdx = 0;
-                int bestScore = showcaseScore(offers.first());
-                for (int i = 1; i < offers.size(); ++i) {
-                    const int score = showcaseScore(offers.at(i));
-                    if (score > bestScore) {
-                        bestScore = score;
-                        bestIdx = i;
-                    }
-                }
-                CatalogEntry showcase = offers.at(bestIdx);
-                // Keep showcase.id from the winning offer. Never swap in another offer's id -
-                // that produced Frankenstein cards (Car Mechanic art + Undying Flower entryId).
-                // Only fill missing fields from peers with the same normalized title.
-                const QString showcaseTitleKey = normalizeTitleKey(showcase.title);
-                for (const CatalogEntry& offer : offers) {
-                    if (normalizeTitleKey(offer.title) != showcaseTitleKey)
-                        continue;
-                    if (showcase.remoteCoverUrl.isEmpty() && !offer.remoteCoverUrl.isEmpty())
-                        showcase.remoteCoverUrl = offer.remoteCoverUrl;
-                    if (showcase.coverUrl.isEmpty() && !offer.coverUrl.isEmpty())
-                        showcase.coverUrl = offer.coverUrl;
-                    if (showcase.steamAppId.isEmpty() && !offer.steamAppId.isEmpty())
-                        showcase.steamAppId = offer.steamAppId;
-                }
-
-                out.entryIdToOfferGroup.insert(showcase.id, key);
-                for (const CatalogEntry& offer : offers)
-                    out.entryIdToOfferGroup.insert(offer.id, key);
-
-                // Multi-source only — single-offer groups use the showcase row.
-                if (offers.size() > 1)
-                    out.installOffers.insert(key, std::move(offers));
-
-                out.merged.append(std::move(showcase));
-            }
-            return out;
+        [bySource = std::move(bySource), activeSourceIds, ownedDownloadSources]() -> MergeResult {
+            return mergeCatalogOffers(bySource, activeSourceIds, ownedDownloadSources);
         }));
 }
 
@@ -741,6 +650,15 @@ QVariantList CatalogController::installOffersForEntry(const QString& entryId) co
         row.insert(QStringLiteral("sourceId"), offer.sourceId);
         row.insert(QStringLiteral("sourceName"), m_sources->nameForId(offer.sourceId));
         row.insert(QStringLiteral("title"), offer.title);
+        row.insert(QStringLiteral("version"), offer.version);
+        row.insert(QStringLiteral("uploadDate"), offer.uploadDate);
+        row.insert(QStringLiteral("sourcePageUrl"), offer.sourcePageUrl);
+        const auto* source = m_sources->pluginById(offer.sourceId);
+        row.insert(QStringLiteral("canDownload"), !offer.magnetUris.isEmpty()
+            || (source && source->capabilities.contains(QStringLiteral("owns_download"))));
+        row.insert(QStringLiteral("canResolve"), source && source->capabilities.contains(QStringLiteral("resolve_download")));
+        row.insert(QStringLiteral("recommended"), out.isEmpty());
+
         row.insert(QStringLiteral("sizeBytes"), offer.sizeBytes);
         const QString sizeLabel =
             offer.sizeLabel.isEmpty() ? formatSizeLabelBytes(offer.sizeBytes) : offer.sizeLabel;

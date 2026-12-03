@@ -23,6 +23,23 @@ Item {
     property int offerIndex: 0
     property string installId: ""
     property string sourceId: ""
+    readonly property var selectedOffer: offers[offerIndex] || ({})
+    readonly property bool browserDownload: selectedOffer.canDownload === false && !selectedOffer.canResolve
+    readonly property string sourceMetadata: {
+        const parts = []
+        if (selectedOffer.recommended && offers.length > 1)
+            parts.push(qsTr("Recommended"))
+        if (selectedOffer.version)
+            parts.push(qsTr("Version %1").arg(selectedOffer.version))
+        if (selectedOffer.uploadDate) {
+            const date = new Date(selectedOffer.uploadDate)
+            if (!isNaN(date.getTime()))
+                parts.push(qsTr("Updated %1").arg(Qt.formatDate(date, Qt.locale(), Locale.ShortFormat)))
+        }
+        if (browserDownload)
+            parts.push(qsTr("Download on website"))
+        return parts.join(" · ")
+    }
 
     // DLC of the chosen offer and which of them are ticked.
     property var addons: []
@@ -86,10 +103,6 @@ Item {
     }
 
     function openStudio() {
-        if (page.needsProtonCheck()) {
-            page.protonRequired()
-            return
-        }
         offers = Core.installOffersForEntry(page.gameId) || []
         offerIndex = 0
         libraryId = Core.settings.storageLibraries.defaultLibraryId
@@ -165,6 +178,16 @@ Item {
     }
 
     function confirm() {
+        if (root.browserDownload) {
+            Core.openExternalUrl(root.selectedOffer.sourcePageUrl || "")
+            close()
+            return
+        }
+        if (page.needsProtonCheck()) {
+            close()
+            page.protonRequired()
+            return
+        }
         const ids = []
         for (let i = 0; i < addons.length; ++i) {
             if (ticked[addons[i].id])
@@ -274,6 +297,15 @@ Item {
                             onClicked: root.selectOffer(index)
                         }
                     }
+                }
+
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: root.sourceMetadata
+                    visible: text.length > 0
+                    wrapMode: Text.WordWrap
+                    typescale: MD.Token.typescale.body_small
+                    color: MD.Token.color.on_surface_variant
                 }
 
                 // DLC header.
@@ -627,13 +659,13 @@ Item {
                     MD.Button {
                         Layout.fillWidth: true
                         Layout.topMargin: MD.Token.spacing.small
-                        text: qsTr("Install")
+                        text: root.browserDownload ? qsTr("Open download page") : qsTr("Install")
                         icon.name: MD.Token.icon.download
                         mdState.type: MD.Enum.BtFilled
                         mdState.size: MD.Enum.M
                         mdState.backgroundColor: root.accent
                         mdState.textColor: root.accentInk
-                        enabled: !root.addonsLoading && (!root.needsLocation || root.libraryId.length > 0)
+                        enabled: root.browserDownload || (!root.addonsLoading && (!root.needsLocation || root.libraryId.length > 0))
                         onClicked: root.confirm()
                     }
                 }
