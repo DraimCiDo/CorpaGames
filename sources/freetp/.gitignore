@@ -1,0 +1,16 @@
+build*/
+.ci/
+dist/
+dist/universal/.staging/
+.ci/
+_staging*/
+*.arach
+games-arachnel.json
+*.user
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+CMakeUserPresets.json
+lib*.a
+lib*.dll.a

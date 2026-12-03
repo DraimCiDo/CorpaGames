@@ -1,0 +1,329 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls
+
+import Arachnel.Core 1.0
+import Qcm.Material as MD
+
+ColumnLayout {
+    id: root
+
+    required property string stepId
+    required property var pluginRows
+    required property var isPluginInstalled
+    signal nextRequested()
+
+    Layout.fillWidth: true
+    Layout.leftMargin: MD.Token.spacing.large
+    Layout.rightMargin: MD.Token.spacing.large
+    spacing: MD.Token.spacing.small
+    visible: root.stepId === "storage" || root.stepId === "plugins"
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: root.stepId === "storage"
+        spacing: MD.Token.spacing.small
+        MD.Label {
+            Layout.fillWidth: true
+            text: qsTr("Game library folder")
+            typescale: MD.Token.typescale.headline_small
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            text: qsTr("Choose where games are installed. Downloads go to a subfolder on the same drive.")
+            wrapMode: Text.WordWrap
+            color: MD.Token.color.on_surface_variant
+            typescale: MD.Token.typescale.body_medium
+        }
+        Repeater {
+            model: Core.settings.storageLibraries
+            Rectangle {
+                required property string libraryId
+                required property string label
+                required property string path
+                required property bool isDefault
+                Layout.fillWidth: true
+                radius: MD.Token.shape.corner.medium
+                color: isDefault ? MD.Token.color.secondary_container : MD.Token.color.surface_container
+                border.width: 1
+                border.color: isDefault ? MD.Token.color.primary : MD.Token.color.outline_variant
+                implicitHeight: libraryRow.implicitHeight + MD.Token.spacing.small * 2
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: Core.settings.storageLibraries.setDefaultLibrary(libraryId)
+                }
+                RowLayout {
+                    id: libraryRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: MD.Token.spacing.small
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        RowLayout {
+                            Layout.fillWidth: true
+                            MD.Label {
+                                Layout.fillWidth: true
+                                text: label
+                                typescale: MD.Token.typescale.title_small
+                            }
+                            MD.Icon {
+                                visible: isDefault
+                                name: MD.Token.icon.star
+                                size: 18
+                                color: MD.Token.color.primary
+                            }
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            text: path
+                            color: MD.Token.color.on_surface_variant
+                            typescale: MD.Token.typescale.body_small
+                            elide: Text.ElideMiddle
+                        }
+                    }
+                }
+            }
+        }
+        MD.Button {
+            Layout.fillWidth: true
+            mdState.type: MD.Enum.BtOutlined
+            text: qsTr("Choose folder…")
+            icon.name: MD.Token.icon.folder_open
+            onClicked: {
+                const folder = Core.browseStorageFolder()
+                if (!folder.length)
+                    return
+                const id = Core.settings.storageLibraries.addLibrary(folder)
+                if (id.length)
+                    Core.settings.storageLibraries.setDefaultLibrary(id)
+            }
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            text: qsTr("The star marks the folder new games go to. Or keep the default path listed above.")
+            wrapMode: Text.WordWrap
+            color: MD.Token.color.on_surface_variant
+            typescale: MD.Token.typescale.body_small
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: root.stepId === "plugins"
+        spacing: MD.Token.spacing.small
+        MD.Label {
+            Layout.fillWidth: true
+            text: qsTr("Add a game source")
+            typescale: MD.Token.typescale.headline_small
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            text: Messages.settingsPluginsDesc
+            wrapMode: Text.WordWrap
+            color: MD.Token.color.on_surface_variant
+            typescale: MD.Token.typescale.body_medium
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            MD.Label {
+                Layout.fillWidth: true
+                text: qsTr("Official plugins")
+                typescale: MD.Token.typescale.title_small
+            }
+            MD.Button {
+                mdState.type: MD.Enum.BtText
+                text: qsTr("Refresh list")
+                enabled: !(Core.pluginCatalog && Core.pluginCatalog.loading)
+                onClicked: Core.refreshOfficialPlugins()
+            }
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            visible: Core.pluginCatalog && Core.pluginCatalog.loading
+            text: qsTr("Loading official plugins…")
+            color: MD.Token.color.on_surface_variant
+            typescale: MD.Token.typescale.body_small
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            visible: Core.pluginCatalog && Core.pluginCatalog.error.length > 0
+            text: Core.pluginCatalog ? Core.pluginCatalog.error : ""
+            color: MD.Token.color.error
+            wrapMode: Text.WordWrap
+            typescale: MD.Token.typescale.body_small
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            visible: Core.pluginCatalog && !Core.pluginCatalog.loading
+                     && Core.pluginCatalog.error.length === 0
+                     && Core.pluginCatalog.plugins.length === 0
+            text: qsTr("No official plugins available for this platform.")
+            color: MD.Token.color.on_surface_variant
+            wrapMode: Text.WordWrap
+            typescale: MD.Token.typescale.body_small
+        }
+        MD.ElevationRectangle {
+            Layout.fillWidth: true
+            visible: Core.pluginCatalog && Core.pluginCatalog.plugins.length > 0
+            implicitHeight: onboardingStoreCol.implicitHeight + MD.Token.spacing.small * 2
+            radius: MD.Token.shape.corner.large
+            color: MD.Token.color.surface_container
+            elevation: MD.Token.elevation.level0
+
+            ColumnLayout {
+                id: onboardingStoreCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: MD.Token.spacing.small
+                spacing: 0
+
+                Repeater {
+                    model: Core.pluginCatalog ? Core.pluginCatalog.plugins : []
+                    OfficialPluginCard {
+                        required property var modelData
+                        required property int index
+                        plugin: modelData
+                        installed: root.isPluginInstalled(modelData.id)
+                        installing: Core.pluginCatalog && Core.pluginCatalog.installing
+                                    && Core.pluginCatalog.installingPluginId === modelData.id
+                        catalogBusy: !!(Core.pluginCatalog && Core.pluginCatalog.installing)
+                        showDivider: index < (Core.pluginCatalog ? Core.pluginCatalog.plugins.length : 0) - 1
+                        onInstallClicked: Core.installOfficialPlugin(modelData.id)
+                        onUninstallClicked: {
+                            removeDialog.pluginId = modelData.id
+                            removeDialog.pluginName = modelData.name
+                            removeDialog.open()
+                        }
+                        onSourceClicked: function (url) { Core.openExternalUrl(url) }
+                    }
+                }
+            }
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            text: qsTr("Or install a plugin file you already have.")
+            wrapMode: Text.WordWrap
+            color: MD.Token.color.on_surface_variant
+            typescale: MD.Token.typescale.body_small
+        }
+        Repeater {
+            model: {
+                const official = {}
+                const catalog = Core.pluginCatalog ? Core.pluginCatalog.plugins : []
+                for (let i = 0; i < catalog.length; ++i)
+                    official[catalog[i].id] = true
+                const out = []
+                for (let i = 0; i < root.pluginRows.length; ++i) {
+                    const row = root.pluginRows[i]
+                    if (!official[row.pluginId])
+                        out.push(row)
+                }
+                return out
+            }
+            Rectangle {
+                required property var modelData
+                Layout.fillWidth: true
+                radius: MD.Token.shape.corner.medium
+                color: MD.Token.color.surface_container
+                border.width: 1
+                border.color: MD.Token.color.outline_variant
+                implicitHeight: installedRow.implicitHeight + MD.Token.spacing.small * 2
+                RowLayout {
+                    id: installedRow
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: MD.Token.spacing.small
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        MD.Label { text: modelData.name; typescale: MD.Token.typescale.title_small }
+                        MD.Label {
+                            text: qsTr("v%1 · %2").arg(modelData.pluginVersion).arg(modelData.pluginId)
+                            color: MD.Token.color.on_surface_variant
+                            typescale: MD.Token.typescale.label_small
+                        }
+                    }
+                    MD.Button {
+                        mdState.type: MD.Enum.BtText
+                        text: qsTr("Delete")
+                        icon.name: MD.Token.icon.delete
+                        onClicked: {
+                            removeDialog.pluginId = modelData.pluginId
+                            removeDialog.pluginName = modelData.name
+                            removeDialog.open()
+                        }
+                    }
+                }
+            }
+        }
+        MD.Button {
+            Layout.fillWidth: true
+            mdState.type: MD.Enum.BtFilled
+            text: qsTr("Install plugin…")
+            onClicked: Core.browsePluginArach()
+        }
+        MD.Button {
+            Layout.fillWidth: true
+            mdState.type: MD.Enum.BtText
+            text: qsTr("Skip for now")
+            onClicked: root.nextRequested()
+        }
+        MD.Label {
+            Layout.fillWidth: true
+            visible: Core.lastPluginError.length > 0
+            text: Core.lastPluginError
+            color: MD.Token.color.error
+            wrapMode: Text.WordWrap
+            typescale: MD.Token.typescale.body_small
+        }
+
+        MD.Dialog {
+            id: removeDialog
+            parent: Overlay.overlay
+            modal: true
+            property string pluginId: ""
+            property string pluginName: ""
+            title: qsTr("Remove plugin?")
+
+            contentItem: ColumnLayout {
+                spacing: MD.Token.spacing.medium
+                width: parent ? parent.width : implicitWidth
+
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Remove \"%1\"? Catalogs from this plugin will stop working until you install it again.")
+                          .arg(removeDialog.pluginName)
+                    wrapMode: Text.WordWrap
+                    typescale: MD.Token.typescale.body_medium
+                }
+            }
+
+            footer: Item {
+                implicitHeight: footerRow.implicitHeight + MD.Token.spacing.medium
+
+                MD.DialogButtonBox {
+                    id: footerRow
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.rightMargin: MD.Token.spacing.medium
+
+                    MD.Button {
+                        text: qsTr("Cancel")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: removeDialog.close()
+                    }
+                    MD.Button {
+                        text: qsTr("Delete")
+                        mdState.type: MD.Enum.BtFilled
+                        onClicked: {
+                            Core.uninstallPlugin(removeDialog.pluginId)
+                            removeDialog.close()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

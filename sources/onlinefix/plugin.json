@@ -1,0 +1,13 @@
+{
+  "id": "online-fix",
+  "name": "Online-Fix",
+  "version": "0.1.0",
+  "apiVersion": 4,
+  "library": "onlinefix_plugin",
+  "iconName": "storefront",
+  "repository": "https://github.com/DraimCiDo/CorpaGames",
+  "description": "Public Online-Fix torrent catalog and portable installation",
+  "minArachnel": "0.1.34",
+  "sdkRef": "94992c9",
+  "abiToken": "develop"
+}

@@ -1,0 +1,43 @@
+# Verification status
+
+Implemented:
+
+- Arachnel application base with a separate CorpaGames settings identity and fork-specific update/crash-report URLs.
+- FreeTP plugin vendored and built against the application's SDK.
+- Online-Fix API v4 native plugin, real public catalog/torrent adapter, bounded refresh and offline fallback.
+- Password-protected portable installation with first-volume selection, path/link validation, staging and replacement rollback.
+- Proton Steam runtime selection using toolmanifest.vdf and GE version fallback, including Runtime 4.
+- Early-exit handling preserves the online-fix setting for BundledFix games.
+- Steam OnlineFix.ini updates preserve other sections, hashes and DLC configuration, and create a backup before writing.
+- Microsoft Store / WinGDK configs are left unchanged and are not given Steam AppIds or Valve overlay preload. MicrosoftGame.config supplies the executable selection.
+- Runtime setup runs on a worker with worker-local settings, Proton manager and network service; progress returns through queued GUI signals. Launches are serialized while preparation is active.
+
+Verified locally:
+
+- Full application builds on CachyOS with Qt 6.12.1 and loads both native plugins with matching API v4 / CatalogEntry layout.
+- The QML interface starts; FreeTP loaded 2,863 catalog entries in the startup probe.
+- 9 Python checks and 3 native CTest checks pass.
+- Public metadata retrieval for PC Store Together produced a real magnet, title and version 1.2.2. A first-page live scan produced 41 downloadable entries and skipped 3 pages with missing public torrents or an HTTP 401 response.
+
+Local game test on CachyOS:
+
+- No Asteroids (FreeTP) entered runtime preparation in an isolated prefix. The inherited synchronous installer path triggered the UI hang watchdog; runtime preparation has now been moved off the GUI thread.
+- A direct Proton dependency-installer probe failed with X_GLXCreateContext / BadValue. The same machine's glxinfo fails and vulkaninfo reports no valid GPU. nvidia-smi reports Driver/library version mismatch; loaded kernel module 620.73.04 versus NVML library 620.85. The user confirmed the system had not been rebooted after the driver update.
+- Minecraft Dungeons II is a Microsoft Store / WinGDK build, not a Steam fix. Its config and manifest revealed the need for the preservation and executable-selection fixes above. The game itself has not been launched.
+- Game configuration backups were saved locally before the tests. The original game configs were unchanged at the final pre-reboot check.
+
+The next validation requires a system restart, then successful nvidia-smi, vulkaninfo and glxinfo checks before game launch and two-client multiplayer testing.
+
+Not yet verified:
+
+- An actual game downloading completely, starting under Proton on Steam Deck, creating a lobby and joining it from a second machine.
+- Photon/EOS-specific games and 32-bit multiplayer.
+- SteamOS runtime packaging, controller navigation and Flatpak Steam.
+
+Not implemented:
+
+- Authenticated Online-Fix sessions, hoster/drive downloads and CAPTCHA interaction.
+- Standalone Fix Repair installation and a GUI for a full-site catalog scan.
+- Universal AppImage release packaging for the fork.
+
+A native build or an installation test with a dummy executable is not evidence that a real game's multiplayer works.

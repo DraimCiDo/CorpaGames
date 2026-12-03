@@ -1,0 +1,70 @@
+build/
+build-test/
+build-debug/
+build-win/
+build-msys/
+.cache/
+compile_commands.json
+*.user
+*.autosave
+CMakeUserPresets.json
+libs/
+
+# Accidental colcon workspace junk (ROS tooling) - not used by Arachnel
+install/
+log/
+
+# Local IDE
+.vscode/
+.cursor/*kikopi*
+.cursor/ssh-mcp*.toml
+
+# run.ps1 --package (deploy staging + release zip)
+dist-win/
+Arachnel-win64-*.zip
+Arachnel-win64-*/
+Arachnel-Setup.exe
+Arachnel-*-Setup.exe
+
+build-linux/
+dist-linux/
+
+# Windows installer (Inno) - keep sources, ignore build junk
+setup/inno/output/
+setup/inno/_ref_freetp/
+setup/inno/payload/
+
+# Local archives and debug listings
+*.7z
+build_dlls.txt
+dist_dlls.txt
+qml-test-err.txt
+
+# Local plugin packages / catalog dumps (not part of the launcher repo)
+*.arach
+freetp/
+
+# Local deploy helper (Cursor /deploy-local)
+scripts/deploy-media.ps1
+
+# Local agent / download progress dumps (repo root)
+/_*.log
+/_*.out
+/_mcp_*
+/_meccha_*
+/_progress_*
+_*.log
+_*.out
+_*.json
+System.Drawing.*
+
+__pycache__/
+*.py[cod]
+
+# local debug scratch (depot tools, sdks)
+.tmp-smb/
+
+
+# CorpaGames local source builds
+build-*/
+!sources/freetp/

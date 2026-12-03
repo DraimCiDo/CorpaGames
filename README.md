@@ -6,7 +6,7 @@ This is an initial implementation, not a verified multiplayer release. Catalog r
 
 ## Build and run
 
-Requirements: C++20 compiler, CMake 3.20+, Qt 6.8+ development packages (including Quick, QML, ShaderTools, Multimedia, Concurrent, DBus and private Quick headers), libtorrent-rasterbar, Python 3, 7-Zip, unzip and native Steam. QmlMaterial is fetched at the pinned upstream revision. Its icon fonts require Git LFS.
+Requirements: C++20 compiler, CMake 3.20+, Qt 6.8+ development packages (including Quick, QML, ShaderTools, Multimedia, Concurrent, DBus and private Quick headers), libtorrent-rasterbar and Boost headers, Python 3, 7-Zip, unzip and native Steam. QmlMaterial is fetched at the pinned upstream revision. Its icon fonts require Git LFS.
 
 ```sh
 git clone https://github.com/DraimCiDo/CorpaGames.git
@@ -47,6 +47,8 @@ Downloads use the launcher's existing torrent queue. Portable archives are insta
 
 The existing Arachnel launch pipeline supplies Online-Fix DLL overrides, Steam integration and per-game Proton prefixes. The optional Steam runtime wrapper now follows `require_tool_appid` in Proton's `toolmanifest.vdf`, with a GE-Proton version fallback. GE-Proton 11 selects Runtime 4; GE-Proton 8–10 selects Sniper; older GE selects Soldier. A missing required runtime does not silently select a different generation.
 
+Microsoft Store Online-Fix configurations are preserved and do not receive Steam AppIds or Valve overlay preload. The plugin reads `MicrosoftGame.config` to select the declared executable instead of an unrelated EXE found in the same folder. This handling does not establish Microsoft Store game compatibility under Proton.
+
 Games marked as containing an online fix are not automatically relaunched with that fix disabled after an early exit.
 
 [Implementation comparison with onlinefix-linux](docs/ONLINEFIX_COMPARISON.md) · [Verification and remaining work](docs/CORPAGAMES_STATUS.md) · [Source provenance](THIRD_PARTY.md)
@@ -57,5 +59,7 @@ Games marked as containing an online fix are not automatically relaunched with t
 python3 -m unittest discover -s tests -v
 ctest --test-dir build-onlinefix --output-on-failure
 ```
+
+Runtime dependency preparation runs on a worker so installers cannot block the UI heartbeat. Installed games can be launched by library ID with `./build/arachnel_app --launch-game GAME_ID`.
 
 The native smoke check loads the actual plugin library and verifies its source interface. Runtime selection tests cover manifest precedence, GE generations and ARM64. Python tests cover torrent hashes, page encodings, public link filtering, multipart selection, unsafe archive entries, encrypted extraction, rollback on failure and separation of download/install directories.

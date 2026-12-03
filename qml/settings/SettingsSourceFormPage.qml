@@ -1,0 +1,199 @@
+import QtQuick
+import QtQuick.Layouts
+
+import Arachnel.Core 1.0
+import Qcm.Material as MD
+
+Flickable {
+    id: root
+
+    property int contentMargin: MD.Token.spacing.large
+    property bool editing: false
+    property string sourceId: ""
+    property bool sourceEnabled: true
+    property bool openCreate: false
+    property bool validating: false
+    property string validateRequestId: ""
+    property string pendingUrl: ""
+
+    signal saved()
+    signal cancelled()
+
+    contentWidth: width
+    contentHeight: body.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    flickableDirection: Flickable.VerticalFlick
+
+    function loadCreate() {
+        editing = false
+        sourceId = ""
+        sourceEnabled = true
+        nameField.text = ""
+        urlField.text = ""
+        descriptionField.text = ""
+        errorLabel.text = ""
+        nameField.forceActiveFocus()
+    }
+
+    function loadEdit(id, name, catalogUrl, description, enabled) {
+        editing = true
+        sourceId = id
+        sourceEnabled = !!enabled
+        nameField.text = name
+        urlField.text = catalogUrl
+        descriptionField.text = description
+        errorLabel.text = ""
+        nameField.forceActiveFocus()
+    }
+
+    Component.onCompleted: {
+        if (openCreate)
+            loadCreate()
+    }
+
+    function save() {
+        const name = nameField.text.trim()
+        const url = urlField.text.trim()
+        const description = descriptionField.text.trim()
+
+        if (!name.length || !url.length) {
+            errorLabel.text = qsTr("Enter a name and catalog URL.")
+            return false
+        }
+
+        if (root.validating)
+            return false
+
+        root.validating = true
+        root.pendingUrl = url
+        root.validateRequestId = Date.now().toString()
+        errorLabel.text = qsTr("Validating catalog…")
+        Core.validateHydraCatalogUrl(root.validateRequestId, url)
+        return false
+    }
+
+    function commitSave(validatedCount) {
+        const name = nameField.text.trim()
+        const url = root.pendingUrl.length ? root.pendingUrl : urlField.text.trim()
+        const description = descriptionField.text.trim()
+
+        if (root.editing) {
+            Core.invalidateSourceCatalog(root.sourceId)
+            const ok = Core.sources.updateSource(root.sourceId, name, url, description, "",
+                                                 root.sourceEnabled)
+            if (!ok) {
+                errorLabel.text = qsTr("Could not save changes.")
+                return false
+            }
+        } else {
+            const id = Core.sources.addSource(name, url, description, "")
+            if (!id.length) {
+                errorLabel.text = qsTr("Could not add catalog.")
+                return false
+            }
+        }
+
+        errorLabel.text = ""
+        Core.prefetchCatalogCounts()
+        root.saved()
+        return true
+    }
+
+    Connections {
+        target: Core
+        function onHydraCatalogUrlValidated(requestId, ok, count, error) {
+            if (requestId !== root.validateRequestId)
+                return
+
+            root.validating = false
+            if (!ok) {
+                errorLabel.text = error.length
+                              ? error
+                              : qsTr("Could not load catalog from this URL.")
+                return
+            }
+
+            errorLabel.text = qsTr("Games found: %1").arg(count)
+            root.commitSave(count)
+        }
+    }
+
+    SettingsColumn {
+        id: body
+        margin: root.contentMargin
+
+        SettingsGroup {
+            title: qsTr("Catalog")
+            description: Messages.settingsSourceFormDesc
+
+            SettingsRow {
+                title: qsTr("Name")
+                iconName: MD.Token.icon.label
+
+                below: AppTextField {
+                    id: nameField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Name")
+                    onTextChanged: errorLabel.text = ""
+                }
+            }
+
+            SettingsRow {
+                title: qsTr("Catalog URL")
+                iconName: MD.Token.icon.link
+
+                below: AppTextField {
+                    id: urlField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Catalog URL")
+                    onTextChanged: errorLabel.text = ""
+                }
+            }
+
+            SettingsRow {
+                title: qsTr("Short description (optional)")
+                iconName: MD.Token.icon.notes
+
+                below: AppTextField {
+                    id: descriptionField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Short description (optional)")
+                }
+            }
+        }
+
+        MD.Label {
+            id: errorLabel
+            Layout.fillWidth: true
+            Layout.leftMargin: MD.Token.spacing.medium
+            visible: text.length > 0
+            color: MD.Token.color.error
+            typescale: MD.Token.typescale.body_medium
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: MD.Token.spacing.small
+
+            Item { Layout.fillWidth: true }
+
+            MD.Button {
+                mdState.type: MD.Enum.BtText
+                text: qsTr("Cancel")
+                onClicked: root.cancelled()
+            }
+
+            MD.Button {
+                mdState.type: MD.Enum.BtFilled
+                mdState.size: MD.Enum.M
+                text: root.validating
+                      ? qsTr("Validating…")
+                      : (root.editing ? qsTr("Save") : qsTr("Add"))
+                enabled: !root.validating
+                onClicked: root.save()
+            }
+        }
+    }
+}
