@@ -52,11 +52,19 @@ jobs:
         run: |
           git lfs install
           bash scripts/ci/package-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: |
+            dist-linux/CorpaGames-*-x86_64.AppImage
+            dist-linux/AppDir/usr/share/corpagames/build-report.json
+          if-no-files-found: error
+
       - name: Check minimal Ubuntu without Qt, Python or 7-Zip
         run: |
           docker run --rm -v "$PWD:/project:ro" ubuntu:22.04 /bin/bash -ec '
-            apt-get update >/dev/null
-            apt-get install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
+            apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update >/dev/null
+            apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
             ! command -v python3
             ! command -v 7z
             ! command -v qmake
@@ -66,27 +74,19 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm -v "$PWD:/project:ro" debian:12-slim /bin/bash -ec '
-            apt-get update >/dev/null
-            apt-get install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
+            apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update >/dev/null
+            apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
             bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - name: Check Ubuntu 24.04 with Mesa OpenGL
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm -v "$PWD:/project:ro" ubuntu:24.04 /bin/bash -ec '
-            apt-get update >/dev/null
-            apt-get install -y --no-install-recommends libgl1 libegl1 libvulkan1 xvfb xauth >/dev/null
+            apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update >/dev/null
+            apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 install -y --no-install-recommends libgl1 libegl1 libvulkan1 xvfb xauth >/dev/null
             export LIBGL_ALWAYS_SOFTWARE=1 SMOKE_QPA_PLATFORM=xcb SMOKE_QUICK_BACKEND=
             xvfb-run -a bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux-appimage
-          path: |
-            dist-linux/CorpaGames-*-x86_64.AppImage
-            dist-linux/AppDir/usr/share/corpagames/build-report.json
-          if-no-files-found: error
-
       - uses: actions/cache/save@v4
         if: always()
         with:

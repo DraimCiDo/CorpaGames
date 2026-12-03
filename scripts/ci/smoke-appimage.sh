@@ -48,7 +48,7 @@ kill -0 "$APP_PID"
 for source in freetp igruha online-fix; do
     grep -E "Plugin loaded: $source .*squashfs-root/usr/bin/plugins" startup.log
 done
-if grep -Ei 'failed to load component|module .* is not installed|Cannot load library|undefined symbol|version .* not found' startup.log; then
+if grep -Ei 'failed to load component|module .* is not installed|Cannot load library|undefined symbol|version .* not found|No GLSL shader code found|Failed to build graphics pipeline|Failed to initialize graphics backend|Failed to create RHI' startup.log; then
     exit 1
 fi
 VERSION="$(cat "$APP/usr/share/corpagames/VERSION")"
