@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build p7zip-full
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build p7zip-full libx11-dev xvfb
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
@@ -29,6 +29,11 @@ jobs:
           cmake --build build-igruha -j2
           ctest --test-dir build-igruha --output-on-failure
           build-onlinefix/catalog_offers catalogs/freetp.json catalogs/online-fix.json catalogs/igruha.json
+      - name: Check disappearing Wine windows
+        run: |
+          cmake -S tests/x11 -B build-x11 -G Ninja
+          cmake --build build-x11 -j2
+          xvfb-run -a ctest --test-dir build-x11 --output-on-failure
       - uses: actions/upload-artifact@v4
         with:
           name: online-fix-linux-qt6.8

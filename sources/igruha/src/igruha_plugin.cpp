@@ -4,6 +4,7 @@
 #include "install_heuristics.h"
 #include "linux_fix_launch.h"
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 
 namespace corpagames {
@@ -59,7 +60,23 @@ std::optional<QString> IgruhaPlugin::detectUpdate(const LibraryGame& local, cons
 LaunchInfo IgruhaPlugin::launchInfo(const LibraryGame& local) const
 {
     LaunchInfo info;
-    info.executable = freetp::findBestGameExecutable(local.installPath);
+#if defined(Q_OS_LINUX)
+    if (QFileInfo::exists(QDir(local.installPath).filePath(QStringLiteral("MicrosoftGame.config")))) {
+        QDirIterator candidates(local.installPath, {QStringLiteral("*-WinGDK-Shipping.exe")},
+                                QDir::Files, QDirIterator::Subdirectories);
+        QStringList shipping;
+        while (candidates.hasNext()) {
+            const QString path = candidates.next();
+            if (QFileInfo(path).dir().dirName() == QLatin1String("WinGDK"))
+                shipping.append(path);
+        }
+        // A unique game binary avoids the Windows Gaming Services bootstrapper under Proton.
+        if (shipping.size() == 1)
+            info.executable = shipping.first();
+    }
+#endif
+    if (info.executable.isEmpty())
+        info.executable = freetp::findBestGameExecutable(local.installPath);
     if (info.executable.isEmpty())
         return info;
     info.workingDirectory = QFileInfo(info.executable).absolutePath();

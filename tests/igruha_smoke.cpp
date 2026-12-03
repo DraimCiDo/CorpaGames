@@ -51,6 +51,18 @@ int main(int argc, char** argv)
         ok = ok && QFileInfo(launch.executable).fileName() == "Hela.exe"
             && !launch.environmentExtras.contains("SteamAppId") && launch.wineDllOverrides.isEmpty();
     }
+#if defined(Q_OS_LINUX)
+    if (ok) {
+        const auto gdk = tmp.path() + "/gdk";
+        ok = write(gdk + "/MicrosoftGame.config", "<Game/>")
+            && write(gdk + "/Dungeons.exe", "MZ-bootstrap")
+            && write(gdk + "/Dungeons/Binaries/WinGDK/Dungeons-WinGDK-Shipping.exe", "MZ-game");
+        LibraryGame game; game.installPath = gdk;
+        ok = ok && p->launchInfo(game).executable.endsWith("Dungeons-WinGDK-Shipping.exe");
+        ok = ok && write(gdk + "/Other/Binaries/WinGDK/Other-WinGDK-Shipping.exe", "MZ-other");
+        ok = ok && p->launchInfo(game).executable == gdk + "/Dungeons.exe";
+    }
+#endif
     if (ok) {
         CatalogEntry request;
         request.id = "igruha-23112";

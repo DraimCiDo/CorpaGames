@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #elif defined(ARACHNEL_HAVE_X11)
+#include "x11_probe_errors.h"
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -222,6 +223,8 @@ BOOL CALLBACK enumDialogWindows(HWND hwnd, LPARAM lparam)
 #if defined(ARACHNEL_HAVE_X11)
 bool windowIsDialog(Display* dpy, Window win, Atom typeAtom, Atom dialogAtom)
 {
+    if (typeAtom == None || dialogAtom == None)
+        return false;
     Atom actualType = None;
     int actualFormat = 0;
     unsigned long nitems = 0;
@@ -249,6 +252,8 @@ bool windowIsDialog(Display* dpy, Window win, Atom typeAtom, Atom dialogAtom)
 
 qint64 windowPid(Display* dpy, Window win, Atom pidAtom)
 {
+    if (pidAtom == None)
+        return 0;
     Atom actualType = None;
     int actualFormat = 0;
     unsigned long nitems = 0;
@@ -274,7 +279,7 @@ QString windowTitle(Display* dpy, Window win, Atom netNameAtom)
     unsigned long nitems = 0;
     unsigned long bytesAfter = 0;
     unsigned char* prop = nullptr;
-    if (XGetWindowProperty(dpy, win, netNameAtom, 0, 256, False, AnyPropertyType, &actualType,
+    if (netNameAtom != None && XGetWindowProperty(dpy, win, netNameAtom, 0, 256, False, AnyPropertyType, &actualType,
                            &actualFormat, &nitems, &bytesAfter, &prop)
             == Success
         && prop && nitems > 0) {
@@ -414,9 +419,12 @@ bool wineErrorDialogVisible(qint64 launchProcessId, const WineErrorWatchHints& h
     const Atom dialogAtom = XInternAtom(dpy, "_NET_WM_WINDOW_TYPE_DIALOG", True);
     const Atom netNameAtom = XInternAtom(dpy, "_NET_WM_NAME", True);
     bool found = false;
-    if (pidAtom != None || !hints.fakeSteamAppId.isEmpty() || !hints.executableName.isEmpty()) {
-        found = scanWindowTree(dpy, root, pids, hints, pidAtom, typeAtom, dialogAtom, netNameAtom,
-                               0);
+    {
+        ScopedX11ProbeErrors errors(dpy);
+        if (pidAtom != None || !hints.fakeSteamAppId.isEmpty() || !hints.executableName.isEmpty()) {
+            found = scanWindowTree(dpy, root, pids, hints, pidAtom, typeAtom, dialogAtom, netNameAtom,
+                                   0);
+        }
     }
     XCloseDisplay(dpy);
     return found;

@@ -43,3 +43,11 @@ Not implemented:
 - Universal AppImage release packaging for the fork.
 
 A native build or an installation test with a dummy executable is not evidence that a real game's multiplayer works.
+
+## Launch checks on 2026-12-03
+
+After reboot, NVIDIA 620.85.02, Vulkan and OpenGL detect the RTX 4060. No Asteroids reaches its menu; the user confirmed Spacewar presence and working Steam invitations. A second-player session is still unverified.
+
+A disappearing Wine window triggered Xlib's fatal BadWindow handler during launch polling. The probe now tolerates BadWindow on its private display connection and forwards unrelated errors. A deterministic X11 test destroys a window during the real polling call; it fails with the previous code and passes with the fix.
+
+The Igruha Minecraft Dungeons II bootstrapper reports Missing Gaming Services. Direct launch of its WinGDK shipping binary reaches the menu or intro, confirmed by the user. On Linux, Igruha now prefers a unique WinGDK shipping executable when MicrosoftGame.config exists. Multiple candidates retain the normal executable selection. This does not establish Xbox sign-in or multiplayer compatibility.
