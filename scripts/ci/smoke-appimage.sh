@@ -34,7 +34,7 @@ OLD="$XDG_DATA_HOME/CorpaGames/CorpaGames/plugins/igruha"
 mkdir -p "$OLD"
 printf '%s' '{"id":"igruha","name":"Old Qt plugin","library":"igruha_plugin","version":"99.0.0","apiVersion":4,"minArachnel":"0.1.0"}' > "$OLD/plugin.json"
 printf '%s' 'incompatible Qt library fixture' > "$OLD/libigruha_plugin.so"
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$APP/AppRun" > startup.log 2>&1 &
+APPIMAGE="$IMAGE" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$APP/AppRun" > startup.log 2>&1 &
 APP_PID=$!
 for ((i=0;i<60;i++)); do
     if ! kill -0 "$APP_PID" 2>/dev/null; then cat startup.log; exit 1; fi
@@ -51,5 +51,6 @@ if grep -Ei 'failed to load component|module .* is not installed|Cannot load lib
 fi
 VERSION="$(cat "$APP/usr/share/corpagames/VERSION")"
 grep -F "CorpaGames $VERSION started" startup.log
+grep -F "Exec=\"$IMAGE\" %u" "$XDG_DATA_HOME/applications/arachnel-url-handler.desktop"
 cat "$APP/usr/share/corpagames/build-report.json"
 echo 'AppImage GUI, source plugins, Python HTTPS and archive tools passed'

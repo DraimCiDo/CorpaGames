@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIODevice>
 #include <QLocalServer>
@@ -101,7 +102,9 @@ void registerGameDeepLinkProtocol()
         return;
     QDir().mkpath(apps);
     const QString desktopPath = apps + QStringLiteral("/arachnel-url-handler.desktop");
-    const QString execPath = QCoreApplication::applicationFilePath();
+    const QString image = qEnvironmentVariable("APPIMAGE");
+    const QString execPath = !image.isEmpty() && QFileInfo(image).isFile()
+        ? image : QCoreApplication::applicationFilePath();
     const QByteArray body =
         QByteArrayLiteral("[Desktop Entry]\n"
                           "Type=Application\n"
