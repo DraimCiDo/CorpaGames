@@ -8,7 +8,7 @@
   "catalogUrl": "https://gitlab.com/BadKiko/freetp-hydra-link/-/raw/main/games-arachnel.json?ref_type=heads",
   "repository": "https://github.com/DraimCiDo/CorpaGames",
   "description": "Russian site similar to online-fix.me",
-  "minArachnel": "0.1.34",
+  "minArachnel": "0.1.0",
   "maxArachnel": "",
   "sdkRef": "develop",
   "abiToken": "develop"

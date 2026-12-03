@@ -57,6 +57,8 @@ function(arachnel_plugin_sdk_init ARACHNEL_ROOT)
 endfunction()
 
 function(arachnel_stage_plugin_bundle TARGET_NAME PLUGIN_ID STAGING_DIR)
+    set_property(TARGET ${TARGET_NAME} APPEND PROPERTY LINK_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json")
     add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "${STAGING_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

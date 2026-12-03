@@ -7,7 +7,7 @@
   "iconName": "storefront",
   "repository": "https://github.com/DraimCiDo/CorpaGames",
   "description": "Igruha catalog, torrents and repack installation",
-  "minArachnel": "0.1.34",
+  "minArachnel": "0.1.0",
   "sdkRef": "94992c9",
   "abiToken": "develop"
 }
