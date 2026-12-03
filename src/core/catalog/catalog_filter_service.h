@@ -8,6 +8,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QSet>
 #include <QVector>
 
 #include <atomic>
@@ -25,6 +26,7 @@ public:
     explicit CatalogFilterService(CatalogModel* model, QObject* parent = nullptr);
 
     void setCache(QVector<CatalogEntry>* cache) { m_cache = cache; }
+    void setFixOfferEntryIds(QSet<QString> ids);
     /** Shared with CatalogController: write on merge/clear, read while snapshotting for filter. */
     void setCacheLock(QReadWriteLock* lock) { m_cacheLock = lock; }
     void setActiveQuery(const QString& query) { m_activeQuery = query; }
@@ -122,6 +124,7 @@ private:
     QString m_genreFilter;
     int m_playModeFilter = 0;
     QStringList m_hiddenSourceIds;
+    QSet<QString> m_fixOfferEntryIds;
 };
 
 } // namespace arachnel::core

@@ -497,7 +497,7 @@ void CoverImageCache::startNext()
         ++m_downloadsStarted;
 
         QNetworkRequest request{QUrl(item.url)};
-        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
         request.setTransferTimeout(15000);
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                              QNetworkRequest::NoLessSafeRedirectPolicy);

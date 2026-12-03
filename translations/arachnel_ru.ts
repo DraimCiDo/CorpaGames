@@ -4,7 +4,7 @@
 <context>
     <name>AppNavDrawer</name>
     <message>
-        <location filename="../qml/components/AppNavDrawer.qml" line="+87"/>
+        <location filename="../qml/components/AppNavDrawer.qml" line="+91"/>
         <source>Collapse</source>
         <translation>Свернуть</translation>
     </message>
@@ -28,8 +28,8 @@
     <name>AppUpdateProgressOverlay</name>
     <message>
         <location filename="../qml/app/AppUpdateProgressOverlay.qml" line="+42"/>
-        <source>Downloading Arachnel update…</source>
-        <translation>Скачивание обновления Arachnel…</translation>
+        <source>Downloading CorpaGames update…</source>
+        <translation>Скачивание обновления CorpaGames…</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -51,8 +51,8 @@
     </message>
     <message>
         <location line="+8"/>
-        <source>Arachnel %1 is ready to install. Update now to get the latest fixes and features.</source>
-        <translation>Arachnel %1 готов к установке. Обновитесь, чтобы получить последние исправления и возможности.</translation>
+        <source>CorpaGames %1 is ready to install. Update now to get the latest fixes and features.</source>
+        <translation>CorpaGames %1 готов к установке. Обновитесь, чтобы получить последние исправления и возможности.</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -237,14 +237,15 @@
 <context>
     <name>CatalogFilterSheet</name>
     <message>
-        <location filename="../qml/components/CatalogFilterSheet.qml" line="+23"/>
-        <location line="+6"/>
+        <location filename="../qml/components/CatalogFilterSheet.qml" line="+24"/>
         <location line="+8"/>
+        <location line="+12"/>
+        <location line="+163"/>
         <source>Any</source>
         <translation>Любой</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-182"/>
         <source>Single-player</source>
         <translation>Одиночная</translation>
     </message>
@@ -252,6 +253,16 @@
         <location line="+1"/>
         <source>Multiplayer</source>
         <translation>Мультиплеер</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Co-op</source>
+        <translation>Кооператив</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown players</source>
+        <translation>Число игроков неизвестно</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -274,6 +285,26 @@
         <translation>20+ ГБ</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>20-50 GB</source>
+        <translation>20-50 ГБ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>50-100 GB</source>
+        <translation>50-100 ГБ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>100+ GB</source>
+        <translation>100+ ГБ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown size</source>
+        <translation>Размер неизвестен</translation>
+    </message>
+    <message>
         <location line="+5"/>
         <source>Last 7 days</source>
         <translation>За 7 дней</translation>
@@ -294,17 +325,42 @@
         <translation>За год</translation>
     </message>
     <message>
-        <location line="+145"/>
+        <location line="+143"/>
+        <source>Filters use catalog metadata. Multiplayer support does not guarantee online compatibility on Linux.</source>
+        <translation>Фильтры используют данные каталога. Наличие мультиплеера не гарантирует работу онлайна на Linux.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Installation type</source>
+        <translation>Тип установки</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Portable</source>
+        <translation>Портабл</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installer</source>
+        <translation>Установщик</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Online fix</source>
+        <translation>Онлайн-фикс</translation>
+    </message>
+    <message>
+        <location line="+20"/>
         <source>Players</source>
         <translation>Игроки</translation>
     </message>
     <message>
-        <location line="-24"/>
+        <location line="-60"/>
         <source>Filters</source>
         <translation>Фильтры</translation>
     </message>
     <message>
-        <location line="+105"/>
+        <location line="+141"/>
         <source>Less</source>
         <translation>Меньше</translation>
     </message>
@@ -453,12 +509,12 @@
         <translation>Сначала не портабл</translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="+10"/>
         <source>All</source>
         <translation>Все</translation>
     </message>
     <message>
-        <location line="-5"/>
+        <location line="-9"/>
         <source>Largest first</source>
         <translation>Сначала большие</translation>
     </message>
@@ -476,6 +532,26 @@
         <location line="+4"/>
         <source>Smallest first</source>
         <translation>Сначала маленькие</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Most Steam recommendations</source>
+        <translation>По числу рекомендаций Steam</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Highest Metacritic score</source>
+        <translation>По оценке Metacritic</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Newest release date</source>
+        <translation>По дате выхода</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Source A-Z</source>
+        <translation>По источнику А-Я</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -518,6 +594,26 @@
         <translation>20+ ГБ</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>20-50 GB</source>
+        <translation>20-50 ГБ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>50-100 GB</source>
+        <translation>50-100 ГБ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>100+ GB</source>
+        <translation>100+ ГБ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown size</source>
+        <translation>Размер неизвестен</translation>
+    </message>
+    <message>
         <location line="+3"/>
         <source>Any time</source>
         <translation>Любое время</translation>
@@ -557,6 +653,16 @@
         <source>Multiplayer</source>
         <translation>Мультиплеер</translation>
     </message>
+    <message>
+        <location line="+1"/>
+        <source>Co-op</source>
+        <translation>Кооператив</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown players</source>
+        <translation>Число игроков неизвестно</translation>
+    </message>
 </context>
 <context>
     <name>CatalogScrollHeader</name>
@@ -582,6 +688,14 @@
     </message>
 </context>
 <context>
+    <name>CatalogSortButton</name>
+    <message>
+        <location filename="../qml/components/CatalogSortButton.qml" line="+24"/>
+        <source>Sort</source>
+        <translation>Сортировка</translation>
+    </message>
+</context>
+<context>
     <name>CatalogSourceChips</name>
     <message>
         <location filename="../qml/components/CatalogSourceChips.qml" line="+30"/>
@@ -597,7 +711,47 @@
         <translation>Каталог</translation>
     </message>
     <message>
-        <location line="+61"/>
+        <location line="+49"/>
+        <source>With online fix</source>
+        <translation>С онлайн-фиксом</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Single-player</source>
+        <translation>Одиночная</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Multiplayer</source>
+        <translation>Мультиплеер</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Co-op</source>
+        <translation>Кооператив</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Genre</source>
+        <translation>Жанр</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>All genres</source>
+        <translation>Все жанры</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>All filters</source>
+        <translation>Все фильтры</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Reset</source>
+        <translation>Сбросить</translation>
+    </message>
+    <message>
+        <location line="+22"/>
         <source>Type</source>
         <translation>Тип</translation>
     </message>
@@ -661,7 +815,7 @@
         <translation>Загрузка</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_model.cpp" line="+624"/>
+        <location filename="../src/core/catalog/catalog_model.cpp" line="+645"/>
         <location filename="../src/core/install/install_kind.cpp" line="+11"/>
         <source>Portable</source>
         <translation>Портабл</translation>
@@ -948,7 +1102,7 @@
         <translation>Ошибка каталога: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+432"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+436"/>
         <source>Game not found for add-on</source>
         <translation>Игра не найдена для дополнения</translation>
     </message>
@@ -964,7 +1118,7 @@
         <translation>Не удалось найти игру для установки: %1</translation>
     </message>
     <message>
-        <location line="-452"/>
+        <location line="-456"/>
         <location line="+33"/>
         <source>Moving %1</source>
         <translation>Перемещение %1</translation>
@@ -980,7 +1134,7 @@
         <translation>Не удалось переместить</translation>
     </message>
     <message>
-        <location line="+372"/>
+        <location line="+376"/>
         <source>Download complete - install manually</source>
         <translation>Загрузка завершена - установите вручную</translation>
     </message>
@@ -1047,14 +1201,14 @@
     <message>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+173"/>
         <location filename="../src/core/library/library_controller.cpp" line="+83"/>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="+250"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="+257"/>
         <location line="+39"/>
         <location line="+37"/>
         <source>Game not found</source>
         <translation>Игра не найдена</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+57"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+68"/>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+6"/>
         <source>Add-on not found</source>
         <translation>Дополнение не найдено</translation>
@@ -1070,7 +1224,7 @@
         <translation>Нельзя отменить перемещение</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_facade_sync.cpp" line="+174"/>
+        <location filename="../src/core/library/library_facade_sync.cpp" line="+176"/>
         <source>%1 update(s) available</source>
         <translation>Доступно обновлений: %1</translation>
     </message>
@@ -1085,7 +1239,7 @@
         <translation>Установите %1 (Proton-GE) в Настройки → Запуск перед скачиванием игр</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-166"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-177"/>
         <source>No download link for %1</source>
         <translation>Нет ссылки для загрузки: %1</translation>
     </message>
@@ -1096,7 +1250,7 @@
         <translation>Выберите папку библиотеки</translation>
     </message>
     <message>
-        <location filename="../src/core/jobs/job_facade_manual.cpp" line="+225"/>
+        <location filename="../src/core/jobs/job_facade_manual.cpp" line="+227"/>
         <source>Choose game install folder</source>
         <translation>Выберите папку с игрой</translation>
     </message>
@@ -1244,7 +1398,7 @@
         <translation>Steamless недоступен</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+307"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+322"/>
         <location line="+131"/>
         <source>%1 · %2 games</source>
         <translation>%1 · %2 игр</translation>
@@ -1265,7 +1419,7 @@
         <translation>Для источника %1 не задан URL каталога</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+160"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+171"/>
         <source>Game not found: %1</source>
         <translation>Игра не найдена: %1</translation>
     </message>
@@ -1612,7 +1766,7 @@
         <translation>Источник «%1» выключен в настройках</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-285"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-296"/>
         <source>Could not resolve application data folder</source>
         <translation>Не удалось определить папку данных приложения</translation>
     </message>
@@ -1628,8 +1782,8 @@
     </message>
     <message>
         <location line="+12"/>
-        <source>Application data deleted. Arachnel will quit now.</source>
-        <translation>Данные приложения удалены. Arachnel сейчас закроется.</translation>
+        <source>Application data deleted. CorpaGames will quit now.</source>
+        <translation>Данные приложения удалены. CorpaGames сейчас закроется.</translation>
     </message>
     <message>
         <location filename="../src/core/catalog/catalog_facade_query.cpp" line="+93"/>
@@ -1644,7 +1798,7 @@
     <message>
         <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+24"/>
         <location line="+20"/>
-        <location filename="../src/core/library/library_facade_sync.cpp" line="-226"/>
+        <location filename="../src/core/library/library_facade_sync.cpp" line="-228"/>
         <source>Catalog entry not found: %1</source>
         <translation>Запись каталога не найдена: %1</translation>
     </message>
@@ -1691,17 +1845,17 @@
     </message>
     <message>
         <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+12"/>
-        <location line="+99"/>
+        <location line="+110"/>
         <source>Could not start download for %1</source>
         <translation>Не удалось начать загрузку %1</translation>
     </message>
     <message>
-        <location line="-7"/>
+        <location line="-16"/>
         <source>No updates</source>
         <translation>Обновлений нет</translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+55"/>
         <source>Could not start add-on download</source>
         <translation>Не удалось начать загрузку дополнения</translation>
     </message>
@@ -1711,7 +1865,7 @@
         <translation>Запись не найдена: %1</translation>
     </message>
     <message>
-        <location line="-157"/>
+        <location line="-168"/>
         <source>Could not start update for %1</source>
         <translation>Не удалось начать обновление %1</translation>
     </message>
@@ -1736,7 +1890,7 @@
         <translation>Новых игр на диске не найдено</translation>
     </message>
     <message>
-        <location filename="../src/core/jobs/job_facade_manual.cpp" line="-247"/>
+        <location filename="../src/core/jobs/job_facade_manual.cpp" line="-249"/>
         <source>Download not found</source>
         <translation>Загрузка не найдена</translation>
     </message>
@@ -1752,13 +1906,13 @@
     </message>
     <message>
         <location line="+12"/>
-        <location line="+164"/>
+        <location line="+166"/>
         <source>Download files not found</source>
         <translation>Файлы загрузки не найдены</translation>
     </message>
     <message>
-        <location line="-158"/>
-        <location line="+175"/>
+        <location line="-160"/>
+        <location line="+177"/>
         <source>Could not find game to install</source>
         <translation>Не удалось найти игру для установки</translation>
     </message>
@@ -1979,24 +2133,24 @@
     </message>
     <message>
         <location line="+22"/>
-        <source>Plugin files were copied but the library failed to load. Update Arachnel, or rebuild the plugin for this app version.</source>
-        <translation>Плагин скопирован, но библиотека не загрузилась. Обновите Arachnel или пересоберите плагин под эту версию приложения.</translation>
+        <source>Plugin files were copied but the library failed to load. Update CorpaGames, or rebuild the plugin for this app version.</source>
+        <translation>Плагин скопирован, но библиотека не загрузилась. Обновите CorpaGames или пересоберите плагин под эту версию приложения.</translation>
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_host.cpp" line="+294"/>
         <location line="+165"/>
-        <source>%1 needs a different Arachnel plugin API (plugin=%2, this app supports %3-%4). Update Arachnel or install a matching plugin build.</source>
-        <translation>%1 требует другой API плагинов Arachnel (плагин=%2, это приложение поддерживает %3-%4). Обновите Arachnel или поставьте подходящую сборку плагина.</translation>
+        <source>%1 needs a different CorpaGames plugin API (plugin=%2, this app supports %3-%4). Update CorpaGames or install a matching plugin build.</source>
+        <translation>%1 требует другой API плагинов CorpaGames (плагин=%2, это приложение поддерживает %3-%4). Обновите CorpaGames или поставьте подходящую сборку плагина.</translation>
     </message>
     <message>
         <location line="-141"/>
-        <source>%1 only supports Arachnel up to %2 (you have %3). Install a newer plugin build from the store.</source>
-        <translation>%1 поддерживает Arachnel только до %2 (у вас %3). Установите более новую сборку плагина из магазина.</translation>
+        <source>%1 only supports CorpaGames up to %2 (you have %3). Install a newer plugin build from the store.</source>
+        <translation>%1 поддерживает CorpaGames только до %2 (у вас %3). Установите более новую сборку плагина из магазина.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>%1 needs Arachnel %2 or newer (you have %3). Update the app.</source>
-        <translation>%1 нужен Arachnel %2 или новее (у вас %3). Обновите приложение.</translation>
+        <source>%1 needs CorpaGames %2 or newer (you have %3). Update the app.</source>
+        <translation>%1 нужен CorpaGames %2 или новее (у вас %3). Обновите приложение.</translation>
     </message>
     <message>
         <location line="+69"/>
@@ -2015,8 +2169,8 @@
     </message>
     <message>
         <location line="+46"/>
-        <source>%1 was built for a different Arachnel SDK (CatalogEntry %2 vs %3 bytes). Update Arachnel, or install a plugin build for this app version.</source>
-        <translation>%1 собран под другой SDK Arachnel (CatalogEntry %2 против %3 байт). Обновите Arachnel или поставьте сборку плагина для этой версии приложения.</translation>
+        <source>%1 was built for a different CorpaGames SDK (CatalogEntry %2 vs %3 bytes). Update CorpaGames, or install a plugin build for this app version.</source>
+        <translation>%1 собран под другой SDK CorpaGames (CatalogEntry %2 против %3 байт). Обновите CorpaGames или поставьте сборку плагина для этой версии приложения.</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -2030,23 +2184,23 @@
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_host_async.cpp" line="+236"/>
-        <source>%1 needs a different Arachnel plugin API. Update the app or reinstall a matching plugin.</source>
-        <translation>%1 требует другой API плагинов Arachnel. Обновите приложение или переустановите подходящий плагин.</translation>
+        <source>%1 needs a different CorpaGames plugin API. Update the app or reinstall a matching plugin.</source>
+        <translation>%1 требует другой API плагинов CorpaGames. Обновите приложение или переустановите подходящий плагин.</translation>
     </message>
     <message>
         <location line="+10"/>
-        <source>%1 only supports Arachnel up to %2. Install a newer plugin build.</source>
-        <translation>%1 поддерживает Arachnel только до %2. Установите более новую сборку плагина.</translation>
+        <source>%1 only supports CorpaGames up to %2. Install a newer plugin build.</source>
+        <translation>%1 поддерживает CorpaGames только до %2. Установите более новую сборку плагина.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>%1 needs Arachnel %2 or newer. Update the app.</source>
-        <translation>%1 нужен Arachnel %2 или новее. Обновите приложение.</translation>
+        <source>%1 needs CorpaGames %2 or newer. Update the app.</source>
+        <translation>%1 нужен CorpaGames %2 или новее. Обновите приложение.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>%1 is installed but failed to load. Update Arachnel or reinstall the plugin.</source>
-        <translation>%1 установлен, но не загрузился. Обновите Arachnel или переустановите плагин.</translation>
+        <source>%1 is installed but failed to load. Update CorpaGames or reinstall the plugin.</source>
+        <translation>%1 установлен, но не загрузился. Обновите CorpaGames или переустановите плагин.</translation>
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_host_packages.cpp" line="+21"/>
@@ -2085,8 +2239,8 @@
     </message>
     <message>
         <location line="+9"/>
-        <source>Checking for Arachnel updates…</source>
-        <translation>Проверка обновлений Arachnel…</translation>
+        <source>Checking for CorpaGames updates…</source>
+        <translation>Проверка обновлений CorpaGames…</translation>
     </message>
     <message>
         <location line="+27"/>
@@ -2102,19 +2256,19 @@
     </message>
     <message>
         <location line="+18"/>
-        <source>Arachnel %1 (pre-release) is available</source>
-        <translation>Доступен Arachnel %1 (пререлиз)</translation>
+        <source>CorpaGames %1 (pre-release) is available</source>
+        <translation>Доступен CorpaGames %1 (пререлиз)</translation>
     </message>
     <message>
         <location filename="../src/core/facade/core_wiring_services.cpp" line="+131"/>
         <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
-        <source>Arachnel %1 is available</source>
-        <translation>Доступен Arachnel %1</translation>
+        <source>CorpaGames %1 is available</source>
+        <translation>Доступен CorpaGames %1</translation>
     </message>
     <message>
         <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
-        <source>Arachnel is up to date (%1)</source>
-        <translation>Arachnel актуален (%1)</translation>
+        <source>CorpaGames is up to date (%1)</source>
+        <translation>CorpaGames актуален (%1)</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -2128,18 +2282,13 @@
     </message>
     <message>
         <location line="+15"/>
-        <source>Downloading Arachnel update…</source>
-        <translation>Скачивание обновления Arachnel…</translation>
+        <source>Downloading CorpaGames update…</source>
+        <translation>Скачивание обновления CorpaGames…</translation>
     </message>
     <message>
         <location line="+90"/>
-        <source>Updating Arachnel…</source>
-        <translation>Обновление Arachnel…</translation>
-    </message>
-    <message>
-        <location line="+107"/>
-        <source>Could not find an Arachnel install folder to update</source>
-        <translation>Не найдена папка установки Arachnel для обновления</translation>
+        <source>Updating CorpaGames…</source>
+        <translation>Обновление CorpaGames…</translation>
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_catalog_service.cpp" line="+215"/>
@@ -2168,7 +2317,7 @@
     </message>
     <message>
         <location line="+4"/>
-        <location filename="../src/core/settings/app_updater.cpp" line="-128"/>
+        <location filename="../src/core/settings/app_updater.cpp" line="-21"/>
         <source>Download failed: %1</source>
         <translation>Ошибка загрузки: %1</translation>
     </message>
@@ -2194,9 +2343,14 @@
         <translation>Не удалось сохранить скачанный установщик</translation>
     </message>
     <message>
-        <location line="+141"/>
-        <source>Could not start the Arachnel installer</source>
-        <translation>Не удалось запустить установщик Arachnel</translation>
+        <location line="+116"/>
+        <source>Could not find a CorpaGames install folder to update</source>
+        <translation>Не удалось найти папку CorpaGames для обновления</translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Could not start the CorpaGames installer</source>
+        <translation>Не удалось запустить установщик CorpaGames</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -2366,7 +2520,7 @@
         <translation>Не удалось отследить процесс установки</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-296"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="-300"/>
         <location filename="../src/core/library/library_controller.cpp" line="-43"/>
         <location line="+21"/>
         <source>Game removed: %1</source>
@@ -2421,7 +2575,7 @@
         <translation>Диск убран</translation>
     </message>
     <message>
-        <location filename="../src/core/settings/settings_store_persistence.cpp" line="+137"/>
+        <location filename="../src/core/settings/settings_store_persistence.cpp" line="+139"/>
         <source>FreeTP torrent catalog - magnet links and add-ons</source>
         <translation>Торрент-каталог FreeTP - magnet-ссылки и дополнения</translation>
     </message>
@@ -2710,8 +2864,8 @@
     <name>CrashReportDialog</name>
     <message>
         <location filename="../qml/components/CrashReportDialog.qml" line="+17"/>
-        <source>Arachnel stopped responding</source>
-        <translation>Arachnel перестал отвечать</translation>
+        <source>CorpaGames stopped responding</source>
+        <translation>CorpaGames перестал отвечать</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2723,8 +2877,8 @@
     <name>CrashReportPanel</name>
     <message>
         <location filename="../qml/components/CrashReportPanel.qml" line="+32"/>
-        <source>Arachnel stopped responding</source>
-        <translation>Arachnel перестал отвечать</translation>
+        <source>CorpaGames stopped responding</source>
+        <translation>CorpaGames перестал отвечать</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2739,14 +2893,14 @@
     <message>
         <location line="+2"/>
         <location line="+13"/>
-        <source>Arachnel has crashed.</source>
-        <translation>Arachnel аварийно завершилось.</translation>
+        <source>CorpaGames has crashed.</source>
+        <translation>CorpaGames аварийно завершилось.</translation>
     </message>
     <message>
         <location line="-12"/>
         <location line="+13"/>
-        <source>Arachnel stopped unexpectedly during the last session.</source>
-        <translation>Arachnel неожиданно завершилось в прошлой сессии.</translation>
+        <source>CorpaGames stopped unexpectedly during the last session.</source>
+        <translation>CorpaGames неожиданно завершилось в прошлой сессии.</translation>
     </message>
     <message>
         <location line="+45"/>
@@ -3918,8 +4072,8 @@
     </message>
     <message>
         <location line="-103"/>
-        <source>Arachnel steps and the game&apos;s own output.</source>
-        <translation>Шаги Arachnel и вывод самой игры.</translation>
+        <source>CorpaGames steps and the game&apos;s own output.</source>
+        <translation>Шаги CorpaGames и вывод самой игры.</translation>
     </message>
     <message>
         <location line="+36"/>
@@ -4086,6 +4240,100 @@
     </message>
 </context>
 <context>
+    <name>LibraryGameActions</name>
+    <message>
+        <location filename="../qml/components/LibraryGameActions.qml" line="+30"/>
+        <source>Stop</source>
+        <translation>Остановить</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Play</source>
+        <translation>Играть</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Details</source>
+        <translation>Подробнее</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Game settings</source>
+        <translation>Настройки игры</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Update</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Change source…</source>
+        <translation>Изменить источник…</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Open game folder</source>
+        <translation>Открыть папку игры</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Create desktop shortcut</source>
+        <translation>Создать ярлык на рабочем столе</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Add to Steam</source>
+        <translation>Добавить в Steam</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Delete…</source>
+        <translation>Удалить…</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Change download source?</source>
+        <translation>Изменить источник загрузки?</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Reinstall %1 from %2? The game files will be replaced. Saves and multiplayer compatibility depend on the selected release.</source>
+        <translation>Переустановить %1 из %2? Файлы игры будут заменены. Совместимость сохранений и мультиплеера зависит от выбранной сборки.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <location line="+24"/>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <source>Reinstall</source>
+        <translation>Переустановить</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Remove %1?</source>
+        <translation>Удалить %1?</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Remove this game from your library. Deleting its files cannot be undone.</source>
+        <translation>Удалить игру из библиотеки. Удаление её файлов нельзя отменить.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Delete game files</source>
+        <translation>Удалить файлы игры</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+</context>
+<context>
     <name>LibraryGameCard</name>
     <message numerus="yes">
         <location filename="../qml/components/LibraryGameCard.qml" line="+33"/>
@@ -4123,7 +4371,7 @@
         <translation>Загрузка %1%</translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+52"/>
         <source>Playing</source>
         <translation>Играет</translation>
     </message>
@@ -4204,12 +4452,7 @@
         <translation>Вставьте URL JSON-каталога из Hydra или другого списка.</translation>
     </message>
     <message>
-        <location line="+6"/>
-        <source>Missing your language? Help translate Arachnel on &lt;a href=&quot;%1&quot;&gt;Weblate&lt;/a&gt;.</source>
-        <translation>Нет вашего языка? Помогите перевести Arachnel на &lt;a href=&quot;%1&quot;&gt;Weblate&lt;/a&gt;.</translation>
-    </message>
-    <message>
-        <location line="+4"/>
+        <location line="+10"/>
         <source>A plugin is a game source: it fills Catalog and handles download, install, and Play. Install at least one to see games.</source>
         <translation>Плагин - это источник игр: он наполняет каталог и отвечает за загрузку, установку и запуск. Установите хотя бы один, чтобы увидеть игры.</translation>
     </message>
@@ -4227,7 +4470,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 
 - Depot **keys** and **manifests** come from the plugin relay (not the Steam Store).
 - This is **not** the same as buying the game on Steam.
-- Arachnel does **not** claim antivirus clearance or Valve endorsement.</source>
+- CorpaGames does **not** claim antivirus clearance or Valve endorsement.</source>
         <translation>### Откуда берутся файлы?
 
 Игровые **чанки** качаются с **Valve Steam CDN** - той же CDN, что Steam использует для депо.
@@ -4240,7 +4483,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 
 - Ключи депо и **манифесты** приходят с relay плагина (не из Steam Store).
 - Это **не** то же самое, что покупка игры в Steam.
-- Arachnel **не** заявляет антивирусную чистоту и одобрение Valve.</translation>
+- CorpaGames **не** заявляет антивирусную чистоту и одобрение Valve.</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -4289,11 +4532,16 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+2"/>
-        <source>Paste a catalog JSON URL. Arachnel loads the game list from that link.</source>
-        <translation>Вставьте URL JSON-каталога. Arachnel загрузит список игр по этой ссылке.</translation>
+        <source>Paste a catalog JSON URL. CorpaGames loads the game list from that link.</source>
+        <translation>Вставьте URL JSON-каталога. CorpaGames загрузит список игр по этой ссылке.</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+2"/>
+        <source>Help improve CorpaGames translations on &lt;a href=&quot;%1&quot;&gt;GitHub&lt;/a&gt;.</source>
+        <translation>Помогите улучшить переводы CorpaGames на &lt;a href=&quot;%1&quot;&gt;GitHub&lt;/a&gt;.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>Use Install plugin below and pick a .arach file.</source>
         <translation>Нажмите «Установить плагин» ниже и выберите файл .arach.</translation>
     </message>
@@ -4473,13 +4721,13 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+5"/>
-        <source>Check for Arachnel updates</source>
-        <translation>Проверять обновления Arachnel</translation>
+        <source>Check for CorpaGames updates</source>
+        <translation>Проверять обновления CorpaGames</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Check for new Arachnel versions automatically.</source>
-        <translation>Автоматически проверять новые версии Arachnel.</translation>
+        <source>Check for new CorpaGames versions automatically.</source>
+        <translation>Автоматически проверять новые версии CorpaGames.</translation>
     </message>
     <message>
         <location line="+35"/>
@@ -4561,8 +4809,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <name>OnboardingSheet</name>
     <message>
         <location filename="../qml/onboarding/OnboardingSheet.qml" line="+142"/>
-        <source>Welcome to Arachnel</source>
-        <translation>Добро пожаловать в Arachnel</translation>
+        <source>Welcome to CorpaGames</source>
+        <translation>Добро пожаловать в CorpaGames</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -4845,8 +5093,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+2"/>
-        <source>Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. Arachnel will quit afterward.</source>
-        <translation>Удаляет настройки, историю загрузок, кэши, плагины и Proton из папки приложения. Файлы игр на дисках остаются. После этого Arachnel закроется.</translation>
+        <source>Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. CorpaGames will quit afterward.</source>
+        <translation>Удаляет настройки, историю загрузок, кэши, плагины и Proton из папки приложения. Файлы игр на дисках остаются. После этого CorpaGames закроется.</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -4918,8 +5166,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+27"/>
-        <source>Missing your language? Help translate Arachnel on Weblate.</source>
-        <translation>Нет вашего языка? Помогите перевести Arachnel на Weblate.</translation>
+        <source>Help improve CorpaGames translations on GitHub.</source>
+        <translation>Помогите улучшить переводы CorpaGames на GitHub.</translation>
     </message>
     <message>
         <location line="-15"/>
@@ -5544,13 +5792,13 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+9"/>
-        <source>“%1” still has games (%2). Remove the drive from Arachnel anyway? Files stay on disk; games stay in the library under another drive.</source>
-        <translation>На «%1» ещё есть игры (%2). Убрать диск из Arachnel всё равно? Файлы на диске останутся; игры останутся в библиотеке на другом диске.</translation>
+        <source>“%1” still has games (%2). Remove the drive from CorpaGames anyway? Files stay on disk; games stay in the library under another drive.</source>
+        <translation>На «%1» ещё есть игры (%2). Убрать диск из CorpaGames всё равно? Файлы на диске останутся; игры останутся в библиотеке на другом диске.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Remove “%1” from Arachnel? Files on disk are not deleted.</source>
-        <translation>Убрать «%1» из Arachnel? Файлы на диске не удаляются.</translation>
+        <source>Remove “%1” from CorpaGames? Files on disk are not deleted.</source>
+        <translation>Убрать «%1» из CorpaGames? Файлы на диске не удаляются.</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -5627,8 +5875,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="-10"/>
-        <source>Check for game updates and new Arachnel versions.</source>
-        <translation>Проверка обновлений игр и новых версий Arachnel.</translation>
+        <source>Check for game updates and new CorpaGames versions.</source>
+        <translation>Проверка обновлений игр и новых версий CorpaGames.</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -5652,8 +5900,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+45"/>
-        <source>Check for Arachnel updates on startup</source>
-        <translation>Проверять обновления Arachnel при запуске</translation>
+        <source>Check for CorpaGames updates on startup</source>
+        <translation>Проверять обновления CorpaGames при запуске</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -5672,8 +5920,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="-32"/>
-        <source>Check for Arachnel updates</source>
-        <translation>Проверять обновления Arachnel</translation>
+        <source>Check for CorpaGames updates</source>
+        <translation>Проверять обновления CorpaGames</translation>
     </message>
     <message>
         <location line="+7"/>

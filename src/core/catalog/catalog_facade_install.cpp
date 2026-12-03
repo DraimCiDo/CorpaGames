@@ -48,7 +48,7 @@ bool CoreController::clearApplicationData()
 
     const QString dataDir = applicationDataPath();
     if (dataDir.isEmpty()
-        || !dataDir.contains(QStringLiteral("Arachnel"), Qt::CaseInsensitive)) {
+        || !dataDir.contains(QStringLiteral("CorpaGames"), Qt::CaseInsensitive)) {
         showNotice(QCoreApplication::translate("Core", "Could not resolve application data folder"));
         return false;
     }
@@ -90,7 +90,7 @@ bool CoreController::clearApplicationData()
 
     m_applicationDataCleared = true;
     showNotice(QCoreApplication::translate(
-        "Core", "Application data deleted. Arachnel will quit now."));
+        "Core", "Application data deleted. CorpaGames will quit now."));
     QTimer::singleShot(400, qApp, []() { QCoreApplication::quit(); });
     return true;
 }
@@ -385,6 +385,19 @@ void CoreController::updateCatalogEntry(const QString& entryId)
             if (component.installed)
                 addons.append(component.id);
     installResolvedCatalogEntry(*entry, libId, addons, QStringLiteral("update"));
+}
+
+void CoreController::reinstallGameFromSource(const QString& gameId, const QString& sourceId)
+{
+    const auto* game = m_libraryStore.gameById(gameId);
+    if (!game || !m_catalogController || entryHasActiveJob(gameId)
+        || (gameRunning() && runningGameId() == gameId))
+        return;
+    auto offer = m_catalogController->resolveInstallOffer(gameId, sourceId);
+    if (!offer)
+        return;
+    offer->id = gameId;
+    installResolvedCatalogEntry(*offer, game->libraryId, {}, QStringLiteral("reinstall"));
 }
 
 bool CoreController::ensureCatalogAddons(const QString& entryId)

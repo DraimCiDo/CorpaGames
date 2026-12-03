@@ -4,7 +4,7 @@
 <context>
     <name>AppNavDrawer</name>
     <message>
-        <location filename="../qml/components/AppNavDrawer.qml" line="+87"/>
+        <location filename="../qml/components/AppNavDrawer.qml" line="+91"/>
         <source>Collapse</source>
         <translation type="unfinished"></translation>
     </message>
@@ -28,8 +28,8 @@
     <name>AppUpdateProgressOverlay</name>
     <message>
         <location filename="../qml/app/AppUpdateProgressOverlay.qml" line="+42"/>
-        <source>Downloading Arachnel update…</source>
-        <translation>Downloading Arachnel update…</translation>
+        <source>Downloading CorpaGames update…</source>
+        <translation>Downloading CorpaGames update…</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -51,8 +51,8 @@
     </message>
     <message>
         <location line="+8"/>
-        <source>Arachnel %1 is ready to install. Update now to get the latest fixes and features.</source>
-        <translation>Arachnel %1 is ready to install. Update now to get the latest fixes and features.</translation>
+        <source>CorpaGames %1 is ready to install. Update now to get the latest fixes and features.</source>
+        <translation>CorpaGames %1 is ready to install. Update now to get the latest fixes and features.</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -236,14 +236,15 @@
 <context>
     <name>CatalogFilterSheet</name>
     <message>
-        <location filename="../qml/components/CatalogFilterSheet.qml" line="+23"/>
-        <location line="+6"/>
+        <location filename="../qml/components/CatalogFilterSheet.qml" line="+24"/>
         <location line="+8"/>
+        <location line="+12"/>
+        <location line="+163"/>
         <source>Any</source>
         <translation>Any</translation>
     </message>
     <message>
-        <location line="-13"/>
+        <location line="-182"/>
         <source>Single-player</source>
         <translation>Single-player</translation>
     </message>
@@ -251,6 +252,16 @@
         <location line="+1"/>
         <source>Multiplayer</source>
         <translation>Multiplayer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Co-op</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown players</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+5"/>
@@ -273,6 +284,26 @@
         <translation>20+ GB</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>20-50 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>50-100 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>100+ GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown size</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+5"/>
         <source>Last 7 days</source>
         <translation>Last 7 days</translation>
@@ -293,17 +324,42 @@
         <translation>Last year</translation>
     </message>
     <message>
-        <location line="+145"/>
+        <location line="+143"/>
+        <source>Filters use catalog metadata. Multiplayer support does not guarantee online compatibility on Linux.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>Installation type</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Portable</source>
+        <translation type="unfinished">Portable</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Installer</source>
+        <translation type="unfinished">Installer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Online fix</source>
+        <translation type="unfinished">Online fix</translation>
+    </message>
+    <message>
+        <location line="+20"/>
         <source>Players</source>
         <translation>Players</translation>
     </message>
     <message>
-        <location line="-24"/>
+        <location line="-60"/>
         <source>Filters</source>
         <translation>Filters</translation>
     </message>
     <message>
-        <location line="+105"/>
+        <location line="+141"/>
         <source>Less</source>
         <translation>Less</translation>
     </message>
@@ -461,6 +517,26 @@
         <translation>Smallest first</translation>
     </message>
     <message>
+        <location line="+1"/>
+        <source>Most Steam recommendations</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Highest Metacritic score</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Newest release date</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Source A-Z</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+6"/>
         <source>Installer</source>
         <translation>Installer</translation>
@@ -494,6 +570,26 @@
         <location line="+1"/>
         <source>20+ GB</source>
         <translation>20+ GB</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>20-50 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>50-100 GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>100+ GB</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown size</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+3"/>
@@ -536,12 +632,22 @@
         <translation>Multiplayer</translation>
     </message>
     <message>
-        <location line="-22"/>
+        <location line="+1"/>
+        <source>Co-op</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Unknown players</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="-28"/>
         <source>All</source>
         <translation>All</translation>
     </message>
     <message>
-        <location line="-9"/>
+        <location line="-13"/>
         <source>Title A-Z</source>
         <translation>Title A-Z</translation>
     </message>
@@ -551,7 +657,7 @@
         <translation>Title Z-A</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+13"/>
         <source>Portable</source>
         <translation>Portable</translation>
     </message>
@@ -580,6 +686,14 @@
     </message>
 </context>
 <context>
+    <name>CatalogSortButton</name>
+    <message>
+        <location filename="../qml/components/CatalogSortButton.qml" line="+24"/>
+        <source>Sort</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CatalogSourceChips</name>
     <message>
         <location filename="../qml/components/CatalogSourceChips.qml" line="+30"/>
@@ -595,7 +709,47 @@
         <translation type="unfinished">Catalog</translation>
     </message>
     <message>
-        <location line="+61"/>
+        <location line="+49"/>
+        <source>With online fix</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Single-player</source>
+        <translation type="unfinished">Single-player</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Multiplayer</source>
+        <translation type="unfinished">Multiplayer</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Co-op</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Genre</source>
+        <translation type="unfinished">Genre</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>All genres</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>All filters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Reset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+22"/>
         <source>Type</source>
         <translation>Type</translation>
     </message>
@@ -659,7 +813,7 @@
         <translation>Download</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_model.cpp" line="+624"/>
+        <location filename="../src/core/catalog/catalog_model.cpp" line="+645"/>
         <location filename="../src/core/install/install_kind.cpp" line="+11"/>
         <source>Portable</source>
         <translation>Portable</translation>
@@ -946,7 +1100,7 @@
         <translation>Catalog error: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+432"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+436"/>
         <source>Game not found for add-on</source>
         <translation>Game not found for add-on</translation>
     </message>
@@ -962,7 +1116,7 @@
         <translation>Could not find game to install: %1</translation>
     </message>
     <message>
-        <location line="-452"/>
+        <location line="-456"/>
         <location line="+33"/>
         <source>Moving %1</source>
         <translation>Moving %1</translation>
@@ -978,7 +1132,7 @@
         <translation>Move failed</translation>
     </message>
     <message>
-        <location line="+372"/>
+        <location line="+376"/>
         <source>Download complete - install manually</source>
         <translation>Download complete - install manually</translation>
     </message>
@@ -1045,14 +1199,14 @@
     <message>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+173"/>
         <location filename="../src/core/library/library_controller.cpp" line="+83"/>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="+250"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="+257"/>
         <location line="+39"/>
         <location line="+37"/>
         <source>Game not found</source>
         <translation>Game not found</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+57"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+68"/>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+6"/>
         <source>Add-on not found</source>
         <translation>Add-on not found</translation>
@@ -1068,7 +1222,7 @@
         <translation>Can&apos;t cancel a move in progress</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_facade_sync.cpp" line="+174"/>
+        <location filename="../src/core/library/library_facade_sync.cpp" line="+176"/>
         <source>%1 update(s) available</source>
         <translation>%1 update(s) available</translation>
     </message>
@@ -1083,7 +1237,7 @@
         <translation>Install %1 (Proton-GE) in Settings → Launch before downloading games</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-166"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-177"/>
         <source>No download link for %1</source>
         <translation>No download link for %1</translation>
     </message>
@@ -1094,7 +1248,7 @@
         <translation>Choose library folder</translation>
     </message>
     <message>
-        <location filename="../src/core/jobs/job_facade_manual.cpp" line="+225"/>
+        <location filename="../src/core/jobs/job_facade_manual.cpp" line="+227"/>
         <source>Choose game install folder</source>
         <translation>Choose game install folder</translation>
     </message>
@@ -1242,7 +1396,7 @@
         <translation>Steamless is not available</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+307"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+322"/>
         <location line="+131"/>
         <source>%1 · %2 games</source>
         <translation>%1 · %2 games</translation>
@@ -1263,7 +1417,7 @@
         <translation>No catalog URL configured for source %1</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+160"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+171"/>
         <source>Game not found: %1</source>
         <translation>Game not found: %1</translation>
     </message>
@@ -1610,7 +1764,7 @@
         <translation>Source &quot;%1&quot; is disabled in settings</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-285"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-296"/>
         <source>Could not resolve application data folder</source>
         <translation>Could not resolve application data folder</translation>
     </message>
@@ -1626,8 +1780,8 @@
     </message>
     <message>
         <location line="+12"/>
-        <source>Application data deleted. Arachnel will quit now.</source>
-        <translation>Application data deleted. Arachnel will quit now.</translation>
+        <source>Application data deleted. CorpaGames will quit now.</source>
+        <translation>Application data deleted. CorpaGames will quit now.</translation>
     </message>
     <message>
         <location filename="../src/core/catalog/catalog_facade_query.cpp" line="+93"/>
@@ -1642,7 +1796,7 @@
     <message>
         <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+24"/>
         <location line="+20"/>
-        <location filename="../src/core/library/library_facade_sync.cpp" line="-226"/>
+        <location filename="../src/core/library/library_facade_sync.cpp" line="-228"/>
         <source>Catalog entry not found: %1</source>
         <translation>Catalog entry not found: %1</translation>
     </message>
@@ -1669,17 +1823,17 @@
     </message>
     <message>
         <location line="+12"/>
-        <location line="+99"/>
+        <location line="+110"/>
         <source>Could not start download for %1</source>
         <translation>Could not start download for %1</translation>
     </message>
     <message>
-        <location line="-7"/>
+        <location line="-16"/>
         <source>No updates</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+55"/>
         <source>Could not start add-on download</source>
         <translation>Could not start add-on download</translation>
     </message>
@@ -1689,7 +1843,7 @@
         <translation>Entry not found: %1</translation>
     </message>
     <message>
-        <location line="-157"/>
+        <location line="-168"/>
         <source>Could not start update for %1</source>
         <translation>Could not start update for %1</translation>
     </message>
@@ -1714,7 +1868,7 @@
         <translation>No new games found on disk</translation>
     </message>
     <message>
-        <location filename="../src/core/jobs/job_facade_manual.cpp" line="-247"/>
+        <location filename="../src/core/jobs/job_facade_manual.cpp" line="-249"/>
         <source>Download not found</source>
         <translation>Download not found</translation>
     </message>
@@ -1730,13 +1884,13 @@
     </message>
     <message>
         <location line="+12"/>
-        <location line="+164"/>
+        <location line="+166"/>
         <source>Download files not found</source>
         <translation>Download files not found</translation>
     </message>
     <message>
-        <location line="-158"/>
-        <location line="+175"/>
+        <location line="-160"/>
+        <location line="+177"/>
         <source>Could not find game to install</source>
         <translation>Could not find game to install</translation>
     </message>
@@ -1982,24 +2136,24 @@
     </message>
     <message>
         <location line="+22"/>
-        <source>Plugin files were copied but the library failed to load. Update Arachnel, or rebuild the plugin for this app version.</source>
-        <translation>Plugin files were copied but the library failed to load. Update Arachnel, or rebuild the plugin for this app version.</translation>
+        <source>Plugin files were copied but the library failed to load. Update CorpaGames, or rebuild the plugin for this app version.</source>
+        <translation>Plugin files were copied but the library failed to load. Update CorpaGames, or rebuild the plugin for this app version.</translation>
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_host.cpp" line="+294"/>
         <location line="+165"/>
-        <source>%1 needs a different Arachnel plugin API (plugin=%2, this app supports %3-%4). Update Arachnel or install a matching plugin build.</source>
-        <translation>%1 needs a different Arachnel plugin API (plugin=%2, this app supports %3-%4). Update Arachnel or install a matching plugin build.</translation>
+        <source>%1 needs a different CorpaGames plugin API (plugin=%2, this app supports %3-%4). Update CorpaGames or install a matching plugin build.</source>
+        <translation>%1 needs a different CorpaGames plugin API (plugin=%2, this app supports %3-%4). Update CorpaGames or install a matching plugin build.</translation>
     </message>
     <message>
         <location line="-141"/>
-        <source>%1 only supports Arachnel up to %2 (you have %3). Install a newer plugin build from the store.</source>
-        <translation>%1 only supports Arachnel up to %2 (you have %3). Install a newer plugin build from the store.</translation>
+        <source>%1 only supports CorpaGames up to %2 (you have %3). Install a newer plugin build from the store.</source>
+        <translation>%1 only supports CorpaGames up to %2 (you have %3). Install a newer plugin build from the store.</translation>
     </message>
     <message>
         <location line="+6"/>
-        <source>%1 needs Arachnel %2 or newer (you have %3). Update the app.</source>
-        <translation>%1 needs Arachnel %2 or newer (you have %3). Update the app.</translation>
+        <source>%1 needs CorpaGames %2 or newer (you have %3). Update the app.</source>
+        <translation>%1 needs CorpaGames %2 or newer (you have %3). Update the app.</translation>
     </message>
     <message>
         <location line="+69"/>
@@ -2018,8 +2172,8 @@
     </message>
     <message>
         <location line="+46"/>
-        <source>%1 was built for a different Arachnel SDK (CatalogEntry %2 vs %3 bytes). Update Arachnel, or install a plugin build for this app version.</source>
-        <translation>%1 was built for a different Arachnel SDK (CatalogEntry %2 vs %3 bytes). Update Arachnel, or install a plugin build for this app version.</translation>
+        <source>%1 was built for a different CorpaGames SDK (CatalogEntry %2 vs %3 bytes). Update CorpaGames, or install a plugin build for this app version.</source>
+        <translation>%1 was built for a different CorpaGames SDK (CatalogEntry %2 vs %3 bytes). Update CorpaGames, or install a plugin build for this app version.</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -2033,23 +2187,23 @@
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_host_async.cpp" line="+236"/>
-        <source>%1 needs a different Arachnel plugin API. Update the app or reinstall a matching plugin.</source>
-        <translation>%1 needs a different Arachnel plugin API. Update the app or reinstall a matching plugin.</translation>
+        <source>%1 needs a different CorpaGames plugin API. Update the app or reinstall a matching plugin.</source>
+        <translation>%1 needs a different CorpaGames plugin API. Update the app or reinstall a matching plugin.</translation>
     </message>
     <message>
         <location line="+10"/>
-        <source>%1 only supports Arachnel up to %2. Install a newer plugin build.</source>
-        <translation>%1 only supports Arachnel up to %2. Install a newer plugin build.</translation>
+        <source>%1 only supports CorpaGames up to %2. Install a newer plugin build.</source>
+        <translation>%1 only supports CorpaGames up to %2. Install a newer plugin build.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>%1 needs Arachnel %2 or newer. Update the app.</source>
-        <translation>%1 needs Arachnel %2 or newer. Update the app.</translation>
+        <source>%1 needs CorpaGames %2 or newer. Update the app.</source>
+        <translation>%1 needs CorpaGames %2 or newer. Update the app.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <source>%1 is installed but failed to load. Update Arachnel or reinstall the plugin.</source>
-        <translation>%1 is installed but failed to load. Update Arachnel or reinstall the plugin.</translation>
+        <source>%1 is installed but failed to load. Update CorpaGames or reinstall the plugin.</source>
+        <translation>%1 is installed but failed to load. Update CorpaGames or reinstall the plugin.</translation>
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_host_packages.cpp" line="+21"/>
@@ -2083,8 +2237,8 @@
     </message>
     <message>
         <location line="+9"/>
-        <source>Checking for Arachnel updates…</source>
-        <translation>Checking for Arachnel updates…</translation>
+        <source>Checking for CorpaGames updates…</source>
+        <translation>Checking for CorpaGames updates…</translation>
     </message>
     <message>
         <location line="+27"/>
@@ -2100,19 +2254,19 @@
     </message>
     <message>
         <location line="+18"/>
-        <source>Arachnel %1 (pre-release) is available</source>
-        <translation>Arachnel %1 (pre-release) is available</translation>
+        <source>CorpaGames %1 (pre-release) is available</source>
+        <translation>CorpaGames %1 (pre-release) is available</translation>
     </message>
     <message>
         <location filename="../src/core/facade/core_wiring_services.cpp" line="+131"/>
         <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
-        <source>Arachnel %1 is available</source>
-        <translation>Arachnel %1 is available</translation>
+        <source>CorpaGames %1 is available</source>
+        <translation>CorpaGames %1 is available</translation>
     </message>
     <message>
         <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
-        <source>Arachnel is up to date (%1)</source>
-        <translation>Arachnel is up to date (%1)</translation>
+        <source>CorpaGames is up to date (%1)</source>
+        <translation>CorpaGames is up to date (%1)</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -2126,18 +2280,13 @@
     </message>
     <message>
         <location line="+15"/>
-        <source>Downloading Arachnel update…</source>
-        <translation>Downloading Arachnel update…</translation>
+        <source>Downloading CorpaGames update…</source>
+        <translation>Downloading CorpaGames update…</translation>
     </message>
     <message>
         <location line="+90"/>
-        <source>Updating Arachnel…</source>
-        <translation>Updating Arachnel…</translation>
-    </message>
-    <message>
-        <location line="+107"/>
-        <source>Could not find an Arachnel install folder to update</source>
-        <translation>Could not find an Arachnel install folder to update</translation>
+        <source>Updating CorpaGames…</source>
+        <translation>Updating CorpaGames…</translation>
     </message>
     <message>
         <location filename="../src/core/plugins/plugin_catalog_service.cpp" line="+215"/>
@@ -2166,7 +2315,7 @@
     </message>
     <message>
         <location line="+4"/>
-        <location filename="../src/core/settings/app_updater.cpp" line="-128"/>
+        <location filename="../src/core/settings/app_updater.cpp" line="-21"/>
         <source>Download failed: %1</source>
         <translation>Download failed: %1</translation>
     </message>
@@ -2192,9 +2341,14 @@
         <translation>Could not save the downloaded installer</translation>
     </message>
     <message>
-        <location line="+141"/>
-        <source>Could not start the Arachnel installer</source>
-        <translation>Could not start the Arachnel installer</translation>
+        <location line="+116"/>
+        <source>Could not find a CorpaGames install folder to update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+25"/>
+        <source>Could not start the CorpaGames installer</source>
+        <translation>Could not start the CorpaGames installer</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -2364,7 +2518,7 @@
         <translation>Could not track installer process</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-296"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="-300"/>
         <location filename="../src/core/library/library_controller.cpp" line="-43"/>
         <location line="+21"/>
         <source>Game removed: %1</source>
@@ -2419,7 +2573,7 @@
         <translation>Drive removed</translation>
     </message>
     <message>
-        <location filename="../src/core/settings/settings_store_persistence.cpp" line="+137"/>
+        <location filename="../src/core/settings/settings_store_persistence.cpp" line="+139"/>
         <source>FreeTP torrent catalog - magnet links and add-ons</source>
         <translation>FreeTP torrent catalog - magnet links and add-ons</translation>
     </message>
@@ -2708,8 +2862,8 @@
     <name>CrashReportDialog</name>
     <message>
         <location filename="../qml/components/CrashReportDialog.qml" line="+17"/>
-        <source>Arachnel stopped responding</source>
-        <translation>Arachnel stopped responding</translation>
+        <source>CorpaGames stopped responding</source>
+        <translation>CorpaGames stopped responding</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2721,8 +2875,8 @@
     <name>CrashReportPanel</name>
     <message>
         <location filename="../qml/components/CrashReportPanel.qml" line="+32"/>
-        <source>Arachnel stopped responding</source>
-        <translation>Arachnel stopped responding</translation>
+        <source>CorpaGames stopped responding</source>
+        <translation>CorpaGames stopped responding</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2737,14 +2891,14 @@
     <message>
         <location line="+2"/>
         <location line="+13"/>
-        <source>Arachnel has crashed.</source>
-        <translation>Arachnel has crashed.</translation>
+        <source>CorpaGames has crashed.</source>
+        <translation>CorpaGames has crashed.</translation>
     </message>
     <message>
         <location line="-12"/>
         <location line="+13"/>
-        <source>Arachnel stopped unexpectedly during the last session.</source>
-        <translation>Arachnel stopped unexpectedly during the last session.</translation>
+        <source>CorpaGames stopped unexpectedly during the last session.</source>
+        <translation>CorpaGames stopped unexpectedly during the last session.</translation>
     </message>
     <message>
         <location line="+45"/>
@@ -3911,8 +4065,8 @@
     </message>
     <message>
         <location line="-103"/>
-        <source>Arachnel steps and the game&apos;s own output.</source>
-        <translation>Arachnel steps and the game&apos;s own output.</translation>
+        <source>CorpaGames steps and the game&apos;s own output.</source>
+        <translation>CorpaGames steps and the game&apos;s own output.</translation>
     </message>
     <message>
         <location line="+36"/>
@@ -4075,6 +4229,100 @@
     </message>
 </context>
 <context>
+    <name>LibraryGameActions</name>
+    <message>
+        <location filename="../qml/components/LibraryGameActions.qml" line="+30"/>
+        <source>Stop</source>
+        <translation type="unfinished">Stop</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Play</source>
+        <translation type="unfinished">Play</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Details</source>
+        <translation type="unfinished">Details</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Game settings</source>
+        <translation type="unfinished">Game settings</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Update</source>
+        <translation type="unfinished">Update</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Change source…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Open game folder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Create desktop shortcut</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Add to Steam</source>
+        <translation type="unfinished">Add to Steam</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Delete…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Change download source?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Reinstall %1 from %2? The game files will be replaced. Saves and multiplayer compatibility depend on the selected release.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <location line="+24"/>
+        <source>Cancel</source>
+        <translation type="unfinished">Cancel</translation>
+    </message>
+    <message>
+        <location line="-20"/>
+        <source>Reinstall</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Remove %1?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Remove this game from your library. Deleting its files cannot be undone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Delete game files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Remove</source>
+        <translation type="unfinished">Remove</translation>
+    </message>
+</context>
+<context>
     <name>LibraryGameCard</name>
     <message numerus="yes">
         <location filename="../qml/components/LibraryGameCard.qml" line="+33"/>
@@ -4111,7 +4359,7 @@
         <translation>Downloading %1%</translation>
     </message>
     <message>
-        <location line="+46"/>
+        <location line="+52"/>
         <source>Playing</source>
         <translation>Playing</translation>
     </message>
@@ -4192,12 +4440,7 @@
         <translation>Paste a JSON catalog URL from Hydra or another list.</translation>
     </message>
     <message>
-        <location line="+6"/>
-        <source>Missing your language? Help translate Arachnel on &lt;a href=&quot;%1&quot;&gt;Weblate&lt;/a&gt;.</source>
-        <translation>Missing your language? Help translate Arachnel on &lt;a href=&quot;%1&quot;&gt;Weblate&lt;/a&gt;.</translation>
-    </message>
-    <message>
-        <location line="+4"/>
+        <location line="+10"/>
         <source>A plugin is a game source: it fills Catalog and handles download, install, and Play. Install at least one to see games.</source>
         <translation>A plugin is a game source: it fills Catalog and handles download, install, and Play. Install at least one to see games.</translation>
     </message>
@@ -4215,7 +4458,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 
 - Depot **keys** and **manifests** come from the plugin relay (not the Steam Store).
 - This is **not** the same as buying the game on Steam.
-- Arachnel does **not** claim antivirus clearance or Valve endorsement.</source>
+- CorpaGames does **not** claim antivirus clearance or Valve endorsement.</source>
         <translation>### Where do the files come from?
 
 Game **chunks** are downloaded from the **Valve Steam CDN** - the same CDN Steam uses for depot files.
@@ -4228,7 +4471,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 
 - Depot **keys** and **manifests** come from the plugin relay (not the Steam Store).
 - This is **not** the same as buying the game on Steam.
-- Arachnel does **not** claim antivirus clearance or Valve endorsement.</translation>
+- CorpaGames does **not** claim antivirus clearance or Valve endorsement.</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -4277,11 +4520,16 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+2"/>
-        <source>Paste a catalog JSON URL. Arachnel loads the game list from that link.</source>
-        <translation>Paste a catalog JSON URL. Arachnel loads the game list from that link.</translation>
+        <source>Paste a catalog JSON URL. CorpaGames loads the game list from that link.</source>
+        <translation>Paste a catalog JSON URL. CorpaGames loads the game list from that link.</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+2"/>
+        <source>Help improve CorpaGames translations on &lt;a href=&quot;%1&quot;&gt;GitHub&lt;/a&gt;.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>Use Install plugin below and pick a .arach file.</source>
         <translation>Use Install plugin below and pick a .arach file.</translation>
     </message>
@@ -4461,13 +4709,13 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+5"/>
-        <source>Check for Arachnel updates</source>
-        <translation>Check for Arachnel updates</translation>
+        <source>Check for CorpaGames updates</source>
+        <translation>Check for CorpaGames updates</translation>
     </message>
     <message>
         <location line="+1"/>
-        <source>Check for new Arachnel versions automatically.</source>
-        <translation>Check for new Arachnel versions automatically.</translation>
+        <source>Check for new CorpaGames versions automatically.</source>
+        <translation>Check for new CorpaGames versions automatically.</translation>
     </message>
     <message>
         <location line="+35"/>
@@ -4549,8 +4797,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <name>OnboardingSheet</name>
     <message>
         <location filename="../qml/onboarding/OnboardingSheet.qml" line="+142"/>
-        <source>Welcome to Arachnel</source>
-        <translation>Welcome to Arachnel</translation>
+        <source>Welcome to CorpaGames</source>
+        <translation>Welcome to CorpaGames</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -4833,8 +5081,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+2"/>
-        <source>Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. Arachnel will quit afterward.</source>
-        <translation>Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. Arachnel will quit afterward.</translation>
+        <source>Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. CorpaGames will quit afterward.</source>
+        <translation>Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. CorpaGames will quit afterward.</translation>
     </message>
     <message>
         <location line="+13"/>
@@ -4906,7 +5154,7 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+27"/>
-        <source>Missing your language? Help translate Arachnel on Weblate.</source>
+        <source>Help improve CorpaGames translations on GitHub.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5532,13 +5780,13 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+9"/>
-        <source>“%1” still has games (%2). Remove the drive from Arachnel anyway? Files stay on disk; games stay in the library under another drive.</source>
-        <translation>“%1” still has games (%2). Remove the drive from Arachnel anyway? Files stay on disk; games stay in the library under another drive.</translation>
+        <source>“%1” still has games (%2). Remove the drive from CorpaGames anyway? Files stay on disk; games stay in the library under another drive.</source>
+        <translation>“%1” still has games (%2). Remove the drive from CorpaGames anyway? Files stay on disk; games stay in the library under another drive.</translation>
     </message>
     <message>
         <location line="+3"/>
-        <source>Remove “%1” from Arachnel? Files on disk are not deleted.</source>
-        <translation>Remove “%1” from Arachnel? Files on disk are not deleted.</translation>
+        <source>Remove “%1” from CorpaGames? Files on disk are not deleted.</source>
+        <translation>Remove “%1” from CorpaGames? Files on disk are not deleted.</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -5615,8 +5863,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="-10"/>
-        <source>Check for game updates and new Arachnel versions.</source>
-        <translation>Check for game updates and new Arachnel versions.</translation>
+        <source>Check for game updates and new CorpaGames versions.</source>
+        <translation>Check for game updates and new CorpaGames versions.</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -5640,8 +5888,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="+45"/>
-        <source>Check for Arachnel updates on startup</source>
-        <translation>Check for Arachnel updates on startup</translation>
+        <source>Check for CorpaGames updates on startup</source>
+        <translation>Check for CorpaGames updates on startup</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -5660,8 +5908,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     </message>
     <message>
         <location line="-32"/>
-        <source>Check for Arachnel updates</source>
-        <translation>Check for Arachnel updates</translation>
+        <source>Check for CorpaGames updates</source>
+        <translation>Check for CorpaGames updates</translation>
     </message>
     <message>
         <location line="+7"/>

@@ -12,11 +12,17 @@ Item {
     implicitWidth: btn.implicitWidth
     implicitHeight: btn.implicitHeight
 
-    MD.IconButton {
+    MD.Button {
         id: btn
         anchors.centerIn: parent
-        mdState.type: MD.Enum.IBtStandard
+        mdState.type: MD.Enum.BtText
         icon.name: MD.Token.icon.sort
+        text: {
+            for (const option of root.sortOptions)
+                if (option.mode === Core.catalog.sortMode)
+                    return option.label
+            return qsTr("Sort")
+        }
         onClicked: sortMenu.open()
 
         MD.Menu {
@@ -30,6 +36,7 @@ Item {
                 MD.MenuItem {
                     required property var modelData
                     text: modelData.label
+                    icon.name: modelData.mode === Core.catalog.sortMode ? MD.Token.icon.check : ""
                     onTriggered: {
                         Core.catalog.sortMode = modelData.mode
                         root.sortModeChosen(modelData.mode)

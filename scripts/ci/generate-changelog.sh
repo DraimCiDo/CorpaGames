@@ -7,7 +7,7 @@ OUTPUT="${2:-RELEASE_NOTES.md}"
 PREV="$(git tag -l 'v*' --sort=-version:refname | head -n1 || true)"
 
 {
-  echo "# Arachnel v${VERSION}"
+  echo "# CorpaGames v${VERSION}"
   echo
   echo "## Changes"
   echo
@@ -22,8 +22,8 @@ PREV="$(git tag -l 'v*' --sort=-version:refname | head -n1 || true)"
   echo
   echo "## Downloads"
   echo
-  echo "- **Windows:** \`Arachnel-${VERSION}-Setup.exe\`"
-  echo "- **Linux:** \`Arachnel-${VERSION}-x86_64.AppImage\`"
+  echo "- **Windows:** \`CorpaGames-${VERSION}-Setup.exe\`"
+  echo "- **Linux:** \`CorpaGames-${VERSION}-x86_64.AppImage\`"
   echo
   echo "Verify checksums in \`checksums.sha256\`."
 } >"${OUTPUT}"

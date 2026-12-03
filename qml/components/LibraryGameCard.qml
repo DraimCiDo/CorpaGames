@@ -102,6 +102,12 @@ Item {
 
     signal openDetails(string gameId)
     signal requestUpdate(string gameId)
+    signal contextRequested(string gameId, var position)
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: function(point) { root.contextRequested(root.gameId, root.mapToItem(null, point.position.x, point.position.y)) }
+    }
 
     Connections {
         target: Core.jobs

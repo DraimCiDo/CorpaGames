@@ -376,7 +376,7 @@ Refusing to ship a 'dev' installer.
     }
 
     $packScript = Join-Path $ROOT "setup\inno\pack-inno.ps1"
-    & $packScript -Version $version -DistDir $DIST_DIR -OutputPath (Join-Path $ROOT "Arachnel-Setup.exe")
+    & $packScript -Version $version -DistDir $DIST_DIR -OutputPath (Join-Path $ROOT "CorpaGames-Setup.exe")
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -652,7 +652,7 @@ Imports=qml
         Copy-Item -LiteralPath $qmlMaterialDll -Destination (Join-Path $DIST_DIR "qml_material.dll") -Force
     }
 
-    $zipName = "Arachnel-win64-$BUILD_TYPE.zip"
+    $zipName = "CorpaGames-win64-$BUILD_TYPE.zip"
     $zipPath = Join-Path $ROOT $zipName
     if (Test-Path -LiteralPath $zipPath) {
         Remove-Item -LiteralPath $zipPath -Force
@@ -878,7 +878,7 @@ function Ensure-DevBuild {
 }
 
 function Get-ArachnelDataDir {
-    Join-Path $env:APPDATA "Arachnel"
+    Join-Path $env:APPDATA "CorpaGames\CorpaGames"
 }
 
 function Format-ExitCode {
@@ -909,12 +909,12 @@ function Show-CrashReport {
     $dataDir = Get-ArachnelDataDir
     $crashLog = Join-Path $dataDir "crash.log"
     $runLog = Join-Path $dataDir "run.log"
-    $issueUrl = "https://github.com/BadKiko/Arachnel/issues/new"
+    $issueUrl = "https://github.com/DraimCiDo/CorpaGames/issues/new"
     $exitLabel = Format-ExitCode $ExitCode
 
     Write-Host ""
     Write-Host "========================================" -ForegroundColor Red
-    Write-Host " Arachnel stopped unexpectedly" -ForegroundColor Red
+    Write-Host " CorpaGames stopped unexpectedly" -ForegroundColor Red
     Write-Host "========================================" -ForegroundColor Red
     Write-Host "Exit code: $exitLabel"
     Write-Host "Exe:       $AppPath"
@@ -1001,13 +1001,13 @@ while ($i -lt $argsList.Count) {
         }
         { $_ -in "-h", "--help" } {
             @"
-Arachnel dev launcher
+CorpaGames dev launcher
 
   .\run.ps1              configure (if needed) + build + run
   .\run.ps1 --rebuild    clean build-win, then build + run
   .\run.ps1 --run        run without build (exe must exist)
-  .\run.ps1 --package    build Release + create dist-win ZIP (Arachnel-win64-Release.zip)
-  .\run.ps1 --installer  build Arachnel-Setup.exe (Inno + dist-win, Botva2 UI)
+  .\run.ps1 --package    build Release + create dist-win ZIP (CorpaGames-win64-Release.zip)
+  .\run.ps1 --installer  build CorpaGames-Setup.exe (Inno + dist-win, Botva2 UI)
   .\run.ps1 --release    use Release build type (still runs app unless combined with --package)
   BUILD_TYPE=RelWithDebInfo .\run.ps1 --package   debug symbols in the package (larger ZIP)
 

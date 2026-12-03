@@ -421,6 +421,7 @@ Item {
                             width: gridHost.cardWidth
                             height: gridHost.cardHeight
                             onOpenDetails: function (id) { page.openGame(id) }
+                            onContextRequested: function(id, position) { gameActions.openForGame(id, position) }
                             onRequestUpdate: function (id) {
                                 if (Core.catalogUpdateHasDlcRisk(id))
                                     dlcUpdateRiskDialog.openForGame(id)
@@ -439,6 +440,17 @@ Item {
         width: Math.min(420, page.width > 0 ? page.width - 48 : 420)
         onUpdateAccepted: function(gameId) {
             Core.updateCatalogEntry(gameId)
+        }
+    }
+
+    LibraryGameActions {
+        id: gameActions
+        onOpenDetails: function(id) { page.openGame(id) }
+        onRequestUpdate: function(id) {
+            if (Core.catalogUpdateHasDlcRisk(id))
+                dlcUpdateRiskDialog.openForGame(id)
+            else
+                Core.updateCatalogEntry(id)
         }
     }
 }

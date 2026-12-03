@@ -51,7 +51,7 @@ case "${1:-}" in
     ;;
   -h|--help)
     cat <<'EOF'
-Arachnel dev launcher
+CorpaGames dev launcher
 
   ./run.sh              configure (if needed) + build + run
   ./run.sh --rebuild    clean build/, then build + run

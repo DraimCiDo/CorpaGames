@@ -199,7 +199,7 @@ bool launchWindowsDetached(const ResolvedLaunch& launch, const QString& workDir,
     const QSet<qint64> before = processIdsNamed(exeName);
 
     // Detach via `cmd /c start` so the game is not a child of the Qt process.
-    // SteamFix / Super Meat Boy exit immediately when spawned from Arachnel
+    // SteamFix / Super Meat Boy exit immediately when spawned from CorpaGames
     // (inherited DLL directory / job). System32\cmd.exe avoids the FreeTP stub
     // planted next to the game.
     wchar_t sysDir[MAX_PATH] = {};

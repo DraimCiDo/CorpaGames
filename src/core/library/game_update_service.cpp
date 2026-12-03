@@ -81,7 +81,9 @@ int GameUpdateService::recalculateLibraryUpdates(bool notify)
     int updates = 0;
     bool changed = false;
     for (LibraryGame& game : games) {
-        const CatalogEntry* remote = findRemote(game.id);
+        const auto sourceEntry = m_hooks.findSourceEntry
+            ? m_hooks.findSourceEntry(game.id, game.sourceId) : std::nullopt;
+        const CatalogEntry* remote = sourceEntry ? &*sourceEntry : findRemote(game.id);
         const bool hasUpdate = remote && gameHasUpdate(game, *remote);
         if (game.hasUpdate != hasUpdate) {
             game.hasUpdate = hasUpdate;
@@ -134,9 +136,8 @@ void GameUpdateService::runAutoInstallUpdates()
             }
         }
         if (match) {
-            const CatalogEntry& entry = *match;
             if (m_hooks.updateCatalogEntry) {
-                m_hooks.updateCatalogEntry(entry.id);
+                m_hooks.updateCatalogEntry(game.id);
                 ++started;
             }
         }

@@ -1,10 +1,10 @@
-﻿; Arachnel shipping installer. UI = Arachnel-UI.iss (known-good). Install via ReadyToInstall + Next.OnClick.
+﻿; CorpaGames shipping installer. UI = Arachnel-UI.iss (known-good). Install via ReadyToInstall + Next.OnClick.
 ; Build: .\setup\inno\pack-inno.ps1
 
-#define MyAppName "Arachnel"
+#define MyAppName "CorpaGames"
 #define MyAppExeName "arachnel_app.exe"
-#define MyAppPublisher "Arachnel"
-#define MyAppURL "https://github.com/Arachnel"
+#define MyAppPublisher "CorpaGames"
+#define MyAppURL "https://github.com/DraimCiDo/CorpaGames"
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
 #endif
@@ -26,7 +26,7 @@ DisableReadyPage=yes
 DisableWelcomePage=yes
 AllowNoIcons=yes
 OutputDir=output
-OutputBaseFilename=Arachnel-{#MyAppVersion}-Setup
+OutputBaseFilename=CorpaGames-{#MyAppVersion}-Setup
 SetupIconFile=..\..\resources\icons\arachnel.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2
@@ -77,12 +77,12 @@ Name: "{userdesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Check: Wa
 
 [Registry]
 ; Deep link: arachnel://game/<entryId> (share links use https://discover.badkiko.ru/open/game/<id>)
-Root: HKCU; Subkey: "Software\Classes\arachnel"; ValueType: string; ValueName: ""; ValueData: "URL:Arachnel Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\arachnel"; ValueType: string; ValueName: ""; ValueData: "URL:CorpaGames Protocol"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\arachnel"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\arachnel\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 
 [Run]
-; In-app update uses /SILENT - relaunch Arachnel when unpack finishes.
+; In-app update uses /SILENT - relaunch CorpaGames when unpack finishes.
 ; Interactive wizard has its own Launch button (skipifnotsilent).
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifnotsilent
 
@@ -194,7 +194,7 @@ end;
 
 procedure RemoveLegacySfxUninstallKey;
 begin
-  // Drop old Apps & Features entry so users don't see two Arachnels.
+  // Drop old Apps & Features entry so users don't see duplicate application entries.
   // Do NOT run the old uninstall.exe - that could wipe more than the launcher folder.
   RegDeleteKeyIncludingSubkeys(HKLM,
     'Software\Microsoft\Windows\CurrentVersion\Uninstall\Arachnel');
@@ -288,7 +288,7 @@ end;
 procedure OnLangEn(hBtn: HWND);
 begin
   LangIsRu := False;
-  WizardForm.Caption := 'Arachnel Setup';
+  WizardForm.Caption := 'CorpaGames Setup';
   SyncLangPills;
   RefreshPhase;
 end;
@@ -296,7 +296,7 @@ end;
 procedure OnLangRu(hBtn: HWND);
 begin
   LangIsRu := True;
-  WizardForm.Caption := 'Установка Arachnel';
+  WizardForm.Caption := 'Установка CorpaGames';
   SyncLangPills;
   RefreshPhase;
 end;
@@ -349,9 +349,9 @@ begin
     StopArmTimer;
     Log('ArmPump gave up page=' + IntToStr(WizardForm.CurPageID));
     if LangIsRu then
-      MsgBox('Не удалось начать установку. Закройте другие копии Arachnel и попробуйте снова.', mbError, MB_OK)
+      MsgBox('Не удалось начать установку. Закройте другие копии CorpaGames и попробуйте снова.', mbError, MB_OK)
     else
-      MsgBox('Could not start installation. Close other Arachnel copies and try again.', mbError, MB_OK);
+      MsgBox('Could not start installation. Close other CorpaGames copies and try again.', mbError, MB_OK);
     Exit;
   end;
   ParkNext;
@@ -521,13 +521,13 @@ begin
     1:
       begin
         if LangIsRu then begin
-          TitleLabel.Caption := 'Установка Arachnel';
-          BodyLabel.Caption := 'Лаунчер игр с плагинными источниками. Мастер распакует Arachnel на ваш компьютер.';
+          TitleLabel.Caption := 'Установка CorpaGames';
+          BodyLabel.Caption := 'Лаунчер игр с плагинными источниками. Мастер распакует CorpaGames на ваш компьютер.';
           BtnSetText(hNext, 'Далее');
           BtnSetText(hBack, 'Назад');
         end else begin
-          TitleLabel.Caption := 'Install Arachnel';
-          BodyLabel.Caption := 'Game launcher with plugin-based sources. This wizard unpacks Arachnel to your computer.';
+          TitleLabel.Caption := 'Install CorpaGames';
+          BodyLabel.Caption := 'Game launcher with plugin-based sources. This wizard unpacks CorpaGames to your computer.';
           BtnSetText(hNext, 'Continue');
           BtnSetText(hBack, 'Back');
         end;
@@ -574,12 +574,12 @@ begin
         WizardForm.ProgressGauge.Visible := False;
         WizardForm.StatusLabel.Visible := False;
         if LangIsRu then begin
-          TitleLabel.Caption := 'Arachnel готов';
+          TitleLabel.Caption := 'CorpaGames готов';
           BodyLabel.Caption := WizardDirValue;
           BtnSetText(hLaunch, 'Запустить');
           BtnSetText(hNext, 'Готово');
         end else begin
-          TitleLabel.Caption := 'Arachnel is ready';
+          TitleLabel.Caption := 'CorpaGames is ready';
           BodyLabel.Caption := WizardDirValue;
           BtnSetText(hLaunch, 'Launch');
           BtnSetText(hNext, 'Finish');
@@ -726,7 +726,7 @@ begin
   WizardForm.Color := CSurface;
   WizardForm.Font.Name := 'Segoe UI';
   WizardForm.Font.Color := COnSurface;
-  WizardForm.Caption := 'Установка Arachnel';
+  WizardForm.Caption := 'Установка CorpaGames';
 
   BackImage := TBitmapImage.Create(WizardForm);
   BackImage.Parent := WizardForm;

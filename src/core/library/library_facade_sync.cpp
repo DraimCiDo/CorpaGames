@@ -393,6 +393,8 @@ void CoreController::repairLibraryTitles()
 
 void CoreController::onCatalogReady()
 {
+    if (m_catalogFilters && m_catalogController)
+        m_catalogFilters->setFixOfferEntryIds(m_catalogController->fixOfferEntryIds());
     repairLibraryTitles();
     const int updates = recalculateLibraryUpdates(false);
     if (m_catalogDiscovery)

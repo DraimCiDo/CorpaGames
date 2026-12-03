@@ -29,7 +29,7 @@ Rectangle {
     readonly property bool expanded: !prefs.collapsed && !narrowWindow
 
     color: MD.Token.color.surface_container_low
-    implicitWidth: expanded ? 256 : 88
+    implicitWidth: expanded ? 280 : 88
     Behavior on implicitWidth {
         NumberAnimation { duration: AppMotion.scaled(420); easing: AppMotion.emphasized }
     }
@@ -47,7 +47,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 56
-            spacing: MD.Token.spacing.medium
+            spacing: MD.Token.spacing.small
 
             ShapeIcon {
                 Layout.preferredWidth: 52
@@ -74,8 +74,12 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: root.expanded
                 opacity: root.expanded ? 1 : 0
-                text: "Arachnel"
+                text: "CorpaGames"
                 typescale: MD.Token.typescale.title_large
+                wrapMode: Text.NoWrap
+                maximumLineCount: 1
+                fontSizeMode: Text.Fit
+                minimumPixelSize: 16
                 font.weight: Font.Bold
                 Behavior on opacity { NumberAnimation { duration: AppMotion.short } }
             }

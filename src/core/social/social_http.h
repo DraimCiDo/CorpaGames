@@ -55,7 +55,7 @@ inline QString describeRelayError(QNetworkReply* reply)
 inline QNetworkRequest makeRelayRequest(const QUrl& url, bool jsonBody)
 {
     QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     if (jsonBody)
         request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,

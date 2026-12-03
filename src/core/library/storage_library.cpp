@@ -13,9 +13,9 @@ namespace arachnel::core {
 QString defaultStorageLibraryPath()
 {
 #if defined(Q_OS_WIN)
-    return QStringLiteral("C:/Games/Arachnel");
+    return QStringLiteral("C:/Games/CorpaGames");
 #else
-    return QDir::homePath() + QStringLiteral("/Games/Arachnel");
+    return QDir::homePath() + QStringLiteral("/Games/CorpaGames");
 #endif
 }
 

@@ -38,7 +38,7 @@ void CatalogFeedLoader::loadFeed(const QUrl& url, const QString& sourceId, const
 
     const quint64 serial = ++m_requestSerial;
     QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     request.setTransferTimeout(30000);
     if (!etag.isEmpty())
         request.setRawHeader("If-None-Match", etag);

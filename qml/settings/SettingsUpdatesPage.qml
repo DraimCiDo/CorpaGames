@@ -21,7 +21,7 @@ Flickable {
 
         SettingsGroup {
             title: qsTr("Games")
-            description: qsTr("Check for game updates and new Arachnel versions.")
+            description: qsTr("Check for game updates and new CorpaGames versions.")
 
             SettingsSwitchRow {
                 title: qsTr("Check for updates on launch")
@@ -71,7 +71,7 @@ Flickable {
                         spacing: MD.Token.spacing.small
 
                         MD.Button {
-                            text: qsTr("Check for Arachnel updates")
+                            text: qsTr("Check for CorpaGames updates")
                             icon.name: MD.Token.icon.update
                             mdState.type: MD.Enum.BtFilledTonal
                             enabled: !Core.appUpdater.checking && !Core.appUpdater.downloading
@@ -95,7 +95,7 @@ Flickable {
             }
 
             SettingsSwitchRow {
-                title: qsTr("Check for Arachnel updates on startup")
+                title: qsTr("Check for CorpaGames updates on startup")
                 subtitle: qsTr("Checks for new versions in the background.")
                 checked: Core.settings.autoCheckAppUpdates
                 onToggled: function (on) { Core.settings.autoCheckAppUpdates = on }

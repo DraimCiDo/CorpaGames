@@ -87,6 +87,67 @@ Item {
         Flow {
             Layout.fillWidth: true
             spacing: MD.Token.spacing.small
+            MD.FilterChip {
+                text: qsTr("With online fix")
+                checkable: false
+                checked: Core.catalogTypeFilter === 2
+                onClicked: Core.catalogTypeFilter = checked ? -1 : 2
+            }
+            Repeater {
+                model: [
+                    { value: 1, label: qsTr("Single-player") },
+                    { value: 2, label: qsTr("Multiplayer") },
+                    { value: 3, label: qsTr("Co-op") }
+                ]
+                MD.FilterChip {
+                    required property var modelData
+                    text: modelData.label
+                    checkable: false
+                    checked: Core.catalogPlayModeFilter === modelData.value
+                    onClicked: Core.catalogPlayModeFilter = checked ? 0 : modelData.value
+                }
+            }
+            MD.Button {
+                text: Core.catalogGenreFilter.length ? Core.catalogGenreLabel(Core.catalogGenreFilter) : qsTr("Genre")
+                mdState.type: MD.Enum.BtText
+                onClicked: genreMenu.open()
+                MD.Menu {
+                    id: genreMenu
+                    y: parent.height
+                    height: Math.min(implicitHeight, 420)
+                    autoClose: true
+                    MD.MenuItem {
+                        text: qsTr("All genres")
+                        onTriggered: Core.catalogGenreFilter = ""
+                    }
+                    Repeater {
+                        model: Core.availableCatalogGenres
+                        MD.MenuItem {
+                            required property string modelData
+                            text: Core.catalogGenreLabel(modelData)
+                            icon.name: Core.catalogGenreFilter === modelData ? MD.Token.icon.check : ""
+                            onTriggered: Core.catalogGenreFilter = modelData
+                        }
+                    }
+                }
+            }
+            MD.Button {
+                text: qsTr("All filters")
+                mdState.type: MD.Enum.BtText
+                icon.name: MD.Token.icon.filter_list
+                onClicked: page.openFilterSheet()
+            }
+            MD.Button {
+                visible: Core.catalogActiveFilterCount > 0
+                text: qsTr("Reset")
+                mdState.type: MD.Enum.BtText
+                onClicked: Core.clearCatalogFilters()
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: MD.Token.spacing.small
             opacity: Core.catalogActiveFilterCount > 0 ? 1 : 0
             visible: opacity > 0.01
             enabled: Core.catalogActiveFilterCount > 0

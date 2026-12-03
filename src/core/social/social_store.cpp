@@ -248,8 +248,9 @@ void SocialStore::ensureIdentity()
         m_identity.createdAt = isoNow();
         changed = true;
     }
-    if (m_identity.displayName.trimmed().isEmpty()) {
-        m_identity.displayName = QStringLiteral("Arachnel %1").arg(m_identity.deviceId.first(6));
+    if (m_identity.displayName.trimmed().isEmpty()
+        || m_identity.displayName == QStringLiteral("Arachnel %1").arg(m_identity.deviceId.first(6))) {
+        m_identity.displayName = QStringLiteral("CorpaGames %1").arg(m_identity.deviceId.first(6));
         changed = true;
     }
     if (changed) {

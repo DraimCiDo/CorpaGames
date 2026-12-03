@@ -215,7 +215,7 @@ void ProtonManager::scanEntries(QVector<ProtonEntry>* out) const
     for (const QString& dirName : arachnelDirs) {
         if (isForeignArchGeProton(dirName))
             continue;
-        appendEntry(out, QStringLiteral("arachnel"), QStringLiteral("Arachnel"),
+        appendEntry(out, QStringLiteral("arachnel"), QStringLiteral("CorpaGames"),
                     arachnelRoot.filePath(dirName), dirName);
     }
 

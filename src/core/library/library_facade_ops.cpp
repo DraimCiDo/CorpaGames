@@ -7,6 +7,13 @@
 
 namespace arachnel::core {
 
+void CoreController::openGameFolder(const QString& gameId)
+{
+    const auto* game = m_libraryStore.gameById(gameId);
+    if (game && QDir(game->installPath).exists() && !game->installPath.isEmpty())
+        QDesktopServices::openUrl(QUrl::fromLocalFile(game->installPath));
+}
+
 namespace {
 
 QString resolveBrowseStartDir(const QString& currentPath, const QString& preferredDir)
@@ -296,7 +303,7 @@ void CoreController::createGameStartMenuShortcut(const QString& gameId)
     }
     const QString startMenu =
         QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation)
-        + QStringLiteral("/Arachnel Games");
+        + QStringLiteral("/CorpaGames Games");
 #if defined(Q_OS_WIN)
     const QString ext = QStringLiteral(".lnk");
 #else

@@ -177,13 +177,13 @@ void AppUpdater::checkForUpdates(bool notifyIfUpToDate)
 
     setLastError({});
     setChecking(true);
-    setStatusText(QCoreApplication::translate("Core", "Checking for Arachnel updates…"));
+    setStatusText(QCoreApplication::translate("Core", "Checking for CorpaGames updates…"));
 
     const QUrl apiUrl(QString::fromUtf8(m_includePreReleases ? kGithubReleasesList
                                                              : kGithubLatestRelease));
     QNetworkRequest request(apiUrl);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Arachnel/%1").arg(currentVersion()));
+                      QStringLiteral("CorpaGames/%1").arg(currentVersion()));
     request.setRawHeader("Accept", "application/vnd.github+json");
 
     if (m_activeReply) {
@@ -332,13 +332,13 @@ void AppUpdater::handleReleaseObject(const QJsonObject& release, bool notifyIfUp
     if (available) {
         if (release.value(QStringLiteral("prerelease")).toBool(false)) {
             setStatusText(
-                QCoreApplication::translate("Core", "Arachnel %1 (pre-release) is available")
+                QCoreApplication::translate("Core", "CorpaGames %1 (pre-release) is available")
                     .arg(tag));
         } else {
-            setStatusText(QCoreApplication::translate("Core", "Arachnel %1 is available").arg(tag));
+            setStatusText(QCoreApplication::translate("Core", "CorpaGames %1 is available").arg(tag));
         }
     } else if (cmp >= 0) {
-        setStatusText(QCoreApplication::translate("Core", "Arachnel is up to date (%1)")
+        setStatusText(QCoreApplication::translate("Core", "CorpaGames is up to date (%1)")
                           .arg(currentVersion()));
         Q_UNUSED(notifyIfUpToDate);
     } else {
@@ -376,12 +376,12 @@ void AppUpdater::startDownload(const QUrl& url)
     m_downloadProgress = 0;
     m_downloadBytesTotal = 0;
     emit downloadProgressChanged();
-    setStatusText(QCoreApplication::translate("Core", "Downloading Arachnel update…"));
+    setStatusText(QCoreApplication::translate("Core", "Downloading CorpaGames update…"));
 
     const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     QDir().mkpath(tempDir);
     const QString fileName =
-        QStringLiteral("Arachnel-%1-Setup.exe").arg(m_latestVersion.isEmpty()
+        QStringLiteral("CorpaGames-%1-Setup.exe").arg(m_latestVersion.isEmpty()
                                                         ? QStringLiteral("update")
                                                         : m_latestVersion);
     const QString targetPath = QDir(tempDir).absoluteFilePath(fileName);
@@ -401,7 +401,7 @@ void AppUpdater::startDownload(const QUrl& url)
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Arachnel/%1").arg(currentVersion()));
+                      QStringLiteral("CorpaGames/%1").arg(currentVersion()));
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
 
@@ -466,7 +466,7 @@ void AppUpdater::startDownload(const QUrl& url)
 
         m_downloadProgress = 100;
         emit downloadProgressChanged();
-        setStatusText(QCoreApplication::translate("Core", "Updating Arachnel…"));
+        setStatusText(QCoreApplication::translate("Core", "Updating CorpaGames…"));
 
         QString launchError;
         if (!launchInstaller(targetPath, &launchError)) {
@@ -574,7 +574,7 @@ bool AppUpdater::launchInstaller(const QString& installerPath, QString* errorOut
     if (targetDir.isEmpty()) {
         if (errorOut) {
             *errorOut = QCoreApplication::translate(
-                "Core", "Could not find an Arachnel install folder to update");
+                "Core", "Could not find a CorpaGames install folder to update");
         }
         return false;
     }
@@ -599,7 +599,7 @@ bool AppUpdater::launchInstaller(const QString& installerPath, QString* errorOut
         || pid == 0) {
         if (errorOut) {
             *errorOut = QCoreApplication::translate("Core",
-                                                    "Could not start the Arachnel installer");
+                                                    "Could not start the CorpaGames installer");
         }
         return false;
     }

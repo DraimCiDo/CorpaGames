@@ -339,6 +339,20 @@ void CatalogController::storeCatalogForSource(const QString& sourceId, QVector<C
         updateCatalogLoadingState();
 }
 
+QSet<QString> CatalogController::fixOfferEntryIds() const
+{
+    QSet<QString> ids;
+    for (const auto& offers : m_installOffers) {
+        bool hasFix = false;
+        for (const auto& offer : offers)
+            hasFix |= (catalogFilterRowFromEntry(offer, 0).flags & kFilterFlagOnlineFix) != 0;
+        if (hasFix)
+            for (const auto& offer : offers)
+                ids.insert(offer.id);
+    }
+    return ids;
+}
+
 void CatalogController::rememberResolvedEntry(CatalogEntry entry)
 {
     auto source = m_catalogBySource.find(entry.sourceId);
@@ -346,8 +360,9 @@ void CatalogController::rememberResolvedEntry(CatalogEntry entry)
         return;
     bool found = false;
     for (auto& row : source.value()) {
-        if (row.id != entry.id)
+        if (row.id != entry.id && row.sourcePageUrl != entry.sourcePageUrl)
             continue;
+        entry.id = row.id;
         if (m_hooks.prepareEntry)
             m_hooks.prepareEntry(entry);
         else

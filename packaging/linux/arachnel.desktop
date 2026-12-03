@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Arachnel
+Name=CorpaGames
 GenericName=Game Launcher
 Comment=Game launcher with plugin-based sources
 Exec=arachnel_app %u

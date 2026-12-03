@@ -58,3 +58,11 @@ ctest --test-dir build-onlinefix --output-on-failure
 Runtime dependency preparation runs on a worker so installers cannot block the UI heartbeat. Installed games can be launched by library ID with `./build/arachnel_app --launch-game GAME_ID`.
 
 The native smoke check loads the actual plugin library and verifies its source interface. Runtime selection tests cover manifest precedence, GE generations and ARM64. Python tests cover torrent hashes, page encodings, public link filtering, multipart selection, unsafe archive entries, encrypted extraction, rollback on failure and separation of download/install directories.
+
+Library cards have a right-click menu for launch, settings, updates, source reinstallation, game folders, shortcuts, Steam entries, and removal. Source changes require confirmation and install the chosen release; they do not relabel an existing build.
+
+Catalog sorting includes Steam recommendation counts, Metacritic scores, release dates, and sources. Size ranges, co-op, and explicit unknown metadata filters are available alongside genre, source, installation type, recency, and add-on filters. Metadata describes the game, not verified online compatibility.
+
+Friends provides relay-based presence, friend codes, and game suggestions. Suggestions open a game card; they do not join a game session or supply a multiplayer implementation.
+
+The catalog toolbar has quick filters for online-fix availability, single-player, multiplayer, co-op, and genres. Online-fix availability includes alternative source offers without changing which release the card recommends.

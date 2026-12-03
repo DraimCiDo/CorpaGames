@@ -34,6 +34,10 @@ public:
         SortNonPortableFirst,
         SortSizeLargest,
         SortSizeSmallest,
+        SortRecommendations,
+        SortRating,
+        SortReleaseNewest,
+        SortSource,
     };
     Q_ENUM(SortMode)
 

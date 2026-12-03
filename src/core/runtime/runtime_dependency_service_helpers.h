@@ -28,7 +28,7 @@ QByteArray httpGetBlocking(QNetworkAccessManager* /*network*/, const QUrl& url, 
     QThread* thread = QThread::create([result, url, timeoutMs]() {
         QNetworkAccessManager nam;
         QNetworkRequest request(url);
-        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
         request.setTransferTimeout(timeoutMs);
 
         QEventLoop loop;

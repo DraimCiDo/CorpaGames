@@ -81,7 +81,7 @@ bool HttpDownloadSession::addJob(const QString& jobId, const QString& url, const
 
     QNetworkRequest request(url);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Arachnel/0.1"));
+                      QStringLiteral("Mozilla/5.0 (Windows NT 10.0; Win64; x64) CorpaGames/0.1"));
     if (!referer.isEmpty())
         request.setRawHeader("Referer", referer.toUtf8());
 

@@ -56,7 +56,11 @@ Item {
         { mode: 4, label: qsTr("Portable first") },
         { mode: 5, label: qsTr("Non-portable first") },
         { mode: 6, label: qsTr("Largest first") },
-        { mode: 7, label: qsTr("Smallest first") }
+        { mode: 7, label: qsTr("Smallest first") },
+        { mode: 8, label: qsTr("Most Steam recommendations") },
+        { mode: 9, label: qsTr("Highest Metacritic score") },
+        { mode: 10, label: qsTr("Newest release date") },
+        { mode: 11, label: qsTr("Source A-Z") }
     ]
 
     readonly property var typeFilterLabels: ({
@@ -70,7 +74,11 @@ Item {
         "1": qsTr("< 1 GB"),
         "2": qsTr("1-5 GB"),
         "3": qsTr("5-20 GB"),
-        "4": qsTr("20+ GB")
+        "4": qsTr("20+ GB"),
+        "5": qsTr("20-50 GB"),
+        "6": qsTr("50-100 GB"),
+        "7": qsTr("100+ GB"),
+        "8": qsTr("Unknown size")
     })
     readonly property var recencyFilterLabels: ({
         "0": qsTr("Any time"),
@@ -82,7 +90,9 @@ Item {
     readonly property var playModeFilterLabels: ({
         "0": qsTr("Any players"),
         "1": qsTr("Single-player"),
-        "2": qsTr("Multiplayer")
+        "2": qsTr("Multiplayer"),
+        "3": qsTr("Co-op"),
+        "4": qsTr("Unknown players")
     })
 
     property string searchQuery: ""

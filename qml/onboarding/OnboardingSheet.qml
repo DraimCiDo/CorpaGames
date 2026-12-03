@@ -139,7 +139,7 @@ Item {
 
                     MD.Label {
                         Layout.fillWidth: true
-                        text: qsTr("Welcome to Arachnel")
+                        text: qsTr("Welcome to CorpaGames")
                         typescale: MD.Token.typescale.title_large
                     }
 

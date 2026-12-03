@@ -198,7 +198,7 @@ void PluginCatalogService::refresh()
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Arachnel/%1").arg(QCoreApplication::applicationVersion()));
+                      QStringLiteral("CorpaGames/%1").arg(QCoreApplication::applicationVersion()));
 
     QNetworkReply* reply = m_network->get(request);
     m_catalogReply = reply;
@@ -395,7 +395,7 @@ void PluginCatalogService::downloadAndInstall(const QVariantMap& entry)
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
     request.setHeader(QNetworkRequest::UserAgentHeader,
-                      QStringLiteral("Arachnel/%1").arg(QCoreApplication::applicationVersion()));
+                      QStringLiteral("CorpaGames/%1").arg(QCoreApplication::applicationVersion()));
 
     QNetworkReply* reply = m_network->get(request);
     m_downloadReply = reply;

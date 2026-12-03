@@ -38,6 +38,22 @@ int steamCdnSelectableAddonCount(const CatalogEntry& entry)
 bool catalogEntryLess(const CatalogEntry& a, const CatalogEntry& b, CatalogModel::SortMode mode)
 {
     switch (mode) {
+    case CatalogModel::SortRecommendations:
+        if (a.recommendationsTotal != b.recommendationsTotal)
+            return a.recommendationsTotal > b.recommendationsTotal;
+        break;
+    case CatalogModel::SortRating:
+        if (a.metacriticScore != b.metacriticScore)
+            return a.metacriticScore > b.metacriticScore;
+        break;
+    case CatalogModel::SortReleaseNewest:
+        if (a.releaseDay != b.releaseDay)
+            return a.releaseDay > b.releaseDay;
+        break;
+    case CatalogModel::SortSource:
+        if (a.sourceId != b.sourceId)
+            return a.sourceId < b.sourceId;
+        break;
     case CatalogModel::SortOldest:
         if (a.uploadDay != b.uploadDay)
             return a.uploadDay > 0 && (b.uploadDay == 0 || a.uploadDay < b.uploadDay);
@@ -214,7 +230,7 @@ QHash<int, QByteArray> CatalogModel::roleNames() const
 void CatalogModel::setSortModeQuiet(int mode)
 {
     const auto next = static_cast<SortMode>(
-        qBound(static_cast<int>(SortNewest), mode, static_cast<int>(SortSizeSmallest)));
+        qBound(static_cast<int>(SortNewest), mode, static_cast<int>(SortSource)));
     if (m_sortMode == next)
         return;
     m_sortMode = next;
@@ -225,7 +241,7 @@ void CatalogModel::setSortModeQuiet(int mode)
 void CatalogModel::setSortMode(int mode)
 {
     const auto next = static_cast<SortMode>(
-        qBound(static_cast<int>(SortNewest), mode, static_cast<int>(SortSizeSmallest)));
+        qBound(static_cast<int>(SortNewest), mode, static_cast<int>(SortSource)));
     if (m_sortMode == next)
         return;
 
@@ -558,6 +574,11 @@ QVariantList CatalogModel::buildScrubStops() const
     constexpr int kMaxStops = 18;
 
     switch (m_sortMode) {
+    case SortRecommendations:
+    case SortRating:
+    case SortReleaseNewest:
+    case SortSource:
+        return stops;
     case SortTitleAsc:
     case SortTitleDesc: {
         // One pass for A-Z + '#'.

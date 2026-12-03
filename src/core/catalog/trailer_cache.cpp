@@ -127,7 +127,7 @@ QString TrailerCache::localUrlFor(const QString& remoteUrl) const
 QNetworkReply* TrailerCache::get(const QUrl& url)
 {
     QNetworkRequest request{url};
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     request.setTransferTimeout(30000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);

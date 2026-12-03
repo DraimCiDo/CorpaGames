@@ -39,8 +39,8 @@ ColumnLayout {
                     update: function(value) { Core.settings.autoCheckUpdates = value }
                 },
                 {
-                    title: qsTr("Check for Arachnel updates"),
-                    body: qsTr("Check for new Arachnel versions automatically."),
+                    title: qsTr("Check for CorpaGames updates"),
+                    body: qsTr("Check for new CorpaGames versions automatically."),
                     checked: Core.settings.autoCheckAppUpdates,
                     update: function(value) { Core.settings.autoCheckAppUpdates = value }
                 }

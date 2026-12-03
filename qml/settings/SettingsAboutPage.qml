@@ -71,7 +71,7 @@ Flickable {
                     DisplayTitle {
                         size: 30
                         color: MD.Token.color.on_primary_container
-                        text: Qt.application.name.length ? Qt.application.name : "Arachnel"
+                        text: Qt.application.name.length ? Qt.application.name : "CorpaGames"
                     }
                     MD.Label {
                         Layout.fillWidth: true
@@ -116,7 +116,7 @@ Flickable {
             SettingsRow {
                 title: qsTr("Delete application data")
                 titleColor: MD.Token.color.error
-                subtitle: qsTr("Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. Arachnel will quit afterward.")
+                subtitle: qsTr("Deletes settings, download history, caches, plugins, and Proton from the app folder. Game files on your disks stay. CorpaGames will quit afterward.")
                 iconName: MD.Token.icon.delete_forever
 
                 below: [

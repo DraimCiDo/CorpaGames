@@ -50,7 +50,7 @@ bool downloadToFile(const QString& url, const QString& path, QString* errorOut)
 
     QNetworkAccessManager nam;
     QNetworkRequest request{QUrl(url)};
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames"));
     request.setTransferTimeout(120000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
@@ -280,7 +280,7 @@ bool SteamlessService::ensureTool(QString* errorOut)
             QNetworkAccessManager nam;
             QNetworkRequest request(QUrl(
                 QStringLiteral("https://api.github.com/repos/atom0s/Steamless/releases/latest")));
-            request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel"));
+            request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames"));
             request.setTransferTimeout(20000);
             request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                                  QNetworkRequest::NoLessSafeRedirectPolicy);

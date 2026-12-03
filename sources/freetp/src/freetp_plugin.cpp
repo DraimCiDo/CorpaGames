@@ -48,7 +48,7 @@ QByteArray fetchCatalogUrl(const QUrl& url)
     request.setTransferTimeout(15000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
                          QNetworkRequest::NoLessSafeRedirectPolicy);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel-FreeTP/1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames-FreeTP/1"));
 
     QNetworkReply* reply = nam.get(request);
     QEventLoop loop;

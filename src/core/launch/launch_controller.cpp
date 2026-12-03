@@ -485,7 +485,7 @@ QString LaunchController::launchLogText(const QString& gameId) const
     const LibraryGame* game = (!gameId.isEmpty() && m_library) ? m_library->gameById(gameId) : nullptr;
     QStringList extras;
     extras.append(QCoreApplication::translate("Core", "--- Diagnostics ---"));
-    extras.append(QStringLiteral("Arachnel %1").arg(QCoreApplication::applicationVersion()));
+    extras.append(QStringLiteral("CorpaGames %1").arg(QCoreApplication::applicationVersion()));
     extras.append(QStringLiteral("Qt %1").arg(QString::fromLatin1(qVersion())));
     extras.append(QStringLiteral("OS: %1 (%2)")
                       .arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture()));
@@ -1005,7 +1005,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                                    .arg(gameCopy.title));
             return;
         }
-        logLine(QStringLiteral("Arachnel %1 · %2 (%3)")
+        logLine(QStringLiteral("CorpaGames %1 · %2 (%3)")
                     .arg(QCoreApplication::applicationVersion(), QSysInfo::prettyProductName(),
                          QSysInfo::currentCpuArchitecture()));
         if (m_protons) {

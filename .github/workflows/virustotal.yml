@@ -65,13 +65,13 @@ jobs:
           mkdir -p release
           gh release download "${{ steps.tag.outputs.tag }}" \
             --dir release \
-            --pattern "Arachnel-*-Setup.exe" \
-            --pattern "Arachnel-*-x86_64.AppImage" \
+            --pattern "CorpaGames-*-Setup.exe" \
+            --pattern "CorpaGames-*-x86_64.AppImage" \
             --clobber
-          setup="$(ls release/Arachnel-*-Setup.exe | head -n1)"
-          appimage="$(ls release/Arachnel-*-x86_64.AppImage | head -n1)"
-          cp -f "$setup" release/Arachnel-Setup.exe
-          cp -f "$appimage" release/Arachnel-x86_64.AppImage
+          setup="$(ls release/CorpaGames-*-Setup.exe | head -n1)"
+          appimage="$(ls release/CorpaGames-*-x86_64.AppImage | head -n1)"
+          cp -f "$setup" release/CorpaGames-Setup.exe
+          cp -f "$appimage" release/CorpaGames-x86_64.AppImage
           ls -lah release/
 
       - name: Upload stable aliases to the release
@@ -80,8 +80,8 @@ jobs:
         run: |
           set -euo pipefail
           gh release upload "${{ steps.tag.outputs.tag }}" \
-            release/Arachnel-Setup.exe \
-            release/Arachnel-x86_64.AppImage \
+            release/CorpaGames-Setup.exe \
+            release/CorpaGames-x86_64.AppImage \
             --clobber
 
       - name: VirusTotal scan + badge

@@ -15,7 +15,7 @@ Flickable {
         { code: "ru", label: qsTr("Russian") }
     ]
 
-    readonly property string weblateTranslateUrl: "https://hosted.weblate.org/projects/arachnel/application/"
+    readonly property string weblateTranslateUrl: "https://github.com/DraimCiDo/CorpaGames/issues/new?labels=translation"
 
     contentWidth: width
     contentHeight: body.implicitHeight + MD.Token.spacing.extra_large
@@ -92,7 +92,7 @@ Flickable {
 
             SettingsRow {
                 title: qsTr("Community translations")
-                subtitle: qsTr("Missing your language? Help translate Arachnel on Weblate.")
+                subtitle: qsTr("Help improve CorpaGames translations on GitHub.")
                 iconName: MD.Token.icon.translate
                 clickable: true
                 showChevron: true

@@ -309,7 +309,7 @@ bool downloadUrlToFile(const QString& url, const QString& path)
         return false;
     QNetworkAccessManager nam;
     QNetworkRequest request{QUrl(url)};
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     request.setTransferTimeout(20000);
     QNetworkReply* reply = nam.get(request);
     QEventLoop loop;
@@ -510,8 +510,8 @@ SteamShortcutResult addOrUpdateSteamShortcut(const SteamShortcutRequest& request
     entry.allowDesktopConfig = 1;
     entry.allowOverlay = 1;
     entry.openVr = request.openVr ? 1 : 0;
-    if (!entry.tags.contains(QStringLiteral("Arachnel")))
-        entry.tags.append(QStringLiteral("Arachnel"));
+    if (!entry.tags.contains(QStringLiteral("CorpaGames")))
+        entry.tags.append(QStringLiteral("CorpaGames"));
     if (found >= 0)
         entries[found] = entry;
     else

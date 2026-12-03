@@ -63,6 +63,7 @@ public:
     void processCatalogLoadQueue();
     void loadCatalogSourceNow(const QString& sourceId);
     void rememberResolvedEntry(CatalogEntry entry);
+    QSet<QString> fixOfferEntryIds() const;
     void commitCatalogLoad(const QString& sourceId, QVector<CatalogEntry> entries);
     void storeCatalogForSource(const QString& sourceId, QVector<CatalogEntry> entries,
                                bool prepareEntries = true);

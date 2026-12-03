@@ -47,7 +47,7 @@ void GameMetadataService::requestStoreAssets(const QString& entryId, const QStri
     url.setQuery(query);
 
     QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     QNetworkReply* reply = m_network->get(request);
     reply->setProperty("entryId", entryId);
     reply->setProperty("entryTitle", title);
@@ -78,7 +78,7 @@ void GameMetadataService::requestAppDetails(const QString& entryId, const QStrin
     detailsUrl.setQuery(query);
 
     QNetworkRequest request(detailsUrl);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     QNetworkReply* detailsReply = m_network->get(request);
     detailsReply->setProperty("entryId", entryId);
     detailsReply->setProperty("entryTitle", title);
@@ -347,7 +347,7 @@ void GameMetadataService::requestDepotSize(const QString& entryId, const QString
         ? QUrl(QStringLiteral("%1/v1/app/%2/size").arg(m_sizeApiBaseUrl, appId))
         : QUrl(QStringLiteral("https://api.steamcmd.net/v1/info/%1").arg(appId));
     QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     // Depot size payloads can be large / slow; don't abort early like cover fetches.
     request.setTransferTimeout(45000);
     QNetworkReply* reply = m_network->get(request);
@@ -436,7 +436,7 @@ void GameMetadataService::handleDepotSizeFinished(QNetworkReply* reply)
             reply->deleteLater();
             QUrl url(QStringLiteral("https://api.steamcmd.net/v1/info/%1").arg(appId));
             QNetworkRequest request(url);
-            request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+            request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
             request.setTransferTimeout(45000);
             QNetworkReply* fallback = m_network->get(request);
             fallback->setProperty("entryId", entryId);
@@ -481,7 +481,7 @@ void GameMetadataService::requestCurrentPlayers(const QString& entryId, const QS
     url.setQuery(query);
 
     QNetworkRequest request(url);
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     request.setTransferTimeout(12000);
     QNetworkReply* reply = m_network->get(request);
     reply->setProperty("entryId", entryId);

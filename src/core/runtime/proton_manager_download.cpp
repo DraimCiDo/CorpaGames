@@ -212,7 +212,7 @@ QUrl geLatestPageUrl()
 
 void applyArachnelUserAgent(QNetworkRequest* request)
 {
-    request->setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel"));
+    request->setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames"));
 }
 
 void applyOptionalGitHubToken(QNetworkRequest* request)
@@ -442,7 +442,7 @@ void ProtonManager::downloadLatestGe()
 
     auto* downloadNetwork = new QNetworkAccessManager(this);
     QNetworkRequest downloadRequest{QUrl(downloadUrl)};
-    downloadRequest.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel"));
+    downloadRequest.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames"));
     QNetworkReply* downloadReply = downloadNetwork->get(downloadRequest);
 
     connect(downloadReply, &QNetworkReply::downloadProgress, this,

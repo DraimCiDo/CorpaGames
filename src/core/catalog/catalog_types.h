@@ -111,6 +111,7 @@ constexpr quint8 kPlayModeTogether = kPlayModeCoop | kPlayModeMulti;
 
 constexpr quint8 kFilterFlagGame = 0x01;
 constexpr quint8 kFilterFlagHasAddons = 0x02;
+constexpr quint8 kFilterFlagOnlineFix = 0x04;
 
 /** Tight row for the 100k filter worker (filled at merge, not from CatalogEntry). */
 struct CatalogFilterRow {
@@ -136,6 +137,9 @@ inline CatalogFilterRow catalogFilterRowFromEntry(const CatalogEntry& entry, qui
         row.flags |= kFilterFlagGame;
     if (entry.dlcCount > 0 || !entry.addons.isEmpty())
         row.flags |= kFilterFlagHasAddons;
+    if (entry.installKind == InstallKind::BundledFix || entry.installKind == InstallKind::FixDownload
+        || entry.sourceId == QLatin1String("online-fix"))
+        row.flags |= kFilterFlagOnlineFix;
     return row;
 }
 

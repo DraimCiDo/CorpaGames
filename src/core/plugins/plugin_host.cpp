@@ -293,8 +293,8 @@ bool PluginHost::loadPluginDir(const QString& dirPath)
     if (apiVersion < ARACHNEL_PLUGIN_API_VERSION_MIN || apiVersion > ARACHNEL_PLUGIN_API_VERSION) {
         setLoadRejectReason(QCoreApplication::translate(
             "Core",
-            "%1 needs a different Arachnel plugin API (plugin=%2, this app supports %3-%4). "
-            "Update Arachnel or install a matching plugin build.")
+            "%1 needs a different CorpaGames plugin API (plugin=%2, this app supports %3-%4). "
+            "Update CorpaGames or install a matching plugin build.")
                                 .arg(displayName)
                                 .arg(apiVersion)
                                 .arg(ARACHNEL_PLUGIN_API_VERSION_MIN)
@@ -317,16 +317,16 @@ bool PluginHost::loadPluginDir(const QString& dirPath)
             && compareAppVersions(appVersion, maxArachnel.trimmed()) > 0) {
             setLoadRejectReason(QCoreApplication::translate(
                                     "Core",
-                                    "%1 only supports Arachnel up to %2 (you have %3). "
+                                    "%1 only supports CorpaGames up to %2 (you have %3). "
                                     "Install a newer plugin build from the store.")
                                     .arg(displayName, maxArachnel.trimmed(), appVersion));
         } else {
             setLoadRejectReason(QCoreApplication::translate(
                                     "Core",
-                                    "%1 needs Arachnel %2 or newer (you have %3). Update the app.")
+                                    "%1 needs CorpaGames %2 or newer (you have %3). Update the app.")
                                     .arg(displayName, needMin, appVersion));
         }
-        logDiagnostic(QStringLiteral("Plugin rejected (Arachnel %1 not in [%2, %3]): %4")
+        logDiagnostic(QStringLiteral("Plugin rejected (CorpaGames %1 not in [%2, %3]): %4")
                           .arg(appVersion, minArachnel, maxArachnel, dirPath));
         return false;
     }
@@ -458,8 +458,8 @@ bool PluginHost::loadPluginDir(const QString& dirPath)
         || exportedApi > ARACHNEL_PLUGIN_API_VERSION) {
         setLoadRejectReason(QCoreApplication::translate(
             "Core",
-            "%1 needs a different Arachnel plugin API (plugin=%2, this app supports %3-%4). "
-            "Update Arachnel or install a matching plugin build.")
+            "%1 needs a different CorpaGames plugin API (plugin=%2, this app supports %3-%4). "
+            "Update CorpaGames or install a matching plugin build.")
                                 .arg(displayName)
                                 .arg(exportedApi)
                                 .arg(ARACHNEL_PLUGIN_API_VERSION_MIN)
@@ -523,8 +523,8 @@ bool PluginHost::loadPluginDir(const QString& dirPath)
         if (pluginEntrySize != coreEntrySize) {
             setLoadRejectReason(QCoreApplication::translate(
                 "Core",
-                "%1 was built for a different Arachnel SDK (CatalogEntry %2 vs %3 bytes). "
-                "Update Arachnel, or install a plugin build for this app version.")
+                "%1 was built for a different CorpaGames SDK (CatalogEntry %2 vs %3 bytes). "
+                "Update CorpaGames, or install a plugin build for this app version.")
                                     .arg(displayName)
                                     .arg(pluginEntrySize)
                                     .arg(coreEntrySize));

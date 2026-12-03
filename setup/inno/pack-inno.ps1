@@ -31,7 +31,7 @@ if (-not $Version -or $Version -eq 'dev' -or $Version -eq '0.0.0-dev') {
     throw "pack-inno: refuse version '$Version'. Pass -Version / ARACHNEL_VERSION (e.g. 0.1.39)."
 }
 if (-not $OutputPath) {
-    $OutputPath = Join-Path $ROOT "Arachnel-Setup.exe"
+    $OutputPath = Join-Path $ROOT "CorpaGames-Setup.exe"
 }
 
 $appExe = Join-Path $DistDir "arachnel_app.exe"
@@ -61,7 +61,7 @@ Write-Host "Building Inno installer (version=$Version, dist=$DistDir) ..."
 & $iscc "/DMyAppVersion=$Version" (Join-Path $PSScriptRoot "Arachnel.iss")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$built = Join-Path $PSScriptRoot "output\Arachnel-$Version-Setup.exe"
+$built = Join-Path $PSScriptRoot "output\CorpaGames-$Version-Setup.exe"
 if (-not (Test-Path -LiteralPath $built)) {
     throw "ISCC output missing: $built"
 }

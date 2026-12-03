@@ -418,6 +418,10 @@ void CoreController::initializeServices()
         new LibraryMaintenanceService(&m_libraryStore, &m_jobStore, std::move(maintenanceHooks));
 
     GameUpdateService::Hooks updateHooks;
+    updateHooks.findSourceEntry = [this](const QString& id, const QString& source) {
+        return m_catalogController ? m_catalogController->resolveInstallOffer(id, source)
+                                   : std::optional<CatalogEntry>{};
+    };
     updateHooks.syncLibrary = [this]() { syncLibraryFromStore(); };
     updateHooks.notice = [this](const QString& message) { showNotice(message); };
     updateHooks.refreshCatalog = [this]() {
@@ -554,7 +558,7 @@ void CoreController::initializeServices()
                     return;
                 // History only - AppUpdateSheet in QML owns the prompt UX.
                 m_notifications.add(
-                    QCoreApplication::translate("Core", "Arachnel %1 is available").arg(latestVersion),
+                    QCoreApplication::translate("Core", "CorpaGames %1 is available").arg(latestVersion),
                     QStringLiteral("info"));
             });
     connect(m_appUpdater, &AppUpdater::installerLaunchRequested, this, [this]() {

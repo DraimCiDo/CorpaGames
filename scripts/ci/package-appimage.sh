@@ -295,7 +295,7 @@ if [[ -z "${APPIMAGE}" ]]; then
   exit 1
 fi
 
-OUT="${DIST}/Arachnel-${VERSION}-x86_64.AppImage"
+OUT="${DIST}/CorpaGames-${VERSION}-x86_64.AppImage"
 mv -f "${APPIMAGE}" "${OUT}"
 chmod +x "${OUT}"
 

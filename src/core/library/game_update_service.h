@@ -4,6 +4,7 @@
 #include "library_model.h"
 
 #include <functional>
+#include <optional>
 
 namespace arachnel::core {
 
@@ -25,6 +26,7 @@ public:
         std::function<bool(const QString&)> catalogUpdateHasDlcRisk;
         /** Catalog row for an id via the id index (no scan). Null when not in the catalog. */
         std::function<const CatalogEntry*(const QString&)> findCachedEntry;
+        std::function<std::optional<CatalogEntry>(const QString&, const QString&)> findSourceEntry;
     };
 
     GameUpdateService(LibraryStore* store, SettingsStore* settings, PluginHost* plugins,

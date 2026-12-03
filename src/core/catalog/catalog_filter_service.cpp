@@ -32,11 +32,16 @@ CatalogFilterService::CatalogFilterService(CatalogModel* model, QObject* parent)
 
 int CatalogFilterService::normalizePlayModeFilter(int filter)
 {
-    if (filter <= 0)
-        return 0;
-    if (filter == 1)
-        return 1;
-    return 2;
+    return qBound(0, filter, 4);
+}
+
+void CatalogFilterService::setFixOfferEntryIds(QSet<QString> ids)
+{
+    if (ids == m_fixOfferEntryIds)
+        return;
+    m_fixOfferEntryIds = std::move(ids);
+    invalidateTable();
+    scheduleRefilter();
 }
 
 quint32 CatalogFilterService::genreBitForFilter(const QString& genre) const
@@ -85,15 +90,18 @@ bool CatalogFilterService::rowMatches(const CatalogFilterRow& row, const FilterS
     if (snap.typeFilter >= 0) {
         const int kind = static_cast<int>(row.installKind);
         if (snap.typeFilter == 2) {
-            if (kind != static_cast<int>(InstallKind::BundledFix)
-                && kind != static_cast<int>(InstallKind::FixDownload))
+            if ((row.flags & kFilterFlagOnlineFix) == 0)
                 return false;
         } else if (kind != snap.typeFilter) {
             return false;
         }
     }
 
-    if (snap.sizeFilter > 0 && row.sizeBytes > 0) {
+    if (snap.sizeFilter == 8 && row.sizeBytes > 0)
+        return false;
+    if (snap.sizeFilter > 0 && snap.sizeFilter != 8) {
+        if (row.sizeBytes <= 0)
+            return false;
         constexpr qint64 kGb = 1024LL * 1024 * 1024;
         switch (snap.sizeFilter) {
         case 1:
@@ -110,6 +118,18 @@ bool CatalogFilterService::rowMatches(const CatalogFilterRow& row, const FilterS
             break;
         case 4:
             if (row.sizeBytes < 20 * kGb)
+                return false;
+            break;
+        case 5:
+            if (row.sizeBytes < 20 * kGb || row.sizeBytes >= 50 * kGb)
+                return false;
+            break;
+        case 6:
+            if (row.sizeBytes < 50 * kGb || row.sizeBytes >= 100 * kGb)
+                return false;
+            break;
+        case 7:
+            if (row.sizeBytes < 100 * kGb)
                 return false;
             break;
         default:
@@ -129,11 +149,16 @@ bool CatalogFilterService::rowMatches(const CatalogFilterRow& row, const FilterS
         return false;
 
     if (snap.playModeFilter == 1) {
-        if ((row.playModeMask & kPlayModeSingle) == 0 && row.playModeMask != 0)
+        if ((row.playModeMask & kPlayModeSingle) == 0)
             return false;
     } else if (snap.playModeFilter == 2) {
         if ((row.playModeMask & kPlayModeTogether) == 0)
             return false;
+    } else if (snap.playModeFilter == 3) {
+        if ((row.playModeMask & kPlayModeCoop) == 0)
+            return false;
+    } else if (snap.playModeFilter == 4 && row.playModeMask != 0) {
+        return false;
     }
 
     return true;
@@ -154,7 +179,7 @@ struct FilterSoA {
     quint32 presentGenreBits = 0;
 };
 
-FilterSoA buildFilterSoA(const QVector<CatalogEntry>* cachePtr)
+FilterSoA buildFilterSoA(const QVector<CatalogEntry>* cachePtr, const QSet<QString>& fixIds)
 {
     FilterSoA out;
     if (!cachePtr)
@@ -192,6 +217,8 @@ FilterSoA buildFilterSoA(const QVector<CatalogEntry>* cachePtr)
     const auto buildRange = [&](int from, int to) {
         for (int i = from; i < to; ++i) {
             rows[i] = catalogFilterRowFromEntry(entries[i], sourceSlotByRow.at(i));
+            if (fixIds.contains(entries[i].id))
+                rows[i].flags |= kFilterFlagOnlineFix;
             searchEntries[i] = CatalogSearchEntry::fromEntry(entries[i]);
         }
     };
@@ -218,9 +245,9 @@ void CatalogFilterService::rebuildFilterTable()
     FilterSoA built;
     if (m_cacheLock) {
         QWriteLocker locker(m_cacheLock);
-        built = buildFilterSoA(m_cache);
+        built = buildFilterSoA(m_cache, m_fixOfferEntryIds);
     } else {
-        built = buildFilterSoA(m_cache);
+        built = buildFilterSoA(m_cache, m_fixOfferEntryIds);
     }
     m_rows = std::move(built.rows);
     m_searchEntries = std::move(built.searchEntries);
@@ -277,6 +304,8 @@ void CatalogFilterService::syncFilterRow(int cacheIndex)
         const CatalogEntry& entry = m_cache->at(cacheIndex);
         const quint8 slot = internSourceSlot(entry.sourceId);
         row = catalogFilterRowFromEntry(entry, slot);
+        if (m_fixOfferEntryIds.contains(entry.id))
+            row.flags |= kFilterFlagOnlineFix;
         searchEntry = CatalogSearchEntry::fromEntry(entry);
         bits = entry.genreBits;
         m_rows[cacheIndex] = row;
@@ -292,6 +321,8 @@ void CatalogFilterService::syncFilterRow(int cacheIndex)
         const CatalogEntry& entry = m_cache->at(cacheIndex);
         const quint8 slot = internSourceSlot(entry.sourceId);
         row = catalogFilterRowFromEntry(entry, slot);
+        if (m_fixOfferEntryIds.contains(entry.id))
+            row.flags |= kFilterFlagOnlineFix;
         searchEntry = CatalogSearchEntry::fromEntry(entry);
         m_rows[cacheIndex] = row;
         m_searchEntries[cacheIndex] = std::move(searchEntry);
@@ -381,9 +412,10 @@ void CatalogFilterService::applyFilter(const QString& query)
     QVector<CatalogEntry>* cachePtr = m_cache;
     QReadWriteLock* lock = m_cacheLock;
     const QStringList hiddenIds = m_hiddenSourceIds;
+    const auto fixIds = m_fixOfferEntryIds;
 
     QThreadPool::globalInstance()->start(
-        [this, generation, snap, cachePtr, lock, needRebuild, hiddenIds, tableEpoch]() {
+        [this, generation, snap, cachePtr, lock, needRebuild, hiddenIds, tableEpoch, fixIds]() {
             QElapsedTimer timer;
             timer.start();
 
@@ -398,7 +430,7 @@ void CatalogFilterService::applyFilter(const QString& query)
                     return false;
                 if (needRebuild || m_rows.size() != cachePtr->size()
                     || m_searchEntries.size() != cachePtr->size()) {
-                    rebuilt = buildFilterSoA(cachePtr);
+                    rebuilt = buildFilterSoA(cachePtr, fixIds);
                     rowsPtr = &rebuilt.rows;
                     searchPtr = &rebuilt.searchEntries;
                     sourceIds = rebuilt.sourceIdsBySlot;
@@ -652,7 +684,7 @@ void CatalogFilterService::setTypeFilter(int filter)
 
 void CatalogFilterService::setSizeFilter(int filter)
 {
-    const int next = qBound(0, filter, 4);
+    const int next = qBound(0, filter, 8);
     if (m_sizeFilter == next)
         return;
     m_sizeFilter = next;
@@ -760,7 +792,7 @@ void CatalogFilterService::setFilters(int typeFilter, int sizeFilter, int recenc
                                       int playModeFilter)
 {
     const int nextType = (typeFilter < -1 || typeFilter > 2) ? -1 : typeFilter;
-    const int nextSize = qBound(0, sizeFilter, 4);
+    const int nextSize = qBound(0, sizeFilter, 8);
     const int nextRecency = qBound(0, recencyFilter, 4);
     QString nextGenre = genreFilter.trimmed();
     if (!nextGenre.isEmpty() && genreBitForFilter(nextGenre) == 0)
@@ -788,7 +820,7 @@ void CatalogFilterService::applyPresentation(int sortMode, int typeFilter, int s
         m_model->setSortModeQuiet(sortMode);
 
     const int nextType = (typeFilter < -1 || typeFilter > 2) ? -1 : typeFilter;
-    const int nextSize = qBound(0, sizeFilter, 4);
+    const int nextSize = qBound(0, sizeFilter, 8);
     const int nextRecency = qBound(0, recencyFilter, 4);
     QString nextGenre = genreFilter.trimmed();
     if (!nextGenre.isEmpty() && genreBitForFilter(nextGenre) == 0)

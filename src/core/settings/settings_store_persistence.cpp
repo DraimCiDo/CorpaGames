@@ -98,6 +98,8 @@ void SettingsStore::load()
             StorageLibrary library;
             library.id = libObj.value(QStringLiteral("id")).toString();
             library.label = libObj.value(QStringLiteral("label")).toString();
+            if (library.label == QLatin1String("Arachnel"))
+                library.label = QStringLiteral("CorpaGames");
             library.path = normalizedStoragePath(libObj.value(QStringLiteral("path")).toString());
             library.isDefault = libObj.value(QStringLiteral("isDefault")).toBool(false);
             if (!library.id.isEmpty() && !library.path.isEmpty())

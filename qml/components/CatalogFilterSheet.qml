@@ -10,6 +10,7 @@ MD.BottomSheet {
 
     sheetType: MD.Enum.BottomSheetModal
 
+    property int draftType: -1
     property int draftSize: 0
     property int draftRecency: 0
     property bool draftHasAddons: false
@@ -17,12 +18,14 @@ MD.BottomSheet {
     property int draftPlayMode: 0
     property var draftHiddenSources: []
     property string genreSearch: ""
-    property bool moreOpen: false
+    property bool moreOpen: true
 
     readonly property var playModeOptions: [
         { value: 0, label: qsTr("Any") },
         { value: 1, label: qsTr("Single-player") },
-        { value: 2, label: qsTr("Multiplayer") }
+        { value: 2, label: qsTr("Multiplayer") },
+        { value: 3, label: qsTr("Co-op") },
+        { value: 4, label: qsTr("Unknown players") }
     ]
 
     readonly property var sizeOptions: [
@@ -30,7 +33,11 @@ MD.BottomSheet {
         { value: 1, label: qsTr("< 1 GB") },
         { value: 2, label: qsTr("1-5 GB") },
         { value: 3, label: qsTr("5-20 GB") },
-        { value: 4, label: qsTr("20+ GB") }
+        { value: 4, label: qsTr("20+ GB") },
+        { value: 5, label: qsTr("20-50 GB") },
+        { value: 6, label: qsTr("50-100 GB") },
+        { value: 7, label: qsTr("100+ GB") },
+        { value: 8, label: qsTr("Unknown size") }
     ]
 
     readonly property var recencyOptions: [
@@ -120,6 +127,7 @@ MD.BottomSheet {
     }
 
     function openSheet() {
+        draftType = Core.catalogTypeFilter
         draftSize = Core.catalogSizeFilter
         draftRecency = Core.catalogRecencyFilter
         draftHasAddons = Core.catalogHasAddonsFilter
@@ -127,19 +135,19 @@ MD.BottomSheet {
         draftPlayMode = Core.catalogPlayModeFilter
         draftHiddenSources = Core.hiddenCatalogSourceIds.slice()
         genreSearch = ""
-        moreOpen = draftSize > 0 || draftRecency > 0 || draftHasAddons
-                   || draftHiddenSources.length > 0
+        moreOpen = true
         open()
     }
 
     function applyAndClose() {
         Core.setHiddenCatalogSourceIds(root.draftHiddenSources)
-        Core.applyCatalogPresentation(Core.catalog.sortMode, -1, draftSize, draftRecency,
+        Core.applyCatalogPresentation(Core.catalog.sortMode, draftType, draftSize, draftRecency,
                                       draftHasAddons, draftGenre, draftPlayMode)
         close()
     }
 
     function clearDraft() {
+        draftType = -1
         draftSize = 0
         draftRecency = 0
         draftHasAddons = false
@@ -175,6 +183,42 @@ MD.BottomSheet {
                 id: contentCol
                 width: parent.width
                 spacing: MD.Token.spacing.medium
+
+                MD.Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: MD.Token.spacing.large
+                    Layout.rightMargin: MD.Token.spacing.large
+                    text: qsTr("Filters use catalog metadata. Multiplayer support does not guarantee online compatibility on Linux.")
+                    wrapMode: Text.WordWrap
+                    color: MD.Token.color.on_surface_variant
+                    typescale: MD.Token.typescale.body_small
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: MD.Token.spacing.large
+                    Layout.rightMargin: MD.Token.spacing.large
+                    MD.Label { text: qsTr("Installation type"); color: MD.Token.color.primary }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: MD.Token.spacing.small
+                        Repeater {
+                            model: [
+                                { value: -1, label: qsTr("Any") },
+                                { value: 0, label: qsTr("Portable") },
+                                { value: 1, label: qsTr("Installer") },
+                                { value: 2, label: qsTr("Online fix") }
+                            ]
+                            MD.FilterChip {
+                                required property var modelData
+                                text: modelData.label
+                                checkable: false
+                                checked: root.draftType === modelData.value
+                                onClicked: root.draftType = modelData.value
+                            }
+                        }
+                    }
+                }
 
                 ColumnLayout {
                     Layout.fillWidth: true

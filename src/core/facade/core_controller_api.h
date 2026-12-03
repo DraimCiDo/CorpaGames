@@ -52,6 +52,8 @@
     Q_INVOKABLE void setGameAddonEnabled(const QString& entryId, const QString& addonId, bool enabled);
     Q_INVOKABLE void healInstalledAddons(const QString& entryId);
     Q_INVOKABLE void createGameDesktopShortcut(const QString& gameId);
+    Q_INVOKABLE void openGameFolder(const QString& gameId);
+    Q_INVOKABLE void reinstallGameFromSource(const QString& gameId, const QString& sourceId);
     Q_INVOKABLE void createGameStartMenuShortcut(const QString& gameId);
     Q_INVOKABLE void addGameToSteam(const QString& gameId);
     Q_INVOKABLE void refreshAvailableProtons();

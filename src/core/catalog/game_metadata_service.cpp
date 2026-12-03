@@ -425,7 +425,7 @@ void GameMetadataService::requestNext()
         url.setQuery(query);
 
         QNetworkRequest netRequest(url);
-        netRequest.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+        netRequest.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
         QNetworkReply* reply = m_network->get(netRequest);
         reply->setProperty("entryId", request.entryId);
         reply->setProperty("entryTitle", request.title);

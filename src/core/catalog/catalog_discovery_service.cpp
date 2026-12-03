@@ -210,7 +210,7 @@ void CatalogDiscoveryService::fetchFeed()
 
     const quint64 serial = ++m_requestSerial;
     QNetworkRequest request(QUrl(QString::fromUtf8(kDiscoveryFeedUrl)));
-    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Arachnel/0.1"));
+    request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("CorpaGames/0.1"));
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute,
                          QNetworkRequest::AlwaysNetwork);
     request.setRawHeader("Cache-Control", "no-cache");

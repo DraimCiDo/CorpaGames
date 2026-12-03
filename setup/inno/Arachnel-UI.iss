@@ -1,7 +1,7 @@
-; Fast UI-only Inno build - QML-like monochrome (iterate via Arachnel-UI-Test.exe)
-; Full payload: later merge into Arachnel.iss
+﻿; Fast UI-only Inno build - QML-like monochrome (iterate via CorpaGames-UI-Test.exe)
+; Full payload: later merge into CorpaGames.iss
 
-#define MyAppName "Arachnel"
+#define MyAppName "CorpaGames"
 #ifndef MyAppVersion
   #define MyAppVersion "ui-test"
 #endif
@@ -11,13 +11,13 @@ AppId={{A8E3C1B2-4D5F-6A70-8B9C-0D1E2F3A4B5C}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName}
-DefaultDirName={localappdata}\Programs\Arachnel
+DefaultDirName={localappdata}\Programs\CorpaGames
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 DisableWelcomePage=yes
 DisableFinishedPage=yes
 OutputDir=output
-OutputBaseFilename=Arachnel-UI-Test
+OutputBaseFilename=CorpaGames-UI-Test
 SetupIconFile=..\..\resources\icons\arachnel.ico
 Compression=none
 SolidCompression=no
@@ -143,7 +143,7 @@ end;
 procedure OnLangEn(hBtn: HWND);
 begin
   LangIsRu := False;
-  WizardForm.Caption := 'Arachnel Setup';
+  WizardForm.Caption := 'CorpaGames Setup';
   SyncLangPills;
   RefreshPhase;
 end;
@@ -151,7 +151,7 @@ end;
 procedure OnLangRu(hBtn: HWND);
 begin
   LangIsRu := True;
-  WizardForm.Caption := 'Установка Arachnel';
+  WizardForm.Caption := 'Установка CorpaGames';
   SyncLangPills;
   RefreshPhase;
 end;
@@ -234,13 +234,13 @@ begin
     1:
       begin
         if LangIsRu then begin
-          TitleLabel.Caption := 'Установка Arachnel';
-          BodyLabel.Caption := 'Лаунчер игр с плагинными источниками. Мастер распакует Arachnel на ваш компьютер.';
+          TitleLabel.Caption := 'Установка CorpaGames';
+          BodyLabel.Caption := 'Лаунчер игр с плагинными источниками. Мастер распакует CorpaGames на ваш компьютер.';
           BtnSetText(hNext, 'Далее');
           BtnSetText(hBack, 'Назад');
         end else begin
-          TitleLabel.Caption := 'Install Arachnel';
-          BodyLabel.Caption := 'Game launcher with plugin-based sources. This wizard unpacks Arachnel to your computer.';
+          TitleLabel.Caption := 'Install CorpaGames';
+          BodyLabel.Caption := 'Game launcher with plugin-based sources. This wizard unpacks CorpaGames to your computer.';
           BtnSetText(hNext, 'Continue');
           BtnSetText(hBack, 'Back');
         end;
@@ -293,7 +293,7 @@ begin
   WizardForm.Color := CSurface;
   WizardForm.Font.Name := 'Segoe UI';
   WizardForm.Font.Color := COnSurface;
-  WizardForm.Caption := 'Установка Arachnel';
+  WizardForm.Caption := 'Установка CorpaGames';
 
   BackImage := TBitmapImage.Create(WizardForm);
   BackImage.Parent := WizardForm;
@@ -328,7 +328,7 @@ begin
   PathEdit := TNewEdit.Create(WizardForm);
   PathEdit.Parent := WizardForm;
   PathEdit.SetBounds(44, 104, 396, 28);
-  PathEdit.Text := ExpandConstant('{localappdata}\Programs\Arachnel');
+  PathEdit.Text := ExpandConstant('{localappdata}\Programs\CorpaGames');
   PathEdit.Font.Name := 'Segoe UI';
   PathEdit.Font.Size := 10;
   PathEdit.Font.Color := COnSurface;

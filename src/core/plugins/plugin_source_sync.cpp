@@ -43,7 +43,7 @@ struct SourceDescriptor {
     qint64 ttlSeconds = 0;
     int minRows = 1;
     bool parallel = false;
-    QByteArray userAgent = "Arachnel/0.1";
+    QByteArray userAgent = "CorpaGames/0.1";
     QList<QPair<QByteArray, QByteArray>> headers;
     bool valid = false;
 };

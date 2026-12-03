@@ -89,7 +89,7 @@ void registerGameDeepLinkProtocol()
 #if defined(Q_OS_WIN)
     QSettings classes(QStringLiteral("HKEY_CURRENT_USER\\Software\\Classes\\arachnel"),
                       QSettings::NativeFormat);
-    classes.setValue(QStringLiteral("."), QStringLiteral("URL:Arachnel Protocol"));
+    classes.setValue(QStringLiteral("."), QStringLiteral("URL:CorpaGames Protocol"));
     classes.setValue(QStringLiteral("URL Protocol"), QString());
     const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
     classes.setValue(QStringLiteral("shell/open/command/."),
@@ -105,7 +105,7 @@ void registerGameDeepLinkProtocol()
     const QByteArray body =
         QByteArrayLiteral("[Desktop Entry]\n"
                           "Type=Application\n"
-                          "Name=Arachnel URL Handler\n"
+                          "Name=CorpaGames URL Handler\n"
                           "Exec=\"")
         + QFile::encodeName(execPath) + QByteArrayLiteral("\" %u\n"
                                                           "NoDisplay=true\n"

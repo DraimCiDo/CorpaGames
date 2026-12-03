@@ -72,3 +72,14 @@ if(BUILD_TESTING)
     target_link_libraries(catalog_updates PRIVATE arachnel_plugin_sdk Qt6::Core)
     add_test(NAME catalog_updates COMMAND catalog_updates)
 endif()
+
+if(BUILD_TESTING)
+    add_executable(catalog_presentation ../../tests/catalog_presentation.cpp
+        ${ARACHNEL_SDK_DIR}/src/core/catalog/catalog_model.cpp
+        ${ARACHNEL_SDK_DIR}/src/core/catalog/catalog_filter_service.cpp
+        ${ARACHNEL_SDK_DIR}/src/core/catalog/catalog_search_utils.cpp)
+    set_target_properties(catalog_presentation PROPERTIES AUTOMOC ON)
+    target_include_directories(catalog_presentation PRIVATE ${ARACHNEL_SDK_DIR}/src/app)
+    target_link_libraries(catalog_presentation PRIVATE arachnel_plugin_sdk Qt6::Core Qt6::Concurrent)
+    add_test(NAME catalog_presentation COMMAND catalog_presentation)
+endif()
