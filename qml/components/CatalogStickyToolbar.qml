@@ -154,7 +154,7 @@ Item {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: AppMotion.short
+                    duration: AppMotion.shortDuration
                     easing: AppMotion.emphasizedDecelerate
                 }
             }

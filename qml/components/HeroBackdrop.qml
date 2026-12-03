@@ -43,7 +43,7 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: AppMotion.long
+                duration: AppMotion.longDuration
                 easing: AppMotion.standard
             }
         }

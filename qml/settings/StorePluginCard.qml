@@ -26,7 +26,7 @@ Rectangle {
     color: root.installed ? MD.Util.transparent(MD.Token.color.secondary_container, 0.45)
          : (hover.hovered ? MD.Token.color.surface_container_high : MD.Token.color.surface_container)
     Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
-    Behavior on color { ColorAnimation { duration: AppMotion.short } }
+    Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
     HoverHandler { id: hover }
 

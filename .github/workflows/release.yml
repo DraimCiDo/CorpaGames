@@ -124,6 +124,7 @@ jobs:
           if ($v.StartsWith("v") -or $v.StartsWith("V")) {
             throw "version input must not include a leading v (got '$v')"
           }
+          if ($v -ne (Get-Content VERSION -Raw).Trim()) { throw "Version input must match VERSION" }
           git lfs install
           .\run.ps1 --installer
 

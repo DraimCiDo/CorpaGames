@@ -62,7 +62,7 @@ Popup {
     enter: Transition {
         ParallelAnimation {
             NumberAnimation { property: "x"; from: root.parent ? root.parent.width : 0; duration: AppMotion.scaled(480); easing: AppMotion.emphasizedDecelerate }
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: AppMotion.short }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: AppMotion.shortDuration }
         }
     }
     exit: Transition {

@@ -4,9 +4,11 @@ A Linux / Steam Deck game launcher based on [Arachnel](https://github.com/BadKik
 
 This is an initial implementation, not a verified multiplayer release. Full catalog indexing, matching, source selection, native plugin loading, archive installation and runtime selection have automated checks. A successful process launch does not prove that multiplayer works; each game still needs a two-client lobby test on the target device.
 
-## First Linux preview
+## Linux AppImage
 
-[CorpaGames 0.1.0](https://github.com/DraimCiDo/CorpaGames/releases/tag/v0.1.0) includes a CachyOS x86_64 package using system Qt 6.12.1 and libtorrent-rasterbar 2.1. Native Steam, Python 3, 7-Zip, and unzip are required. Extract it and run `./launch.sh`. Steam Deck hardware has not been verified.
+Download the x86_64 AppImage from [GitHub Releases](https://github.com/DraimCiDo/CorpaGames/releases), allow it to run as an executable, and launch it. Qt, Python, archive tools, and all three source plugins are bundled. The host needs glibc 2.35+ and working graphics drivers; native Steam is required for Steam-based features.
+
+See [Linux and Steam Deck instructions](docs/LINUX_APPIMAGE.md), including a FUSE-free extraction mode. Steam Deck hardware hasn't been physically tested. The older 0.1.0 CachyOS archive requires system Qt and is kept as a historical release.
 
 ## Build and run
 

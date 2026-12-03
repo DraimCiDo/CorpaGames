@@ -63,7 +63,7 @@ Popup {
             property: "opacity"
             from: 0
             to: 1
-            duration: AppMotion.short
+            duration: AppMotion.shortDuration
             easing: AppMotion.emphasizedDecelerate
         }
     }
@@ -471,7 +471,7 @@ Popup {
             target: shownShot
             property: "opacity"
             to: 0
-            duration: AppMotion.short
+            duration: AppMotion.shortDuration
             easing: AppMotion.standardDecelerate
         }
         NumberAnimation {
@@ -492,7 +492,7 @@ Popup {
             target: nextShot
             property: "opacity"
             to: 1
-            duration: AppMotion.short
+            duration: AppMotion.shortDuration
             easing: AppMotion.standardDecelerate
         }
         NumberAnimation {

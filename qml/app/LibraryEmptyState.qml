@@ -13,7 +13,7 @@ Item {
         visible: opacity > 0
         Behavior on opacity {
             NumberAnimation {
-                duration: AppMotion.short
+                duration: AppMotion.shortDuration
                 easing: AppMotion.standard
             }
         }

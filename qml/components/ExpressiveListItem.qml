@@ -43,7 +43,7 @@ Item {
         bottomLeftRadius: root.compact ? 20 : root.last ? root.outer : root.inner
         bottomRightRadius: root.compact ? 20 : root.last ? root.outer : root.inner
 
-        Behavior on color { ColorAnimation { duration: AppMotion.short } }
+        Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
         Behavior on topLeftRadius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
         Behavior on topRightRadius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
         Behavior on bottomLeftRadius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }

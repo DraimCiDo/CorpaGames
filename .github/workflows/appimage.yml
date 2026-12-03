@@ -11,6 +11,7 @@ jobs:
     env:
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_MAXSIZE: 1G
+      BUILD_JOBS: 4
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
@@ -58,14 +59,14 @@ jobs:
             ! command -v python3
             ! command -v 7z
             ! command -v qmake
-            bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-0.1.1-x86_64.AppImage
+            bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - name: Check Debian 12
         run: |
           docker run --rm -v "$PWD:/project:ro" debian:12-slim /bin/bash -ec '
             apt-get update >/dev/null
             apt-get install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
-            bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-0.1.1-x86_64.AppImage
+            bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - uses: actions/upload-artifact@v4
         with:

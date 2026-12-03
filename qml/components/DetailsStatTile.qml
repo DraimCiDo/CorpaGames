@@ -24,10 +24,10 @@ Rectangle {
     scale: hovered ? 1.025 : 1.0
     transformOrigin: Item.Center
 
-    Behavior on color { ColorAnimation { duration: AppMotion.short } }
+    Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
     Behavior on scale {
         NumberAnimation {
-            duration: AppMotion.short
+            duration: AppMotion.shortDuration
             easing: AppMotion.emphasizedDecelerate
         }
     }

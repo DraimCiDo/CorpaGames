@@ -107,7 +107,7 @@ Item {
                     visible: !card.focused
                     color: "black"
                     opacity: hover.hovered ? 0.1 : 0.35
-                    Behavior on opacity { NumberAnimation { duration: AppMotion.short } }
+                    Behavior on opacity { NumberAnimation { duration: AppMotion.shortDuration } }
                 }
 
                 // Copy of the focused card.
@@ -122,7 +122,7 @@ Item {
                     Behavior on opacity {
                         SequentialAnimation {
                             PauseAnimation { duration: card.focused ? 180 : 0 }
-                            NumberAnimation { duration: AppMotion.long; easing: AppMotion.emphasizedDecelerate }
+                            NumberAnimation { duration: AppMotion.longDuration; easing: AppMotion.emphasizedDecelerate }
                         }
                     }
 

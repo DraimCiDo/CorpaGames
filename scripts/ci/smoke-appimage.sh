@@ -49,6 +49,7 @@ done
 if grep -Ei 'failed to load component|module .* is not installed|Cannot load library|undefined symbol|version .* not found' startup.log; then
     exit 1
 fi
-grep 'CorpaGames 0.1.1 started' startup.log
+VERSION="$(cat "$APP/usr/share/corpagames/VERSION")"
+grep -F "CorpaGames $VERSION started" startup.log
 cat "$APP/usr/share/corpagames/build-report.json"
 echo 'AppImage GUI, source plugins, Python HTTPS and archive tools passed'

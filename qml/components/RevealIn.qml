@@ -55,7 +55,7 @@ Item {
                 target: root.target
                 property: "opacity"
                 to: 1
-                duration: AppMotion.long
+                duration: AppMotion.longDuration
                 easing: AppMotion.emphasizedDecelerate
             }
             NumberAnimation {

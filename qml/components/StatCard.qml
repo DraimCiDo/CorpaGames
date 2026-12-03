@@ -23,7 +23,7 @@ Item {
         color: cardHover.hovered ? MD.Token.color.surface_container_high : MD.Token.color.surface_container
         elevation: MD.Token.elevation.level0
         Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
-        Behavior on color { ColorAnimation { duration: AppMotion.short } }
+        Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
         RowLayout {
             anchors.fill: parent

@@ -217,7 +217,7 @@ Item {
 
         Behavior on width {
             NumberAnimation {
-                duration: AppMotion.short
+                duration: AppMotion.shortDuration
                 easing: AppMotion.emphasizedDecelerate
             }
         }
@@ -229,7 +229,7 @@ Item {
                                        root.scrubbing || trackPad.containsMouse ? 0.18 : 0.10)
 
             Behavior on color {
-                ColorAnimation { duration: AppMotion.short }
+                ColorAnimation { duration: AppMotion.shortDuration }
             }
         }
 
@@ -255,19 +255,19 @@ Item {
             Behavior on y {
                 enabled: !root.scrubbing
                 NumberAnimation {
-                    duration: AppMotion.short
+                    duration: AppMotion.shortDuration
                     easing: AppMotion.emphasizedDecelerate
                 }
             }
             Behavior on height {
                 NumberAnimation {
-                    duration: AppMotion.short
+                    duration: AppMotion.shortDuration
                     easing: AppMotion.emphasizedDecelerate
                 }
             }
             Behavior on opacity {
                 NumberAnimation {
-                    duration: AppMotion.short
+                    duration: AppMotion.shortDuration
                     easing: AppMotion.standard
                 }
             }
@@ -299,13 +299,13 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: AppMotion.short
+                duration: AppMotion.shortDuration
                 easing: AppMotion.emphasizedDecelerate
             }
         }
         Behavior on scale {
             NumberAnimation {
-                duration: AppMotion.short
+                duration: AppMotion.shortDuration
                 easing: AppMotion.emphasizedDecelerate
             }
         }
@@ -347,7 +347,7 @@ Item {
                 }
                 Behavior on height {
                     NumberAnimation {
-                        duration: AppMotion.short
+                        duration: AppMotion.shortDuration
                         easing: AppMotion.emphasizedDecelerate
                     }
                 }
@@ -365,7 +365,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
 
                 Behavior on color {
-                    ColorAnimation { duration: AppMotion.short }
+                    ColorAnimation { duration: AppMotion.shortDuration }
                 }
             }
 
@@ -385,7 +385,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
 
                 Behavior on color {
-                    ColorAnimation { duration: AppMotion.short }
+                    ColorAnimation { duration: AppMotion.shortDuration }
                 }
             }
         }

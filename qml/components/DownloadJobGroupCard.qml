@@ -129,7 +129,7 @@ MD.ElevationRectangle {
 
                     Behavior on rotation {
                         NumberAnimation {
-                            duration: AppMotion.short
+                            duration: AppMotion.shortDuration
                             easing: AppMotion.standard
                         }
                     }

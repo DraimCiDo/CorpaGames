@@ -112,7 +112,7 @@ Item {
     Behavior on scale {
         enabled: root.hoverScaleEnabled
         NumberAnimation {
-            duration: AppMotion.short
+            duration: AppMotion.shortDuration
             easing: AppMotion.emphasizedDecelerate
         }
     }
@@ -231,7 +231,7 @@ Item {
 
         Behavior on opacity {
             NumberAnimation {
-                duration: AppMotion.short
+                duration: AppMotion.shortDuration
                 easing: AppMotion.standardDecelerate
             }
         }

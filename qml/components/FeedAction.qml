@@ -27,8 +27,8 @@ Column {
         scale: tap.pressed ? 0.86 : 1
 
         Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
-        Behavior on color { ColorAnimation { duration: AppMotion.short } }
-        Behavior on scale { NumberAnimation { duration: AppMotion.short; easing.type: Easing.OutBack; easing.overshoot: 3 } }
+        Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
+        Behavior on scale { NumberAnimation { duration: AppMotion.shortDuration; easing.type: Easing.OutBack; easing.overshoot: 3 } }
 
         MD.Icon {
             anchors.centerIn: parent

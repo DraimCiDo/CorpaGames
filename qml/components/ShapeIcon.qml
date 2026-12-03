@@ -34,7 +34,7 @@ Item {
         Behavior on rotation {
             NumberAnimation { duration: AppMotion.scaled(520); easing.type: Easing.OutBack; easing.overshoot: 1.4 }
         }
-        Behavior on color { ColorAnimation { duration: AppMotion.short } }
+        Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
     }
 
     MD.Icon {

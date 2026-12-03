@@ -93,7 +93,7 @@ ColumnLayout {
                     width: 52
                     height: 52
                     scale: tap.pressed ? 0.9 : (hover.hovered ? 1.06 : 1)
-                    Behavior on scale { NumberAnimation { duration: AppMotion.short; easing.type: Easing.OutBack } }
+                    Behavior on scale { NumberAnimation { duration: AppMotion.shortDuration; easing.type: Easing.OutBack } }
                     layer.enabled: true
                     layer.effect: MD.RoundClip {
                         corners: MD.Util.corners(26)
@@ -146,7 +146,7 @@ ColumnLayout {
                 border.width: 2
                 border.color: MD.Token.color.outline_variant
                 scale: customTap.pressed ? 0.9 : (customHover.hovered ? 1.06 : 1)
-                Behavior on scale { NumberAnimation { duration: AppMotion.short; easing.type: Easing.OutBack } }
+                Behavior on scale { NumberAnimation { duration: AppMotion.shortDuration; easing.type: Easing.OutBack } }
 
                 MD.Icon {
                     anchors.centerIn: parent
@@ -207,7 +207,7 @@ ColumnLayout {
                 border.width: chosen ? 2 : 0
                 border.color: MD.Token.color.primary
                 Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
-                Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
                 ColumnLayout {
                     id: styleCol

@@ -345,7 +345,7 @@ Item {
         radius: rowHover.hovered ? 24 : 16
         color: rowHover.hovered ? MD.Token.color.surface_container_high : MD.Token.color.surface_container_low
         Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
-        Behavior on color { ColorAnimation { duration: AppMotion.short } }
+        Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
         HoverHandler { id: rowHover; enabled: root.compactRow }
         TapHandler { enabled: root.compactRow; onTapped: root.openDetails(root.entryId) }

@@ -108,13 +108,13 @@ ColumnLayout {
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: AppMotion.short
+                    duration: AppMotion.shortDuration
                     easing: AppMotion.standardDecelerate
                 }
             }
             Behavior on scale {
                 NumberAnimation {
-                    duration: AppMotion.short
+                    duration: AppMotion.shortDuration
                     easing: AppMotion.standardDecelerate
                 }
             }
@@ -216,7 +216,7 @@ ColumnLayout {
 
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: AppMotion.short
+                        duration: AppMotion.shortDuration
                         easing: AppMotion.standardDecelerate
                     }
                 }

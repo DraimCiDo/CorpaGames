@@ -9,7 +9,7 @@ MD.StackView {
     id: root
 
     readonly property bool canPop: depth > 1
-    readonly property int enterDuration: AppMotion.long
+    readonly property int enterDuration: AppMotion.longDuration
     readonly property int exitDuration: AppMotion.quick
 
     clip: true

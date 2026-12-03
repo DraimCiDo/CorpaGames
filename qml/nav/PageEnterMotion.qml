@@ -9,14 +9,14 @@ Transition {
     OpacityAnimator {
         from: 0.0
         to: 1.0
-        duration: AppMotion.long
+        duration: AppMotion.longDuration
         easing: AppMotion.emphasizedDecelerate
     }
 
     ScaleAnimator {
         from: fromScale
         to: 1.0
-        duration: AppMotion.long
+        duration: AppMotion.longDuration
         easing: AppMotion.emphasizedDecelerate
     }
 }

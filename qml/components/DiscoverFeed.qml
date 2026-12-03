@@ -428,7 +428,7 @@ FocusScope {
                                         anchors.fill: parent
                                         fillMode: VideoOutput.PreserveAspectCrop
                                         opacity: card.current && player.playbackState === MediaPlayer.PlayingState ? 1 : 0
-                                        Behavior on opacity { NumberAnimation { duration: AppMotion.long } }
+                                        Behavior on opacity { NumberAnimation { duration: AppMotion.longDuration } }
                                     }
                                 }
                             }
@@ -457,7 +457,7 @@ FocusScope {
 
                         opacity: card.current ? 1 : 0.4
                         transform: Translate { y: card.current ? 0 : 24 }
-                        Behavior on opacity { NumberAnimation { duration: AppMotion.long; easing: AppMotion.emphasizedDecelerate } }
+                        Behavior on opacity { NumberAnimation { duration: AppMotion.longDuration; easing: AppMotion.emphasizedDecelerate } }
 
                         Flow {
                             Layout.fillWidth: true
@@ -634,7 +634,7 @@ FocusScope {
                         Component.onCompleted: askCover()
                         radius: 20
                         color: rowHover.hovered ? MD.Token.color.surface_container_high : MD.Token.color.surface_container
-                        Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                        Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
                         RowLayout {
                             anchors.fill: parent

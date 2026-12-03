@@ -123,13 +123,13 @@ MD.Pane {
 
                             Behavior on color {
                                 ColorAnimation {
-                                    duration: AppMotion.short
+                                    duration: AppMotion.shortDuration
                                     easing.type: Easing.Linear
                                 }
                             }
                             Behavior on scale {
                                 NumberAnimation {
-                                    duration: AppMotion.short
+                                    duration: AppMotion.shortDuration
                                     easing: AppMotion.emphasizedDecelerate
                                 }
                             }
@@ -143,7 +143,7 @@ MD.Pane {
                                        : MD.Token.color.on_surface_variant
 
                                 Behavior on color {
-                                    ColorAnimation { duration: AppMotion.short }
+                                    ColorAnimation { duration: AppMotion.shortDuration }
                                 }
                             }
 
@@ -189,7 +189,7 @@ MD.Pane {
 
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: AppMotion.short
+                                duration: AppMotion.shortDuration
                                 easing: AppMotion.standard
                             }
                         }

@@ -374,7 +374,7 @@ Item {
                                 radius: 16
                                 color: row.on ? root.accentContainer
                                      : (rowHover.hovered ? MD.Token.color.surface_container_high : "transparent")
-                                Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                                Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
                             }
 
                             RowLayout {
@@ -393,7 +393,7 @@ Item {
                                     border.width: row.on ? 0 : 2
                                     border.color: MD.Token.color.outline
                                     Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing: AppMotion.emphasizedDecelerate } }
-                                    Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                                    Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
                                     MD.Icon {
                                         anchors.centerIn: parent
@@ -457,7 +457,7 @@ Item {
 
                         add: Transition {
                             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: AppMotion.medium }
-                            NumberAnimation { property: "x"; from: 24; to: 0; duration: AppMotion.long; easing: AppMotion.emphasizedDecelerate }
+                            NumberAnimation { property: "x"; from: 24; to: 0; duration: AppMotion.longDuration; easing: AppMotion.emphasizedDecelerate }
                         }
                     }
                 }
@@ -593,7 +593,7 @@ Item {
                                 radius: 16
                                 color: picked ? root.accentContainer
                                      : (libHover.hovered ? MD.Token.color.surface_container_highest : "transparent")
-                                Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                                Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
                                 RowLayout {
                                     anchors.fill: parent

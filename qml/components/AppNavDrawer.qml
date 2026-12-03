@@ -81,7 +81,7 @@ Rectangle {
                 fontSizeMode: Text.Fit
                 minimumPixelSize: 16
                 font.weight: Font.Bold
-                Behavior on opacity { NumberAnimation { duration: AppMotion.short } }
+                Behavior on opacity { NumberAnimation { duration: AppMotion.shortDuration } }
             }
 
             MD.IconButton {
@@ -113,7 +113,7 @@ Rectangle {
             color: searchHover.hovered ? MD.Token.color.surface_container_highest
                                        : MD.Token.color.surface_container_high
             Behavior on radius { NumberAnimation { duration: AppMotion.medium; easing.type: Easing.OutBack } }
-            Behavior on color { ColorAnimation { duration: AppMotion.short } }
+            Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
 
             RowLayout {
                 anchors.fill: parent
@@ -184,7 +184,7 @@ Rectangle {
                     Behavior on width {
                         NumberAnimation { duration: AppMotion.scaled(420); easing.type: Easing.OutBack; easing.overshoot: 1.4 }
                     }
-                    Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                    Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
                     Behavior on scale { NumberAnimation { duration: AppMotion.fast } }
                 }
 
@@ -281,7 +281,7 @@ Rectangle {
                 radius: 28
                 color: parent.selected ? MD.Token.color.secondary_container
                      : MD.Util.transparent(MD.Token.color.on_surface, settingsHover.hovered ? 0.08 : 0)
-                Behavior on color { ColorAnimation { duration: AppMotion.short } }
+                Behavior on color { ColorAnimation { duration: AppMotion.shortDuration } }
             }
 
             RowLayout {
