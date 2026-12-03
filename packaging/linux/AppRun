@@ -9,6 +9,16 @@ done
 unset LD_PRELOAD PYTHONHOME PYTHONPATH
 export PATH="$CORPAGAMES_APPDIR/usr/helpers:${PATH:-/usr/bin:/bin}"
 export LD_LIBRARY_PATH="$CORPAGAMES_APPDIR/usr/lib"
+# New graphics drivers may need a newer C++ runtime than the portable build.
+if [ -r "$CORPAGAMES_APPDIR/usr/share/corpagames/libstdcxx-version" ]; then
+    read -r required < "$CORPAGAMES_APPDIR/usr/share/corpagames/libstdcxx-version"
+    for library in /usr/lib/x86_64-linux-gnu/libstdc++.so.6 /usr/lib64/libstdc++.so.6 /usr/lib/libstdc++.so.6 /lib64/libstdc++.so.6; do
+        if [ -f "$library" ] && grep -aFq "$required" "$library"; then
+            export LD_PRELOAD="$library"
+            break
+        fi
+    done
+fi
 export QT_PLUGIN_PATH="$CORPAGAMES_APPDIR/usr/plugins"
 export QML_IMPORT_PATH="$CORPAGAMES_APPDIR/usr/qml:$CORPAGAMES_APPDIR/usr/bin/qml_modules"
 export QML2_IMPORT_PATH="$QML_IMPORT_PATH"

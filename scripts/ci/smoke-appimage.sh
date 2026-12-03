@@ -34,7 +34,9 @@ OLD="$XDG_DATA_HOME/CorpaGames/CorpaGames/plugins/igruha"
 mkdir -p "$OLD"
 printf '%s' '{"id":"igruha","name":"Old Qt plugin","library":"igruha_plugin","version":"99.0.0","apiVersion":4,"minArachnel":"0.1.0"}' > "$OLD/plugin.json"
 printf '%s' 'incompatible Qt library fixture' > "$OLD/libigruha_plugin.so"
-APPIMAGE="$IMAGE" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software "$APP/AppRun" > startup.log 2>&1 &
+APPIMAGE="$IMAGE" QT_QPA_PLATFORM="${SMOKE_QPA_PLATFORM:-offscreen}" \
+    QT_QUICK_BACKEND="${SMOKE_QUICK_BACKEND-software}" QSG_RHI_BACKEND=opengl \
+    "$APP/AppRun" > startup.log 2>&1 &
 APP_PID=$!
 for ((i=0;i<60;i++)); do
     if ! kill -0 "$APP_PID" 2>/dev/null; then cat startup.log; exit 1; fi

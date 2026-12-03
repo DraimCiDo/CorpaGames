@@ -153,6 +153,13 @@ def finalize(appdir, qt):
         if any(fnmatch.fnmatch(path.name, p) for p in HOST_LIBRARIES):
             path.unlink()
     maximum = (0,)
+    cpp = libdir/'libstdc++.so.6'
+    if cpp.exists():
+        text = subprocess.check_output(['readelf', '--version-info', str(cpp)], text=True)
+        versions = [tuple(map(int, v.split('.'))) for v in re.findall(r'GLIBCXX_(\d+(?:\.\d+)+)', text)]
+        if versions:
+            required = 'GLIBCXX_'+'.'.join(map(str, max(versions)))
+            (appdir/'usr/share/corpagames/libstdcxx-version').write_text(required+'\n')
     for path in elf_files(appdir/'usr'):
         text = subprocess.check_output(['readelf', '--version-info', str(path)], text=True, stderr=subprocess.DEVNULL)
         versions = [tuple(map(int, value.split('.'))) for value in re.findall(r'GLIBC_(\d+(?:\.\d+)+)', text)]
