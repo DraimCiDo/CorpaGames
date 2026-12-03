@@ -25,7 +25,7 @@ PY
 "$APP/usr/helpers/7z" x -y -o7z-test payload.zip >/dev/null
 "$APP/usr/helpers/unzip" -q payload.zip -d unzip-test
 mkdir tar-test
-"$APP/usr/helpers/tar" -xf payload.tar.xz -C tar-test
+PATH="$APP/usr/helpers:$PATH" "$APP/usr/helpers/tar" -xf payload.tar.xz -C tar-test
 cmp payload.txt 7z-test/payload.txt
 cmp payload.txt unzip-test/payload.txt
 cmp payload.txt tar-test/payload.txt

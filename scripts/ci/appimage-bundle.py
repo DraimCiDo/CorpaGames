@@ -76,7 +76,7 @@ def stage(build, appdir, tools, qt):
     shutil.copy2(seven/'7zzs', helpers/'7zzs')
     for name in ['7z', '7zz', '7za']:
         (helpers/name).symlink_to('7zzs')
-    for name in ['unzip', 'tar']:
+    for name in ['unzip', 'tar', 'xz', 'gzip', 'bzip2', 'zstd']:
         shutil.copy2(shutil.which(name), helpers/name)
     shutil.copy2(ROOT/'packaging/linux/xdg-open', helpers/'xdg-open')
     (helpers/'xdg-open').chmod(0o755)
