@@ -292,6 +292,8 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
     const bool isUpdate = installMode.compare(QStringLiteral("update"), Qt::CaseInsensitive) == 0;
     if (isUpdate) {
         if (const LibraryGame* installed = m_libraryStore.gameById(entry.id)) {
+            qInfo().noquote() << "[update]" << entry.id << entry.sourceId
+                             << "installed" << installed->version << "resolved" << entry.version;
             if (m_gameUpdates && !m_gameUpdates->gameHasUpdate(*installed, entry)) {
                 auto checked = *installed;
                 if (sourceUploadDateNewer(entry.uploadDate, checked.uploadDate))
@@ -301,6 +303,15 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
                 syncLibraryFromStore();
                 m_gameUpdates->recalculateLibraryUpdates(false);
                 showNotice(QCoreApplication::translate("Core", "No updates"));
+                return;
+            }
+        }
+        for (const auto& job : m_jobStore.jobs()) {
+            if (job.kind == JobKind::Update && job.entryId == entry.id
+                && job.sourceId == entry.sourceId && job.status == QStringLiteral("failed")
+                && isJobInstallFailed(job.detail) && job.expectedVersion == entry.version
+                && entry.magnetUris.contains(job.magnetUri) && QDir(job.savePath).exists()) {
+                retryInstall(job.id);
                 return;
             }
         }

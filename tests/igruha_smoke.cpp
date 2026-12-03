@@ -1,4 +1,5 @@
 #include "plugin_interface.h"
+#include "archive_installer.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -31,6 +32,10 @@ int main(int argc, char** argv)
     if (!write(root + "/games-arachnel.json", R"({"entries":[{"id":"igruha-17934","title":"Hela: of Mice & Magic","installKind":1,"version":"","uploadDate":"2026-12-01T17:39:40+02:00","sourcePageUrl":"https://itorrents-igruha.org/17934-hela.html","uris":[]}]})")) return 3;
     auto* p = create(root.toUtf8().constData());
     bool ok = p && p->id() == "igruha" && p->capabilities().contains("resolve_download");
+    const auto installerRoot = tmp.path() + "/installer-image";
+    ok = ok && write(installerRoot + "/setup.exe", "MZ-Inno Setup")
+        && write(installerRoot + "/RUNE/fix.dll", "fixture")
+        && freetp::findDownloadContentRoot(installerRoot) == installerRoot;
     if (ok) {
         const auto rows = p->catalog();
         ok = rows.size() == 1 && rows.first().sourceId == "igruha"

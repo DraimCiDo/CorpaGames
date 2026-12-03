@@ -122,6 +122,11 @@ QString findDownloadContentRoot(const QString& downloadPath)
     if (!findGameExecutable(downloadPath).isEmpty())
         return downloadPath;
 
+    for (const QString& name : dir.entryList({QStringLiteral("*.exe")}, QDir::Files)) {
+        if (name.contains(QStringLiteral("setup"), Qt::CaseInsensitive))
+            return downloadPath;
+    }
+
     QDirIterator archives(downloadPath, QDir::Files, QDirIterator::Subdirectories);
     while (archives.hasNext()) {
         const QString path = archives.next();

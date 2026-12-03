@@ -34,7 +34,7 @@ void CoreController::retryInstall(const QString& jobId)
         return;
     }
 
-    if (!gameNeedsInstall(job->entryId)) {
+    if (job->kind != JobKind::Update && !gameNeedsInstall(job->entryId)) {
         for (const JobEntry& addonJob : m_jobStore.jobs()) {
             if (addonJob.parentEntryId != job->entryId)
                 continue;
@@ -102,6 +102,8 @@ bool CoreController::canRetryJobInstall(const QString& jobId) const
         return false;
 
     if (isJobInstallFailed(job->detail)) {
+        if (job->kind == JobKind::Update)
+            return !job->savePath.isEmpty() && QDir(job->savePath).exists();
         if (!job->parentEntryId.isEmpty()) {
             if (isCatalogAddonInstalled(job->parentEntryId, job->entryId))
                 return false;
