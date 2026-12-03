@@ -44,6 +44,7 @@ jobs:
           key: appimage-ccache-${{ runner.os }}-${{ github.run_id }}
           restore-keys: appimage-ccache-${{ runner.os }}-
       - name: Build and package
+        id: build
         env:
           QT_ROOT_DIR: ${{ env.QT_ROOT_DIR }}
           FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.cache/fetchcontent
@@ -62,6 +63,7 @@ jobs:
             bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - name: Check Debian 12
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm -v "$PWD:/project:ro" debian:12-slim /bin/bash -ec '
             apt-get update >/dev/null
@@ -69,6 +71,7 @@ jobs:
             bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - name: Check Ubuntu 24.04 with Mesa OpenGL
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm -v "$PWD:/project:ro" ubuntu:24.04 /bin/bash -ec '
             apt-get update >/dev/null

@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # These libraries belong to the host's libc and graphics-driver installation.
 HOST_LIBRARIES = ['ld-linux*', 'libc.so.*', 'libm.so.*', 'libpthread.so.*', 'libdl.so.*',
     'librt.so.*', 'libresolv.so.*', 'libutil.so.*', 'libnss_*.so.*',
-    'libGL.so.*', 'libEGL.so.*', 'libGLX.so.*', 'libOpenGL.so.*', 'libGLdispatch.so.*',
+    'libGL.so.*', 'libEGL.so.*', 'libGLX.so.*', 'libGLdispatch.so.*',
     'libvulkan.so.*', 'libdrm*.so.*', 'libgbm.so.*', 'libcuda*.so.*', 'libnvidia*.so.*']
 
 def elf_files(root):
