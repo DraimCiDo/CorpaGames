@@ -51,3 +51,18 @@ After reboot, NVIDIA 620.85.02, Vulkan and OpenGL detect the RTX 4060. No Astero
 A disappearing Wine window triggered Xlib's fatal BadWindow handler during launch polling. The probe now tolerates BadWindow on its private display connection and forwards unrelated errors. A deterministic X11 test destroys a window during the real polling call; it fails with the previous code and passes with the fix.
 
 The Igruha Minecraft Dungeons II bootstrapper reports Missing Gaming Services. Direct launch of its WinGDK shipping binary reaches the menu or intro, confirmed by the user. On Linux, Igruha now prefers a unique WinGDK shipping executable when MicrosoftGame.config exists. Multiple candidates retain the normal executable selection. This does not establish Xbox sign-in or multiplayer compatibility.
+
+## Minecraft GDK online compatibility
+
+The Igruha install is 1.1.1.0 with RUNE offline emulation; the local Online-Fix install is 1.1.3.0. Their binaries differ. The Igruha offline profile cannot be treated as an authenticated Xbox session, and its winmm.dll must not be detected as a Steam multiplayer fix. CorpaGames now excludes this known offline GDK layout from network-fix detection.
+
+Runtime probes used separate prefixes and the existing Online-Fix install:
+
+- CachyOS Proton 11: xgameruntime.dll is missing (126).
+- Official x64 runtime from Microsoft.GDK.Windows 2610.0.9661: DLL loads, then Unreal reports GDK runtime is not available.
+- GDK-Proton10-32: runtime loads, but the original XCurl fails to initialize.
+- GDK-Proton with the upstream curl/certificate workaround: the game starts, then crashes in FMallocBinned2; -ansimalloc does not resolve it in this shipping build.
+
+The upstream GDK-Proton README also states that XUser/Microsoft account login is not implemented. Minecraft online multiplayer is not working in these tests and is not advertised as supported. Experimental XCurl changes are restored after testing.
+
+References: [Online-Fix game instructions](https://online-fix.me/games/officialservers/18302-minecraft-dungeons-ii-po-seti.html), [GDK-Proton limitations](https://github.com/Weather-OS/GDK-Proton), [official Microsoft runtime package](https://www.nuget.org/packages/Microsoft.GDK.Windows/2610.0.9661).

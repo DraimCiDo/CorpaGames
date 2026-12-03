@@ -1,7 +1,26 @@
 #include "online_fix_config.h"
 #include <QSet>
+#include <QDir>
+#include <QDirIterator>
+#include <QFileInfo>
 
 namespace arachnel::core {
+bool isOfflineMicrosoftStoreInstall(const QString& installPath)
+{
+    if (!QFileInfo::exists(QDir(installPath).filePath(QStringLiteral("MicrosoftGame.config"))))
+        return false;
+    QDirIterator entries(installPath, {QStringLiteral("ms_emu.json")}, QDir::Files, QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
+        const QDir folder = QFileInfo(entries.next()).dir();
+        if (folder.exists(QStringLiteral("RUNE.dll"))
+            && !folder.exists(QStringLiteral("OnlineFix.ini"))
+            && !folder.exists(QStringLiteral("OnlineFix64.dll"))
+            && !folder.exists(QStringLiteral("SteamFix.ini")))
+            return true;
+    }
+    return false;
+}
+
 bool isMicrosoftStoreOnlineFixConfig(const QByteArray& config)
 {
     static const QSet<QByteArray> keys = {"productid", "titleid", "msaappid", "ispackaged", "emulatetoken"};

@@ -622,6 +622,9 @@ bool tryStartSteamClient()
 OnlineFixOverlayState detectOnlineFixOverlay(const QString& installPath)
 {
     OnlineFixOverlayState state;
+    // Offline GDK emulators also ship winmm.dll, which is not evidence of a network fix.
+    if (isOfflineMicrosoftStoreInstall(installPath))
+        return state;
     if (installPath.isEmpty() || !QFileInfo::exists(installPath))
         return state;
 
