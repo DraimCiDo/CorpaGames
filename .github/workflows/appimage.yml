@@ -1,12 +1,17 @@
 name: Portable Linux AppImage
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
   appimage:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_MAXSIZE: 1G
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ pkg-config patchelf curl ca-certificates git-lfs \
+            cmake ninja-build g++ ccache pkg-config patchelf curl ca-certificates git-lfs \
             libboost-dev libtorrent-rasterbar-dev libx11-dev libgl1-mesa-dev libegl1-mesa-dev \
             libfontconfig1-dev libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
             libxcb-keysyms1 libxcb-render-util0 libxcb-shape0 libxcb-xfixes0 libxcb-xinerama0 \
@@ -32,6 +37,11 @@ jobs:
           path: .cache/fetchcontent
           key: appimage-ubuntu22-qt683-${{ hashFiles('CMakeLists.txt', 'cmake/ArachnelLibtorrent.cmake') }}
           restore-keys: appimage-ubuntu22-qt683-
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ccache
+          key: appimage-ccache-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: appimage-ccache-${{ runner.os }}-
       - name: Build and package
         env:
           QT_ROOT_DIR: ${{ env.QT_ROOT_DIR }}
@@ -59,8 +69,14 @@ jobs:
           '
       - uses: actions/upload-artifact@v4
         with:
-          name: CorpaGames-AppImage
+          name: linux-appimage
           path: |
-            dist-linux/CorpaGames-0.1.1-x86_64.AppImage
+            dist-linux/CorpaGames-*-x86_64.AppImage
             dist-linux/AppDir/usr/share/corpagames/build-report.json
           if-no-files-found: error
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .cache/ccache
+          key: appimage-ccache-${{ runner.os }}-${{ github.run_id }}

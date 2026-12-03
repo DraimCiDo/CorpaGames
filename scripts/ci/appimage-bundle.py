@@ -155,7 +155,10 @@ def finalize(appdir, qt):
             value = max(versions)
             maximum = max(maximum, value)
             if value > (2, 35): raise RuntimeError(f'{path} requires glibc {value}, above 2.35')
-    report = {'minimum_glibc': '.'.join(map(str, maximum)), 'elf_files': len(list(elf_files(appdir/'usr'))),
+    report = {'commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'qt_version': subprocess.check_output([str(qt/'bin/qmake'), '-query', 'QT_VERSION'], text=True).strip(),
+              'version': (ROOT/'VERSION').read_text().strip(),
+              'minimum_glibc': '.'.join(map(str, maximum)), 'elf_files': len(list(elf_files(appdir/'usr'))),
               'plugins': [p.name for p in (appdir/'usr/bin/plugins').iterdir() if (p/'plugin.json').exists()]}
     (appdir/'usr/share/corpagames/build-report.json').write_text(json.dumps(report, indent=2)+'\n')
     print(json.dumps(report))
