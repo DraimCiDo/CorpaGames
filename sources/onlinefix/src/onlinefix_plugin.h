@@ -9,7 +9,7 @@ public:
     QString id() const override { return QStringLiteral("online-fix"); }
     QString name() const override { return QStringLiteral("Online-Fix"); }
     QString description() const override { return QStringLiteral("Public Online-Fix torrent catalog"); }
-    QString version() const override { return QStringLiteral("0.2.0"); }
+    QString version() const override { return QStringLiteral("0.2.1"); }
     QStringList capabilities() const override;
     QVector<arachnel::core::CatalogEntry> catalog() const override;
     QVector<arachnel::core::CatalogEntry> search(const QString& query) const override;

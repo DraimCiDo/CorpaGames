@@ -367,10 +367,10 @@
         <location line="+6"/>
         <source>%n source(s)</source>
         <translation>
-                <numerusform>%n источник</numerusform>
-                <numerusform>%n источника</numerusform>
-                <numerusform>%n источников</numerusform>
-            </translation>
+            <numerusform>%n источник</numerusform>
+            <numerusform>%n источника</numerusform>
+            <numerusform>%n источников</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -625,7 +625,7 @@
 <context>
     <name>Core</name>
     <message>
-        <location filename="../src/core/catalog/catalog_types.cpp" line="+212"/>
+        <location filename="../src/core/catalog/catalog_types.cpp" line="+210"/>
         <source>Game</source>
         <translation>Игра</translation>
     </message>
@@ -935,7 +935,7 @@
         <translation>Отменено</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+282"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+286"/>
         <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <location filename="../src/core/jobs/job_status.cpp" line="+8"/>
         <location filename="../src/core/library/library_facade_sync.cpp" line="+233"/>
@@ -943,12 +943,12 @@
         <translation>Ошибка установки</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+183"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+184"/>
         <source>Catalog error: %1</source>
         <translation>Ошибка каталога: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+434"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+432"/>
         <source>Game not found for add-on</source>
         <translation>Игра не найдена для дополнения</translation>
     </message>
@@ -964,7 +964,7 @@
         <translation>Не удалось найти игру для установки: %1</translation>
     </message>
     <message>
-        <location line="-454"/>
+        <location line="-452"/>
         <location line="+33"/>
         <source>Moving %1</source>
         <translation>Перемещение %1</translation>
@@ -980,7 +980,7 @@
         <translation>Не удалось переместить</translation>
     </message>
     <message>
-        <location line="+374"/>
+        <location line="+372"/>
         <source>Download complete - install manually</source>
         <translation>Загрузка завершена - установите вручную</translation>
     </message>
@@ -1000,7 +1000,7 @@
         <translation>Нельзя установить %1 - установите плагин для этого источника</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+31"/>
         <source>Install failed for %1: %2</source>
         <translation>Ошибка установки %1: %2</translation>
     </message>
@@ -1047,14 +1047,14 @@
     <message>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+173"/>
         <location filename="../src/core/library/library_controller.cpp" line="+83"/>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="+217"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="+250"/>
         <location line="+39"/>
         <location line="+37"/>
         <source>Game not found</source>
         <translation>Игра не найдена</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+41"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+57"/>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+6"/>
         <source>Add-on not found</source>
         <translation>Дополнение не найдено</translation>
@@ -1065,7 +1065,7 @@
         <translation>Сначала скачайте дополнение</translation>
     </message>
     <message>
-        <location line="+299"/>
+        <location line="+302"/>
         <source>Can&apos;t cancel a move in progress</source>
         <translation>Нельзя отменить перемещение</translation>
     </message>
@@ -1085,12 +1085,12 @@
         <translation>Установите %1 (Proton-GE) в Настройки → Запуск перед скачиванием игр</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-150"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-166"/>
         <source>No download link for %1</source>
         <translation>Нет ссылки для загрузки: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="-172"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="-205"/>
         <location line="+24"/>
         <source>Choose library folder</source>
         <translation>Выберите папку библиотеки</translation>
@@ -1173,7 +1173,12 @@
         <translation>Исполняемые (*.exe *.sh *.x86_64);;Все файлы (*)</translation>
     </message>
     <message>
-        <location line="+110"/>
+        <location line="+115"/>
+        <source>Checking updates for %1</source>
+        <translation>Проверка обновлений %1</translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <location line="+39"/>
         <source>Shortcuts are not supported on this platform</source>
         <translation>Ярлыки не поддерживаются на этой платформе</translation>
@@ -1239,7 +1244,7 @@
         <translation>Steamless недоступен</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+273"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+307"/>
         <location line="+131"/>
         <source>%1 · %2 games</source>
         <translation>%1 · %2 игр</translation>
@@ -1260,7 +1265,7 @@
         <translation>Для источника %1 не задан URL каталога</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+144"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+160"/>
         <source>Game not found: %1</source>
         <translation>Игра не найдена: %1</translation>
     </message>
@@ -1607,7 +1612,7 @@
         <translation>Источник «%1» выключен в настройках</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-266"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-285"/>
         <source>Could not resolve application data folder</source>
         <translation>Не удалось определить папку данных приложения</translation>
     </message>
@@ -1649,7 +1654,7 @@
         <translation>Проверка загрузки %1</translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+21"/>
         <source>Complete the download on the source website</source>
         <translation>Завершите скачивание на сайте источника</translation>
     </message>
@@ -1686,23 +1691,27 @@
     </message>
     <message>
         <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+12"/>
-        <location line="+83"/>
+        <location line="+99"/>
         <source>Could not start download for %1</source>
         <translation>Не удалось начать загрузку %1</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="-7"/>
+        <source>No updates</source>
+        <translation>Обновлений нет</translation>
+    </message>
+    <message>
+        <location line="+46"/>
         <source>Could not start add-on download</source>
         <translation>Не удалось начать загрузку дополнения</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+17"/>
         <source>Entry not found: %1</source>
         <translation>Запись не найдена: %1</translation>
     </message>
     <message>
-        <location line="-133"/>
-        <location line="+155"/>
+        <location line="-157"/>
         <source>Could not start update for %1</source>
         <translation>Не удалось начать обновление %1</translation>
     </message>
@@ -1712,12 +1721,12 @@
         <translation>Обновление завершено, но сведения о версии неполные. Обновите каталог и повторите обновление, если метка останется.</translation>
     </message>
     <message>
-        <location line="-267"/>
+        <location line="-265"/>
         <source>No catalog sources enabled</source>
         <translation>Нет включённых источников каталога</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="-133"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="-166"/>
         <source>Found %1 game(s) on disk</source>
         <translation>Найдено игр на диске: %1</translation>
     </message>
@@ -2097,7 +2106,7 @@
         <translation>Доступен Arachnel %1 (пререлиз)</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+133"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+131"/>
         <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
         <source>Arachnel %1 is available</source>
         <translation>Доступен Arachnel %1</translation>
@@ -2195,7 +2204,7 @@
         <translation>Автозапуск установщика доступен только на Windows</translation>
     </message>
     <message>
-        <location filename="../src/core/install/online_fix_overlay.cpp" line="+710"/>
+        <location filename="../src/core/install/online_fix_overlay.cpp" line="+713"/>
         <source>Not installed</source>
         <translation>Не установлен</translation>
     </message>
@@ -2215,7 +2224,7 @@
         <translation>Online Fix оверлей не найден в этой установке</translation>
     </message>
     <message>
-        <location line="-203"/>
+        <location line="-206"/>
         <source>Failed to enable Online Fix: %1</source>
         <translation>Не удалось включить Online Fix: %1</translation>
     </message>
@@ -2271,7 +2280,7 @@
         <translation>Каталог пуст или формат не распознан</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_parser.cpp" line="+484"/>
+        <location filename="../src/core/catalog/catalog_parser.cpp" line="+482"/>
         <source>Empty server response</source>
         <translation>Пустой ответ сервера</translation>
     </message>
@@ -2357,7 +2366,7 @@
         <translation>Не удалось отследить процесс установки</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-298"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="-296"/>
         <location filename="../src/core/library/library_controller.cpp" line="-43"/>
         <location line="+21"/>
         <source>Game removed: %1</source>
@@ -2640,7 +2649,7 @@
         <translation>Ошибка торрента %1</translation>
     </message>
     <message>
-        <location filename="../sources/onlinefix/src/onlinefix_plugin.cpp" line="+58"/>
+        <location filename="../sources/onlinefix/src/onlinefix_plugin.cpp" line="+59"/>
         <source>Python 3 is required to install Online-Fix games</source>
         <translation>Для установки игр Online-Fix нужен Python 3</translation>
     </message>
@@ -2648,6 +2657,53 @@
         <location line="+6"/>
         <source>Online-Fix extraction timed out; inspect the installation directory before retrying</source>
         <translation>Время распаковки Online-Fix истекло. Проверьте папку установки перед повторной попыткой</translation>
+    </message>
+    <message>
+        <location filename="../sources/igruha/src/igruha_plugin.cpp" line="+54"/>
+        <location line="+5"/>
+        <source>Could not prepare installation directory</source>
+        <translation>Не удалось подготовить папку установки</translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Select one ISO image for installation</source>
+        <translation>Выберите один ISO-образ для установки</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>7-Zip is required to extract ISO images</source>
+        <translation>Для распаковки ISO-образов требуется 7-Zip</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Could not extract ISO image</source>
+        <translation>Не удалось распаковать ISO-образ</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>This ISO installer requires manual installation</source>
+        <translation>Этот установщик из ISO требует ручной установки</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Game executable not found after installation</source>
+        <translation>Исполняемый файл игры не найден после установки</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Close the game before updating it</source>
+        <translation>Закройте игру перед обновлением</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Could not replace the game installation</source>
+        <translation>Не удалось заменить установленную игру</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+8"/>
+        <source>ISO installer</source>
+        <translation>Установщик из ISO</translation>
     </message>
 </context>
 <context>

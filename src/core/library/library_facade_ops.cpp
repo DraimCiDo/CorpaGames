@@ -192,8 +192,41 @@ int CoreController::scanInstalledGames()
 
 void CoreController::checkUpdates()
 {
-    if (m_gameUpdates)
+    if (!m_gameUpdates)
+        return;
+    QVector<CatalogEntry> probes;
+    if (m_catalogController && m_pluginHost) {
+        for (const auto& game : m_libraryStore.games()) {
+            if (game.installPath.isEmpty() || !QFileInfo::exists(game.installPath))
+                continue;
+            const auto* plugin = m_pluginHost->plugin(game.sourceId);
+            if (!plugin || !plugin->capabilities().contains(QStringLiteral("resolve_download")))
+                continue;
+            const auto entry = m_catalogController->resolveInstallOffer(game.id, game.sourceId);
+            if (entry && !m_resolvingDownloads.contains(entry->id))
+                probes.append(*entry);
+        }
+    }
+    if (probes.isEmpty()) {
         m_gameUpdates->checkUpdates(!m_catalogCache.isEmpty());
+        return;
+    }
+    auto remaining = std::make_shared<int>(probes.size());
+    for (const auto& entry : probes) {
+        m_resolvingDownloads.insert(entry.id);
+        showNotice(QCoreApplication::translate("Core", "Checking updates for %1").arg(entry.title));
+        m_pluginHost->resolveDownloadAsync(entry, [this, entry, remaining](CatalogEntry resolved) {
+            m_resolvingDownloads.remove(entry.id);
+            if (m_prepareShutdownDone)
+                return;
+            if (m_catalogController)
+                m_catalogController->rememberResolvedEntry(resolved);
+            if (--*remaining == 0) {
+                m_gameUpdates->recalculateLibraryUpdates(true);
+                runAutoInstallUpdates();
+            }
+        });
+    }
 }
 
 GameLaunchTarget CoreController::resolveShortcutTarget(const LibraryGame& game) const

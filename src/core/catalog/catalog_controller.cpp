@@ -1,3 +1,4 @@
+#include "catalog_update_policy.h"
 #include "catalog_offer_merge.h"
 #include "catalog_controller.h"
 
@@ -311,6 +312,13 @@ void CatalogController::storeCatalogForSource(const QString& sourceId, QVector<C
     arachnel::logBreadcrumb(QStringLiteral("catalog.store"),
                             QStringLiteral("%1 n=%2").arg(sourceId).arg(entries.size()));
     normalizeCatalogSourceIds(entries, sourceId);
+    for (auto& entry : entries) {
+        const auto key = sourceId + QLatin1Char(':') + entry.id;
+        const auto resolved = m_resolvedSourceEntries.constFind(key);
+        if (resolved != m_resolvedSourceEntries.cend()
+            && !sourceUploadDateNewer(entry.uploadDate, resolved->uploadDate))
+            entry = *resolved;
+    }
     if (prepareEntries) {
         for (CatalogEntry& entry : entries) {
             // prepareEntry (metadata) calls prepareCatalogEntry; otherwise prepare once here.
@@ -329,6 +337,33 @@ void CatalogController::storeCatalogForSource(const QString& sourceId, QVector<C
         rebuildMergedCatalog();
     else
         updateCatalogLoadingState();
+}
+
+void CatalogController::rememberResolvedEntry(CatalogEntry entry)
+{
+    auto source = m_catalogBySource.find(entry.sourceId);
+    if (source == m_catalogBySource.end() || entry.sourcePageUrl.isEmpty())
+        return;
+    bool found = false;
+    for (auto& row : source.value()) {
+        if (row.id != entry.id)
+            continue;
+        if (m_hooks.prepareEntry)
+            m_hooks.prepareEntry(entry);
+        else
+            prepareCatalogEntry(entry);
+        row = entry;
+        found = true;
+        break;
+    }
+    if (!found)
+        return;
+    m_resolvedSourceEntries.insert(entry.sourceId + QLatin1Char(':') + entry.id, entry);
+    for (auto& offers : m_installOffers)
+        for (auto& row : offers)
+            if (row.id == entry.id && row.sourceId == entry.sourceId)
+                row = entry;
+    rebuildMergedCatalog();
 }
 
 void CatalogController::commitCatalogLoad(const QString& sourceId, QVector<CatalogEntry> entries)

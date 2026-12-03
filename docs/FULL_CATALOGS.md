@@ -24,7 +24,7 @@ The native plugins return a snapshot immediately and start a detached incrementa
 
 - Online-Fix: discover pagination from the index and visit every published index page, without the previous one-page cap. Public community magnets can seed matching entries; source articles remain the authority for fresh versions and links.
 - FreeTP: refresh the maintained Hydra feed, compare it with the complete news sitemap, and retrieve missing or changed game articles. Unchanged articles are reused.
-- Igruha: refresh every game sitemap, including image titles and covers. Article and torrent metadata are fetched only on installation, using a short-lived cookie session for the public two-step download flow. There is no background crawl of all 25,280 articles. The primary torrent is selected without mixing alternative editions or patch torrents. A missing download or a verification gate opens the game page instead.
+- Igruha: refresh every game sitemap, including image titles and covers. Article and torrent metadata are fetched on installation and when checking installed-game updates, using a short-lived cookie session for the public two-step download flow. There is no background crawl of all 25,280 articles. The newest full distribution is selected when its version/build can be compared with the other offers. Unknown or incomparable versions keep the page order; patch-only torrents are excluded. The selected torrent keeps its own version and installation kind. A missing download or a verification gate opens the game page instead.
 - Requests are limited per host; HTTP 429 schedules the next request according to Retry-After. Authentication and challenge responses are recorded, not bypassed.
 - Checkpoints, locking and atomic replacement let sync resume after interruption. Temporary failures retain the previous entries. Successful complete discovery can prune removed pages.
 - Cached magnets with an explicit filename version that differs from the displayed version are excluded. This prevents a stale feed torrent from being labelled as a newer article build.
@@ -56,3 +56,13 @@ The optional `resolveDownload` virtual is appended to `ISourcePlugin`. Hosts onl
 Python tests cover full pagination beyond 100 pages, sitemap discovery, incremental cache reuse, transient failure retention, stale-version protection and browser-gated offers. Native tests cover cross-source grouping, the real Hela snapshots, source recommendation, conflicting AppIds, timezones, stable resolution IDs, Igruha portable installation without injected Steam overlay, three-source Hela grouping and a 65,000-entry merge. The benchmark runs on a worker in the application; the UI is not blocked by merging.
 
 Source-page URLs and update dates stay attached to catalog rows after Steam metadata enrichment, including games without a cached magnet. An explicitly empty `--article` request fails instead of starting a full sync. Native resolution accepts only a successful one-entry response for the requested source page; it never substitutes the first row of a catalog snapshot.
+
+## Game updates
+
+Unknown versions remain empty, including across the plugin JSON boundary. Update checks use the installed source offer rather than another source's showcase version. Comparable semantic versions and build IDs are compared numerically; upload timestamps are a fallback for unknown versions. Older or identical known versions are not upgrades.
+
+Manual checks and startup checks (when enabled) resolve links for installed games advertising resolve_download. Resolved offers remain available through in-session index refreshes until their source page changes. Update downloads use the same asynchronous source resolver as installation, create Update jobs, and record the selected payload's version/date for installation commit. An unchanged resolved release reports No updates.
+
+Igruha ISO images are extracted with 7-Zip, then installed with the supported Inno Setup or portable handler. Unsupported installers produce a manual-install error. Installation happens in a sibling temporary directory; the current installation is replaced only after a game executable is found. Failed extraction or installation preserves the old installation.
+
+For Minecraft Dungeons II, the observed Igruha page contains an older Build 25041023 repack and a newer Build 26808837 full ISO. The resolver selects the newer complete distribution rather than repeatedly fetching the old repack.

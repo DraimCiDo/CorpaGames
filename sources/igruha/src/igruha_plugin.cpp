@@ -1,8 +1,16 @@
 #include "catalog_process_cache.h"
 #include "igruha_plugin.h"
 #include "catalog_parser.h"
+#include "catalog_update_policy.h"
 #include "install_heuristics.h"
 #include "linux_fix_launch.h"
+#include "archive_installer.h"
+#include "installer_runner.h"
+#include "file_utils.h"
+#include <QCoreApplication>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
@@ -39,22 +47,129 @@ std::optional<CatalogEntry> IgruhaPlugin::entryById(const QString& entryId) cons
 }
 InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
 {
-    return m_backend.installFromDownload(ctx);
+    InstallResult result;
+    const QFileInfo target(ctx.targetPath);
+    if (ctx.targetPath.isEmpty() || target.fileName().isEmpty()
+        || !QDir().mkpath(target.absolutePath())) {
+        result.error = QCoreApplication::translate("Core", "Could not prepare installation directory");
+        return result;
+    }
+    QTemporaryDir stage(target.absolutePath() + QStringLiteral("/.igruha-install-XXXXXX"));
+    if (!stage.isValid()) {
+        result.error = QCoreApplication::translate("Core", "Could not prepare installation directory");
+        return result;
+    }
+    InstallContext prepared = ctx;
+    prepared.targetPath = stage.filePath(QStringLiteral("game"));
+    QStringList images;
+    const QFileInfo input(ctx.downloadPath);
+    if (input.isFile() && input.suffix().compare(QLatin1String("iso"), Qt::CaseInsensitive) == 0)
+        images.append(input.absoluteFilePath());
+    else {
+        QDirIterator files(ctx.downloadPath, {QStringLiteral("*.iso"), QStringLiteral("*.ISO")},
+                           QDir::Files, QDirIterator::Subdirectories);
+        while (files.hasNext())
+            images.append(files.next());
+    }
+    QString imageRoot;
+    if (!images.isEmpty()) {
+        if (images.size() != 1) {
+            result.error = QCoreApplication::translate("Core", "Select one ISO image for installation");
+            return result;
+        }
+        QString sevenZip;
+        for (const auto* name : {"7z", "7zz", "7za"}) {
+            sevenZip = QStandardPaths::findExecutable(QString::fromLatin1(name));
+            if (!sevenZip.isEmpty())
+                break;
+        }
+#if defined(Q_OS_WIN)
+        if (sevenZip.isEmpty() && QFileInfo::exists(QStringLiteral("C:/Program Files/7-Zip/7z.exe")))
+            sevenZip = QStringLiteral("C:/Program Files/7-Zip/7z.exe");
+#endif
+        if (sevenZip.isEmpty()) {
+            result.error = QCoreApplication::translate("Core", "7-Zip is required to extract ISO images");
+            return result;
+        }
+        imageRoot = stage.filePath(QStringLiteral("image"));
+        QProcess extract;
+        extract.start(sevenZip, {QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-bso0"),
+            QStringLiteral("-bsp0"), QStringLiteral("-o") + imageRoot, images.first()});
+        if (!extract.waitForStarted(15000) || !extract.waitForFinished(7200000)
+            || extract.exitStatus() != QProcess::NormalExit || extract.exitCode() != 0) {
+            extract.kill();
+            extract.waitForFinished(3000);
+            result.error = QCoreApplication::translate("Core", "Could not extract ISO image");
+            return result;
+        }
+        const auto setup = freetp::findSetupExecutable(imageRoot);
+        if (!setup.isEmpty() && !freetp::isInnoSetupExecutable(setup)) {
+            result.error = QCoreApplication::translate("Core", "This ISO installer requires manual installation");
+            return result;
+        }
+        prepared.downloadPath = imageRoot;
+        prepared.installKind = setup.isEmpty() ? InstallKind::PortableArchive : InstallKind::Installer;
+    }
+    result = m_backend.installFromDownload(prepared);
+    if (!result.success)
+        return result;
+    if (!imageRoot.isEmpty()) {
+        const QDir payload(QDir(imageRoot).filePath(QStringLiteral("RUNE")));
+        if (payload.exists()) {
+            for (const auto& file : payload.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot)) {
+                if (!copyPathRecursive(file.absoluteFilePath(), QDir(result.installPath).filePath(file.fileName()), &result.error)) {
+                    result.success = false;
+                    return result;
+                }
+            }
+            freetp::prepareLinuxFixInstall(result.installPath, m_root);
+        }
+    }
+    if (freetp::findBestGameExecutable(result.installPath).isEmpty()) {
+        result.success = false;
+        result.error = QCoreApplication::translate("Core", "Game executable not found after installation");
+        return result;
+    }
+    const auto previous = stage.filePath(QStringLiteral("previous"));
+    const bool replacing = QFileInfo::exists(ctx.targetPath);
+    if (replacing && !QDir().rename(ctx.targetPath, previous)) {
+        result.success = false;
+        result.error = QCoreApplication::translate("Core", "Close the game before updating it");
+        return result;
+    }
+    if (!QDir().rename(result.installPath, ctx.targetPath)) {
+        if (replacing && !QDir().rename(previous, ctx.targetPath))
+            stage.setAutoRemove(false);
+        result.success = false;
+        result.error = QCoreApplication::translate("Core", "Could not replace the game installation");
+        return result;
+    }
+    result.installPath = QDir(ctx.targetPath).absolutePath();
+    freetp::prepareLinuxFixInstall(result.installPath, m_root);
+    return result;
 }
 InstallAnalysis IgruhaPlugin::analyzeDownload(const InstallContext& ctx) const
 {
+    const QFileInfo input(ctx.downloadPath);
+    QDirIterator images(input.isDir() ? input.absoluteFilePath() : input.absolutePath(),
+                        {QStringLiteral("*.iso"), QStringLiteral("*.ISO")}, QDir::Files, QDirIterator::Subdirectories);
+    if ((input.isFile() && input.suffix().compare(QLatin1String("iso"), Qt::CaseInsensitive) == 0) || images.hasNext())
+        return makeInstallAnalysis(InstallKind::Installer, QStringLiteral("igruha-iso"), 95,
+                                   QCoreApplication::translate("Core", "ISO installer"), true);
     return m_backend.analyzeDownload(ctx);
 }
 InstallAnalysis IgruhaPlugin::analyzeFileNames(const QStringList& files) const
 {
+    for (const auto& file : files)
+        if (file.endsWith(QLatin1String(".iso"), Qt::CaseInsensitive))
+            return makeInstallAnalysis(InstallKind::Installer, QStringLiteral("igruha-iso"), 95,
+                                       QCoreApplication::translate("Core", "ISO installer"), true);
     return m_backend.analyzeFileNames(files);
 }
 std::optional<QString> IgruhaPlugin::detectUpdate(const LibraryGame& local, const CatalogEntry& remote) const
 {
-    if (!local.version.isEmpty() && !remote.version.isEmpty() && local.version != remote.version)
-        return remote.version;
-    if (remote.uploadDate > local.uploadDate)
-        return remote.uploadDate;
+    if (sourceReleaseIsNewer(local, remote))
+        return remote.version.isEmpty() ? remote.uploadDate : remote.version;
     return std::nullopt;
 }
 LaunchInfo IgruhaPlugin::launchInfo(const LibraryGame& local) const

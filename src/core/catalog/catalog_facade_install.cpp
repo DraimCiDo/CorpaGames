@@ -1,5 +1,6 @@
 #include "core_controller_impl.h"
 
+#include "catalog_update_policy.h"
 #include <QDebug>
 #include <QFile>
 #include <QFuture>
@@ -153,8 +154,11 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
             showNotice(QCoreApplication::translate("Core", "Checking download for %1").arg(entryIn.title));
             m_pluginHost->resolveDownloadAsync(entryIn, [this, entryIn, libraryId, addonIdsVariant, installMode](CatalogEntry resolved) {
                 m_resolvingDownloads.remove(entryIn.id);
-                if (!m_prepareShutdownDone)
+                if (!m_prepareShutdownDone) {
+                    if (m_catalogController)
+                        m_catalogController->rememberResolvedEntry(resolved);
                     installResolvedCatalogEntry(resolved, libraryId, addonIdsVariant, installMode, false);
+                }
             });
             return;
         }
@@ -285,7 +289,23 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
         return;
     }
 
-    const QString jobId = m_jobOrchestrator->startCatalogDownload(entry, JobKind::Download, libId);
+    const bool isUpdate = installMode.compare(QStringLiteral("update"), Qt::CaseInsensitive) == 0;
+    if (isUpdate) {
+        if (const LibraryGame* installed = m_libraryStore.gameById(entry.id)) {
+            if (m_gameUpdates && !m_gameUpdates->gameHasUpdate(*installed, entry)) {
+                auto checked = *installed;
+                if (sourceUploadDateNewer(entry.uploadDate, checked.uploadDate))
+                    checked.uploadDate = entry.uploadDate;
+                checked.hasUpdate = false;
+                m_libraryStore.upsertGame(checked);
+                syncLibraryFromStore();
+                m_gameUpdates->recalculateLibraryUpdates(false);
+                showNotice(QCoreApplication::translate("Core", "No updates"));
+                return;
+            }
+        }
+    }
+    const QString jobId = m_jobOrchestrator->startCatalogDownload(entry, isUpdate ? JobKind::Update : JobKind::Download, libId);
     if (jobId.isEmpty()) {
         showNotice(QCoreApplication::translate("Core", "Could not start download for %1").arg(entry.title));
         return;
@@ -333,33 +353,27 @@ void CoreController::installCatalogAddon(const QString& entryId, const QString& 
 
 void CoreController::updateCatalogEntry(const QString& entryId)
 {
-    const CatalogEntry* entry = findCatalogEntry(entryId);
+    const LibraryGame* game = m_libraryStore.gameById(entryId);
+    std::optional<CatalogEntry> entry;
+    if (m_catalogController && game)
+        entry = m_catalogController->resolveInstallOffer(entryId, game->sourceId);
+    if (!entry) {
+        const CatalogEntry* cached = findCatalogEntry(entryId);
+        if (cached && (!game || cached->sourceId == game->sourceId))
+            entry = *cached;
+    }
     if (!entry) {
         showNotice(QCoreApplication::translate("Core", "Entry not found: %1").arg(entryId));
         return;
     }
-
-    const LibraryGame* game = m_libraryStore.gameById(entryId);
     const QString libId = game && !game->libraryId.isEmpty() ? game->libraryId
                                                             : m_settings.defaultLibraryId();
-
-    if (m_pluginHost && m_pluginHost->pluginOwnsDownload(entry->sourceId)) {
-        QVariantList addonIds;
-        if (game) {
-            for (const InstalledComponent& c : game->components) {
-                if (c.installed)
-                    addonIds.append(c.id);
-            }
-        }
-        installCatalogEntry(entryId, libId, addonIds, QStringLiteral("update"));
-        return;
-    }
-
-    const QString jobId = m_jobOrchestrator->startCatalogDownload(*entry, JobKind::Update, libId);
-    if (jobId.isEmpty()) {
-        showNotice(QCoreApplication::translate("Core", "Could not start update for %1").arg(entry->title));
-        return;
-    }
+    QVariantList addons;
+    if (game)
+        for (const auto& component : game->components)
+            if (component.installed)
+                addons.append(component.id);
+    installResolvedCatalogEntry(*entry, libId, addons, QStringLiteral("update"));
 }
 
 bool CoreController::ensureCatalogAddons(const QString& entryId)

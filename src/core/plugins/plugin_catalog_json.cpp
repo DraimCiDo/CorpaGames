@@ -181,8 +181,6 @@ CatalogEntry entryFromJson(const QJsonObject& o, const QString& defaultSourceId)
     e.trailerUrl = o.value(QStringLiteral("trailerUrl")).toString();
     e.trailerThumbnailUrl = o.value(QStringLiteral("trailerThumbnailUrl")).toString();
     e.uploadDate = o.value(QStringLiteral("uploadDate")).toString();
-    if (e.version.isEmpty() && !e.uploadDate.isEmpty())
-        e.version = e.uploadDate.left(10);
     e.parentEntryId = o.value(QStringLiteral("parentEntryId")).toString();
     e.itemKind = itemKindFromString(o.value(QStringLiteral("kind")).toString());
     e.metadataPending = o.value(QStringLiteral("metadataPending")).toBool(false);

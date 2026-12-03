@@ -81,6 +81,7 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
     const InstallKind detectedKind = plan.analysis.kind;
     m_hooks.syncCatalogInstallKind(entry.id, detectedKind);
     ctx.installKind = detectedKind;
+    ctx.installMode = kind == JobKind::Update ? QStringLiteral("update") : QStringLiteral("install");
     if (!jobId.isEmpty()) {
         if (m_installSessions.contains(entry.id))
             syncInstallSessionPhase(entry.id);

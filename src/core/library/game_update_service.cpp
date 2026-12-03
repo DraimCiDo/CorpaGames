@@ -1,4 +1,5 @@
 #include "game_update_service.h"
+#include "catalog_update_policy.h"
 
 #include "job_orchestrator.h"
 #include "library_store.h"
@@ -21,66 +22,31 @@ GameUpdateService::GameUpdateService(LibraryStore* store, SettingsStore* setting
 
 bool GameUpdateService::isRemoteUploadDateNewer(const QString& remote, const QString& local) const
 {
-    if (remote.isEmpty() || local.isEmpty() || remote == local)
-        return false;
-    const QDateTime remoteDate = QDateTime::fromString(remote, Qt::ISODate);
-    const QDateTime localDate = QDateTime::fromString(local, Qt::ISODate);
-    if (remoteDate.isValid() && localDate.isValid())
-        return remoteDate > localDate;
-    const QDate remoteDay = QDate::fromString(remote.left(10), Qt::ISODate);
-    const QDate localDay = QDate::fromString(local.left(10), Qt::ISODate);
-    if (remoteDay.isValid() && localDay.isValid())
-        return remoteDay > localDay;
-    return remote > local;
-}
-
-bool GameUpdateService::isRemoteVersionNewer(const QString& remote, const QString& local) const
-{
-    if (remote.isEmpty() || local.isEmpty() || remote == local)
-        return false;
-    // Steam public buildid (all digits) — any difference means remote moved.
-    bool remoteDigits = true, localDigits = true;
-    for (const QChar c : remote) {
-        if (!c.isDigit()) {
-            remoteDigits = false;
-            break;
-        }
-    }
-    for (const QChar c : local) {
-        if (!c.isDigit()) {
-            localDigits = false;
-            break;
-        }
-    }
-    if (remoteDigits && (localDigits || QDate::fromString(local.left(10), Qt::ISODate).isValid()))
-        return remote != local;
-    // Catalog often stores YYYY-MM-DD derived from uploadDate.
-    const QDate remoteDay = QDate::fromString(remote.left(10), Qt::ISODate);
-    const QDate localDay = QDate::fromString(local.left(10), Qt::ISODate);
-    if (remoteDay.isValid() && localDay.isValid())
-        return remoteDay > localDay;
-    return remote > local;
+    return sourceUploadDateNewer(remote, local);
 }
 
 bool GameUpdateService::gameHasUpdate(const LibraryGame& game, const CatalogEntry& remote) const
 {
-    if (remote.id.isEmpty())
+    if (remote.id.isEmpty() || (!game.sourceId.isEmpty() && !remote.sourceId.isEmpty()
+        && game.sourceId != remote.sourceId))
         return false;
 
-    const bool remoteHasMarkers = !remote.uploadDate.isEmpty() || !remote.version.isEmpty();
-    if (remoteHasMarkers) {
-        if (ISourcePlugin* plugin = m_plugins ? m_plugins->plugin(game.sourceId) : nullptr) {
-            if (m_plugins->pluginCatalogEntryLayoutTrusted(game.sourceId)
-                && plugin->detectUpdate(game, remote))
-                return true;
+    const auto compared = compareSourceVersions(remote.version, game.version);
+    if (compared) {
+        if (*compared > 0)
+            return true;
+    } else {
+        if (sourceReleaseIsNewer(game, remote))
+            return true;
+        // Legacy snapshots may contain an upload date in the version field.
+        const bool legacyDate = QDate::fromString(remote.version, Qt::ISODate).isValid();
+        if (!legacyDate && !remote.version.isEmpty() && !game.version.isEmpty()) {
+            if (ISourcePlugin* plugin = m_plugins ? m_plugins->plugin(game.sourceId) : nullptr) {
+                if (m_plugins->pluginCatalogEntryLayoutTrusted(game.sourceId)
+                    && plugin->detectUpdate(game, remote))
+                    return true;
+            }
         }
-        // Fallback for plugins that omit detectUpdate: compare uploadDate / version.
-        // Skip when remote markers are missing so we don't stick a false-positive chip.
-        if (isRemoteUploadDateNewer(remote.uploadDate, game.uploadDate))
-            return true;
-        // BuildId / version can move while Ryuu updated_date stays put.
-        if (isRemoteVersionNewer(remote.version, game.version))
-            return true;
     }
 
     for (const InstalledComponent& component : game.components) {
@@ -169,18 +135,9 @@ void GameUpdateService::runAutoInstallUpdates()
         }
         if (match) {
             const CatalogEntry& entry = *match;
-            const QString libId =
-                game.libraryId.isEmpty() ? m_settings->defaultLibraryId() : game.libraryId;
-            if (m_plugins && m_plugins->pluginOwnsDownload(entry.sourceId)) {
-                if (m_hooks.updateCatalogEntry) {
-                    m_hooks.updateCatalogEntry(entry.id);
-                    ++started;
-                }
-            } else {
-                started +=
-                    !m_jobs
-                         ->startCatalogDownload(entry, JobKind::Update, libId)
-                         .isEmpty();
+            if (m_hooks.updateCatalogEntry) {
+                m_hooks.updateCatalogEntry(entry.id);
+                ++started;
             }
         }
     }

@@ -406,7 +406,10 @@ void CoreController::onCatalogReady()
     if (m_settings.autoCheckUpdates() && updates > 0)
         showNotice(QCoreApplication::translate("Core", "%1 update(s) available").arg(updates));
 
-    runAutoInstallUpdates();
+    if (m_settings.autoCheckUpdates())
+        checkUpdates();
+    else
+        runAutoInstallUpdates();
 }
 
 void CoreController::runAutoInstallUpdates()

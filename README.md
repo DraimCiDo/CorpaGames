@@ -34,7 +34,7 @@ The plugins bundle full source snapshots: 3,186 FreeTP entries, 2,069 Online-Fix
 
 Matching games appear as one card with a source count. The installation panel lets you switch sources and shows version, update date and size. The most recently updated source is selected by default; version and automatic download availability break ties. The chosen source keeps its own download and installation pipeline.
 
-Online-Fix resolves current public torrent links when Install is pressed, including games without a cached magnet. Igruha resolves its primary public torrent through the source download page and uses the repack/portable installer. FreeTP links requiring browser verification have an Open download page action. Browser sign-in, CAPTCHA and hoster-only downloads are not automated.
+Online-Fix resolves current public torrent links when Install is pressed, including games without a cached magnet. Igruha resolves the newest comparable full distribution through the source download page and handles repacks, portable folders and ISO images. Installed-game update checks resolve the source before downloading. FreeTP links requiring browser verification have an Open download page action. Browser sign-in, CAPTCHA and hoster-only downloads are not automated.
 
 See [coverage, update behavior and matching rules](docs/FULL_CATALOGS.md). The larger Steam catalog from Arachnel is a separate source, not part of these sites.
 

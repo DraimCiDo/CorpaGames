@@ -2,6 +2,7 @@
 #include "catalog_process_cache.h"
 #include "onlinefix_plugin.h"
 #include "catalog_parser.h"
+#include "catalog_update_policy.h"
 #include "install_heuristics.h"
 #include "linux_fix_launch.h"
 #include <QXmlStreamReader>
@@ -81,8 +82,8 @@ InstallAnalysis OnlineFixPlugin::analyzeFileNames(const QStringList& files) cons
 }
 std::optional<QString> OnlineFixPlugin::detectUpdate(const LibraryGame& local, const CatalogEntry& remote) const
 {
-    if (!local.version.isEmpty() && !remote.version.isEmpty() && local.version != remote.version)
-        return remote.version;
+    if (sourceReleaseIsNewer(local, remote))
+        return remote.version.isEmpty() ? remote.uploadDate : remote.version;
     return std::nullopt;
 }
 LaunchInfo OnlineFixPlugin::launchInfo(const LibraryGame& local) const

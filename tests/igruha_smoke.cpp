@@ -20,7 +20,7 @@ int main(int argc, char** argv)
     qputenv("XDG_DATA_HOME", tmp.path().toUtf8());
     QCoreApplication app(argc, argv);
     app.setApplicationName("corpagames-igruha-test");
-    if (argc != 2 || !tmp.isValid()) return 1;
+    if (argc != 3 || !tmp.isValid()) return 1;
     QLibrary lib(QString::fromLocal8Bit(argv[1]));
     using Create = ISourcePlugin* (*)(const char*);
     using Destroy = void (*)(ISourcePlugin*);
@@ -50,6 +50,25 @@ int main(int argc, char** argv)
         const auto launch = p->launchInfo(game);
         ok = ok && QFileInfo(launch.executable).fileName() == "Hela.exe"
             && !launch.environmentExtras.contains("SteamAppId") && launch.wineDllOverrides.isEmpty();
+    }
+    if (ok) {
+        const QString target = tmp.path() + "/atomic-update";
+        ok = write(target + "/Old.exe", "MZ-old") && write(target + "/save.dat", "keep-save");
+        const QString empty = tmp.path() + "/empty";
+        QDir().mkpath(empty);
+        InstallContext ctx; ctx.targetPath = target; ctx.downloadPath = empty;
+        const auto failed = p->installFromDownload(ctx);
+        ok = ok && !failed.success && QFileInfo::exists(target + "/Old.exe")
+            && QFileInfo::exists(target + "/save.dat");
+        const auto image = tmp.path() + "/download-iso/game.iso";
+        QDir().mkpath(QFileInfo(image).absolutePath());
+        ok = ok && QFile::copy(QString::fromLocal8Bit(argv[2]), image);
+        ctx.downloadPath = QFileInfo(image).absolutePath();
+        const auto analysis = p->analyzeDownload(ctx);
+        ok = ok && analysis.canInstall && analysis.kind == InstallKind::Installer;
+        const auto installed = p->installFromDownload(ctx);
+        ok = ok && installed.success && QFileInfo::exists(target + "/Game.exe")
+            && !QFileInfo::exists(target + "/Old.exe");
     }
 #if defined(Q_OS_LINUX)
     if (ok) {

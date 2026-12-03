@@ -623,7 +623,7 @@
 <context>
     <name>Core</name>
     <message>
-        <location filename="../src/core/catalog/catalog_types.cpp" line="+212"/>
+        <location filename="../src/core/catalog/catalog_types.cpp" line="+210"/>
         <source>Game</source>
         <translation>Game</translation>
     </message>
@@ -933,7 +933,7 @@
         <translation>Cancelled</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+282"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+286"/>
         <location filename="../src/core/jobs/job_display.cpp" line="+1"/>
         <location filename="../src/core/jobs/job_status.cpp" line="+8"/>
         <location filename="../src/core/library/library_facade_sync.cpp" line="+233"/>
@@ -941,12 +941,12 @@
         <translation>Install failed</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+183"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+184"/>
         <source>Catalog error: %1</source>
         <translation>Catalog error: %1</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+434"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+432"/>
         <source>Game not found for add-on</source>
         <translation>Game not found for add-on</translation>
     </message>
@@ -962,7 +962,7 @@
         <translation>Could not find game to install: %1</translation>
     </message>
     <message>
-        <location line="-454"/>
+        <location line="-452"/>
         <location line="+33"/>
         <source>Moving %1</source>
         <translation>Moving %1</translation>
@@ -978,7 +978,7 @@
         <translation>Move failed</translation>
     </message>
     <message>
-        <location line="+374"/>
+        <location line="+372"/>
         <source>Download complete - install manually</source>
         <translation>Download complete - install manually</translation>
     </message>
@@ -998,7 +998,7 @@
         <translation>Can&apos;t install %1 - install a plugin for this source</translation>
     </message>
     <message>
-        <location line="+30"/>
+        <location line="+31"/>
         <source>Install failed for %1: %2</source>
         <translation>Install failed for %1: %2</translation>
     </message>
@@ -1045,14 +1045,14 @@
     <message>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+173"/>
         <location filename="../src/core/library/library_controller.cpp" line="+83"/>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="+217"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="+250"/>
         <location line="+39"/>
         <location line="+37"/>
         <source>Game not found</source>
         <translation>Game not found</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+41"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+57"/>
         <location filename="../src/core/jobs/job_facade_lifecycle.cpp" line="+6"/>
         <source>Add-on not found</source>
         <translation>Add-on not found</translation>
@@ -1063,7 +1063,7 @@
         <translation>Download the add-on first</translation>
     </message>
     <message>
-        <location line="+299"/>
+        <location line="+302"/>
         <source>Can&apos;t cancel a move in progress</source>
         <translation>Can&apos;t cancel a move in progress</translation>
     </message>
@@ -1083,12 +1083,12 @@
         <translation>Install %1 (Proton-GE) in Settings → Launch before downloading games</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-150"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-166"/>
         <source>No download link for %1</source>
         <translation>No download link for %1</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="-172"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="-205"/>
         <location line="+24"/>
         <source>Choose library folder</source>
         <translation>Choose library folder</translation>
@@ -1171,7 +1171,12 @@
         <translation>Executables (*.exe *.sh *.x86_64);;All files (*)</translation>
     </message>
     <message>
-        <location line="+110"/>
+        <location line="+115"/>
+        <source>Checking updates for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+28"/>
         <location line="+39"/>
         <source>Shortcuts are not supported on this platform</source>
         <translation>Shortcuts are not supported on this platform</translation>
@@ -1237,7 +1242,7 @@
         <translation>Steamless is not available</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_controller.cpp" line="+273"/>
+        <location filename="../src/core/catalog/catalog_controller.cpp" line="+307"/>
         <location line="+131"/>
         <source>%1 · %2 games</source>
         <translation>%1 · %2 games</translation>
@@ -1258,7 +1263,7 @@
         <translation>No catalog URL configured for source %1</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+144"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="+160"/>
         <source>Game not found: %1</source>
         <translation>Game not found: %1</translation>
     </message>
@@ -1605,7 +1610,7 @@
         <translation>Source &quot;%1&quot; is disabled in settings</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-266"/>
+        <location filename="../src/core/catalog/catalog_facade_install.cpp" line="-285"/>
         <source>Could not resolve application data folder</source>
         <translation>Could not resolve application data folder</translation>
     </message>
@@ -1647,7 +1652,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+18"/>
+        <location line="+21"/>
         <source>Complete the download on the source website</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1664,23 +1669,27 @@
     </message>
     <message>
         <location line="+12"/>
-        <location line="+83"/>
+        <location line="+99"/>
         <source>Could not start download for %1</source>
         <translation>Could not start download for %1</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="-7"/>
+        <source>No updates</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+46"/>
         <source>Could not start add-on download</source>
         <translation>Could not start add-on download</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+17"/>
         <source>Entry not found: %1</source>
         <translation>Entry not found: %1</translation>
     </message>
     <message>
-        <location line="-133"/>
-        <location line="+155"/>
+        <location line="-157"/>
         <source>Could not start update for %1</source>
         <translation>Could not start update for %1</translation>
     </message>
@@ -1690,12 +1699,12 @@
         <translation>Update finished, but version info is incomplete. Refresh the catalog and update again if the chip stays.</translation>
     </message>
     <message>
-        <location line="-267"/>
+        <location line="-265"/>
         <source>No catalog sources enabled</source>
         <translation>No catalog sources enabled</translation>
     </message>
     <message>
-        <location filename="../src/core/library/library_facade_ops.cpp" line="-133"/>
+        <location filename="../src/core/library/library_facade_ops.cpp" line="-166"/>
         <source>Found %1 game(s) on disk</source>
         <translation>Found %1 game(s) on disk</translation>
     </message>
@@ -2095,7 +2104,7 @@
         <translation>Arachnel %1 (pre-release) is available</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="+133"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="+131"/>
         <location filename="../src/core/settings/app_updater.cpp" line="+3"/>
         <source>Arachnel %1 is available</source>
         <translation>Arachnel %1 is available</translation>
@@ -2193,7 +2202,7 @@
         <translation>Automatic installer launch is only available on Windows</translation>
     </message>
     <message>
-        <location filename="../src/core/install/online_fix_overlay.cpp" line="+710"/>
+        <location filename="../src/core/install/online_fix_overlay.cpp" line="+713"/>
         <source>Not installed</source>
         <translation>Not installed</translation>
     </message>
@@ -2213,7 +2222,7 @@
         <translation>Online Fix overlay not found in this install</translation>
     </message>
     <message>
-        <location line="-203"/>
+        <location line="-206"/>
         <source>Failed to enable Online Fix: %1</source>
         <translation>Failed to enable Online Fix: %1</translation>
     </message>
@@ -2269,7 +2278,7 @@
         <translation>Catalog is empty or format not recognized</translation>
     </message>
     <message>
-        <location filename="../src/core/catalog/catalog_parser.cpp" line="+484"/>
+        <location filename="../src/core/catalog/catalog_parser.cpp" line="+482"/>
         <source>Empty server response</source>
         <translation>Empty server response</translation>
     </message>
@@ -2355,7 +2364,7 @@
         <translation>Could not track installer process</translation>
     </message>
     <message>
-        <location filename="../src/core/facade/core_wiring_services.cpp" line="-298"/>
+        <location filename="../src/core/facade/core_wiring_services.cpp" line="-296"/>
         <location filename="../src/core/library/library_controller.cpp" line="-43"/>
         <location line="+21"/>
         <source>Game removed: %1</source>
@@ -2638,13 +2647,60 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../sources/onlinefix/src/onlinefix_plugin.cpp" line="+58"/>
+        <location filename="../sources/onlinefix/src/onlinefix_plugin.cpp" line="+59"/>
         <source>Python 3 is required to install Online-Fix games</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Online-Fix extraction timed out; inspect the installation directory before retrying</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../sources/igruha/src/igruha_plugin.cpp" line="+54"/>
+        <location line="+5"/>
+        <source>Could not prepare installation directory</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+18"/>
+        <source>Select one ISO image for installation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <source>7-Zip is required to extract ISO images</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Could not extract ISO image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>This ISO installer requires manual installation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Game executable not found after installation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Close the game before updating it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Could not replace the game installation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+8"/>
+        <source>ISO installer</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

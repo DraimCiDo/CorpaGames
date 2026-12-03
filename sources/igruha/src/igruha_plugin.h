@@ -9,7 +9,7 @@ public:
     QString id() const override { return QStringLiteral("igruha"); }
     QString name() const override { return QStringLiteral("Igruha"); }
     QString description() const override { return QStringLiteral("Igruha game catalog"); }
-    QString version() const override { return QStringLiteral("0.1.2"); }
+    QString version() const override { return QStringLiteral("0.1.3"); }
     QStringList capabilities() const override;
     QVector<arachnel::core::CatalogEntry> catalog() const override;
     QVector<arachnel::core::CatalogEntry> search(const QString& query) const override;

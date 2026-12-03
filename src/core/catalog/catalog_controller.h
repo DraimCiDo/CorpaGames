@@ -62,6 +62,7 @@ public:
     void requestCatalogLoad(const QString& sourceId);
     void processCatalogLoadQueue();
     void loadCatalogSourceNow(const QString& sourceId);
+    void rememberResolvedEntry(CatalogEntry entry);
     void commitCatalogLoad(const QString& sourceId, QVector<CatalogEntry> entries);
     void storeCatalogForSource(const QString& sourceId, QVector<CatalogEntry> entries,
                                bool prepareEntries = true);
@@ -140,6 +141,7 @@ private:
     CatalogFeedLoader* m_probeLoader = nullptr;
     QTimer* m_cacheTtlTimer = nullptr;
     QHash<QString, QVector<CatalogEntry>> m_catalogBySource;
+    QHash<QString, CatalogEntry> m_resolvedSourceEntries;
     QHash<QString, qint64> m_sourceLoadedAtMs;
     QHash<QString, QByteArray> m_sourcePayloadSha;
     /** groupKey -> all source offers for that game. */

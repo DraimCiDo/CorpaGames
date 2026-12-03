@@ -228,19 +228,22 @@ std::optional<CatalogEntry> CoreController::resolveCatalogEntry(const QString& e
             entry.sourceId = sourceId.isEmpty() ? jobHint->sourceId : sourceId;
     };
 
-    if (const CatalogEntry* cached = findCatalogEntry(entryId)) {
+    std::optional<CatalogEntry> sourceOffer;
+    if (m_catalogController && !sourceId.isEmpty())
+        sourceOffer = m_catalogController->resolveInstallOffer(entryId, sourceId);
+    const CatalogEntry* cached = sourceOffer ? &*sourceOffer : findCatalogEntry(entryId);
+    if (cached && (sourceId.isEmpty() || cached->sourceId == sourceId)) {
         CatalogEntry entry = *cached;
-        // Job expected markers win when fresher / when cache omitted them (Steam updates).
+        // Downloaded payload markers stay authoritative if the catalog changes mid-download.
         if (jobHint) {
-            if (!jobHint->expectedVersion.isEmpty()
-                && (entry.version.isEmpty() || jobHint->expectedVersion > entry.version))
+            if (!jobHint->expectedVersion.isEmpty())
                 entry.version = jobHint->expectedVersion;
-            if (!jobHint->expectedUploadDate.isEmpty()
-                && (entry.uploadDate.isEmpty()
-                    || jobHint->expectedUploadDate > entry.uploadDate))
+            if (!jobHint->expectedUploadDate.isEmpty())
                 entry.uploadDate = jobHint->expectedUploadDate;
             if (entry.steamAppId.isEmpty() && !jobHint->expectedSteamAppId.isEmpty())
                 entry.steamAppId = jobHint->expectedSteamAppId;
+            if (!jobHint->magnetUri.isEmpty())
+                entry.magnetUris = {jobHint->magnetUri};
         }
         enrichFromLibraryAndJob(entry);
         return entry;

@@ -74,6 +74,31 @@ class IgruhaTests(unittest.TestCase):
         self.assertEqual(row['sourcePageUrl'], url)
         self.assertNotIn('articleUrl', row)
 
+    def test_latest_full_distribution_keeps_its_own_version_and_kind(self):
+        page = """<h1>Minecraft Dungeons 2 (II)</h1>
+        <span class="size-line">Размер: 8.57 GB | RePack от Igruha</span>
+        <a class=torrent href="/?do=download&amp;id=10">Download</a>
+        Версия игры: Build 25041023<br>
+        <span class="size-line">Размер: 9.92 GB (Build 26808837) | P2P</span>
+        <a class=torrent href="/?do=download&amp;id=20">Download</a>
+        <span class="size-line">Размер: 1 GB (Build 99999999) | Patch</span>
+        <a class=torrent href="/?do=download&amp;id=30">Patch</a>""".encode('cp1251')
+        torrent = b'd4:infod6:lengthi12e4:name4:game12:piece lengthi4e6:pieces20:12345678901234567890ee'
+        def fetch(url, referer):
+            if url.endswith('.html'):
+                return page
+            self.assertIn('id=20', url)
+            return torrent
+        row = igruha.read_article(igruha.BASE + '23112-minecraft-dungeons-ii.html', fetch=fetch)
+        self.assertEqual(row['version'], 'Build 26808837')
+        self.assertEqual(row['installKind'], 0)
+        self.assertEqual(len(row['uris']), 1)
+
+    def test_patch_only_page_is_not_a_full_game_download(self):
+        page = b'<h1>Game</h1><span class="size-line">1 GB Build 99 | Patch</span><a class=torrent href="/?do=download&amp;id=1">Patch</a>'
+        row = igruha.read_article(igruha.BASE + '1-game.html', fetch=lambda *a: page)
+        self.assertEqual(row['uris'], [])
+
     def test_browser_gate_is_not_treated_as_torrent(self):
         with self.assertRaises(ValueError):
             igruha.public_torrent(igruha.BASE + '?do=download&id=1', igruha.BASE,

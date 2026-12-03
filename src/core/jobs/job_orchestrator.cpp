@@ -309,8 +309,18 @@ QString JobOrchestrator::startCatalogDownload(const CatalogEntry& entry, JobKind
     const QString libId = libraryId.isEmpty() ? m_settings->defaultLibraryId() : libraryId;
     const bool http = uri.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
                       || uri.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
-    return createJob(title, kind, entry.id, entry.sourceId, uri, saveSubdir, entry.coverUrl, libId,
-                     {}, http);
+    const QString jobId = createJob(title, kind, entry.id, entry.sourceId, uri, saveSubdir, entry.coverUrl, libId,
+                                     {}, http);
+    if (!jobId.isEmpty() && m_jobStore) {
+        if (const auto* stored = m_jobStore->jobById(jobId)) {
+            auto job = *stored;
+            job.expectedVersion = entry.version;
+            job.expectedUploadDate = entry.uploadDate;
+            job.expectedSteamAppId = entry.steamAppId;
+            m_jobStore->upsertJob(job);
+        }
+    }
+    return jobId;
 }
 
 QString JobOrchestrator::startPluginOwnedDownload(const CatalogEntry& entry, JobKind kind,

@@ -193,19 +193,16 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
                                                        InstallKind installKind)
 {
     const CatalogEntry* fresh = m_hooks.findCatalogEntry(entryHint.id);
-    CatalogEntry catalog = fresh ? *fresh : entryHint;
-    // Prefer non-empty markers from the entry used to start/finish the job when cache is stale.
-    if (catalog.version.isEmpty() && !entryHint.version.isEmpty())
+    CatalogEntry catalog = fresh && fresh->sourceId == sourceId && fresh->id == entryHint.id
+                               ? *fresh : entryHint;
+    // These markers describe the payload that was downloaded, even if the catalog has moved on.
+    if (!entryHint.version.isEmpty())
         catalog.version = entryHint.version;
-    else if (!entryHint.version.isEmpty())
-        catalog.version = preferFresherMarker(entryHint.version, catalog.version);
-    if (catalog.uploadDate.isEmpty() && !entryHint.uploadDate.isEmpty())
+    if (!entryHint.uploadDate.isEmpty())
         catalog.uploadDate = entryHint.uploadDate;
-    else if (!entryHint.uploadDate.isEmpty())
-        catalog.uploadDate = preferFresherMarker(entryHint.uploadDate, catalog.uploadDate);
-    if (catalog.steamAppId.isEmpty() && !entryHint.steamAppId.isEmpty())
+    if (!entryHint.steamAppId.isEmpty())
         catalog.steamAppId = entryHint.steamAppId;
-    if (catalog.magnetUris.isEmpty() && !entryHint.magnetUris.isEmpty())
+    if (!entryHint.magnetUris.isEmpty())
         catalog.magnetUris = entryHint.magnetUris;
 
     const QString libId = libraryId.isEmpty() ? m_settings->defaultLibraryId() : libraryId;
@@ -221,13 +218,14 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
     game.coverUrl = catalog.coverUrl;
     game.sourceId = sourceId;
     game.sourceName = m_hooks.sourceNameForId(sourceId);
-    // Never wipe or downgrade local version/upload markers with empty/older catalog data.
-    game.version = preferFresherMarker(catalog.version, game.version);
+    if (!catalog.version.isEmpty())
+        game.version = catalog.version;
     game.description = catalog.description;
     game.genres = catalog.genres;
     game.sizeLabel = catalog.sizeLabel;
     game.installKind = installKind;
-    game.uploadDate = preferFresherMarker(catalog.uploadDate, game.uploadDate);
+    if (!catalog.uploadDate.isEmpty())
+        game.uploadDate = catalog.uploadDate;
     if (!catalog.magnetUris.isEmpty())
         game.magnetUri = catalog.magnetUris.value(0);
     game.downloadPath = savePath;

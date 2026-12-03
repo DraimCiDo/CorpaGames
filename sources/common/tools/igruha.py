@@ -123,6 +123,46 @@ def public_torrent(url, referer, fetch):
     raise ValueError('No public torrent file; open the game page in a browser')
 
 
+def release_version(value):
+    value = value.strip()
+    build = re.fullmatch(r'Build\s+(\d+)', value, re.I)
+    if build:
+        return 'build', (int(build.group(1)),)
+    version = re.fullmatch(r'v?(\d+(?:\.\d+)+)', value, re.I)
+    if version:
+        return 'version', tuple(int(x) for x in version.group(1).split('.'))
+    return '', ()
+
+
+def download_options(source):
+    spans = list(re.finditer(r'<span\b[^>]*class=["\']size-line["\'][^>]*>', source, re.I))
+    options = []
+    for i, span in enumerate(spans):
+        block = source[span.start():spans[i + 1].start() if i + 1 < len(spans) else len(source)]
+        parsed = Article(block)
+        if not parsed.downloads or re.search(r'\bpatch\b|патч|только обновление', parsed.size, re.I):
+            continue
+        plain = html.unescape(re.sub(r'<[^>]+>', ' ', block))
+        version = re.search(r'\b(Build\s+\d+)\b', parsed.size, re.I)
+        if not version:
+            version = re.search(r'\bv(\d+(?:\.\d+)*)', parsed.size, re.I)
+        if not version:
+            version = re.search(r'Версия игры\s*:\s*((?:Build\s+)?[\w.+-]+)', plain, re.I)
+        options.append({'url': parsed.downloads[0], 'size': parsed.size,
+                        'version': version.group(1).strip() if version else ''})
+    return options
+
+
+def latest_download(options):
+    chosen = options[0]
+    for option in options[1:]:
+        kind, version = release_version(option['version'])
+        old_kind, old_version = release_version(chosen['version'])
+        if kind and kind == old_kind and version > old_version:
+            chosen = option
+    return chosen
+
+
 def read_article(url, previous=None, fetch=None):
     if not game_url(url):
         raise ValueError('Invalid Igruha game URL')
@@ -141,21 +181,26 @@ def read_article(url, previous=None, fetch=None):
     body = re.split(r'<div[^>]+(?:id=["\'](?:dle-)?comments|class=["\']comment)', body, maxsplit=1, flags=re.I)[0]
     unquoted = urllib.parse.unquote(html.unescape(body))
     entry['steamAppId'] = next(iter(re.findall(r'(?:store\.steampowered\.com|steamdb\.info)/app/(\d+)', unquoted)), '')
+    options = download_options(body)
+    chosen = latest_download(options) if options else None
+    size_text = chosen['size'] if chosen else parsed.size
     plain = html.unescape(re.sub(r'<[^>]+>', ' ', body))
     version = re.search(r'Версия игры\s*:\s*((?:Build\s+)?[\w.+-]+)', plain, re.I)
     if not version:
-        version = re.search(r'\bv(\d+(?:\.\d+)*)', parsed.size, re.I)
-    if version:
+        version = re.search(r'\bv(\d+(?:\.\d+)*)', size_text, re.I)
+    if chosen:
+        entry['version'] = chosen['version']
+    elif version:
         entry['version'] = version.group(1).strip()
-    size = re.search(r'([\d.,]+\s*(?:GB|MB|ГБ|МБ))', parsed.size, re.I)
+    size = re.search(r'([\d.,]+\s*(?:GB|MB|ГБ|МБ))', size_text, re.I)
     if size:
         entry['sizeLabel'] = size.group(1)
-    if re.search(r'RePack|репак', parsed.size, re.I):
+    if re.search(r'RePack|репак', size_text, re.I):
         entry['installKind'] = 1
-    if not parsed.downloads:
+    if not parsed.downloads or (not options and re.search(r'class=["\']size-line["\']', body, re.I)):
         return entry
-    # One edition per source: never mix patches or alternative repacks into the primary torrent.
-    magnet, size = public_torrent(parsed.downloads[0], url, fetch)
+    # Keep one full distribution and its matching version/kind; never mix patch torrents.
+    magnet, size = public_torrent(chosen['url'] if chosen else parsed.downloads[0], url, fetch)
     entry['uris'] = [magnet]
     entry['sizeLabel'] = f'{size / 1024**3:.2f} GB'
     return entry
