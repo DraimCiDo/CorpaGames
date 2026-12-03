@@ -54,3 +54,5 @@ The optional `resolveDownload` virtual is appended to `ISourcePlugin`. Hosts onl
 ## Verification
 
 Python tests cover full pagination beyond 100 pages, sitemap discovery, incremental cache reuse, transient failure retention, stale-version protection and browser-gated offers. Native tests cover cross-source grouping, the real Hela snapshots, source recommendation, conflicting AppIds, timezones, stable resolution IDs, Igruha portable installation without injected Steam overlay, three-source Hela grouping and a 65,000-entry merge. The benchmark runs on a worker in the application; the UI is not blocked by merging.
+
+Source-page URLs and update dates stay attached to catalog rows after Steam metadata enrichment, including games without a cached magnet. An explicitly empty `--article` request fails instead of starting a full sync. Native resolution accepts only a successful one-entry response for the requested source page; it never substitutes the first row of a catalog snapshot.

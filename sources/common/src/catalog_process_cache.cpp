@@ -70,6 +70,8 @@ QByteArray readSourceCatalog(const QString& pluginRoot, const QString& sourceId,
 arachnel::core::CatalogEntry resolveSourceDownload(const QString& pluginRoot, const QString& sourceId,
                                                    const arachnel::core::CatalogEntry& entry)
 {
+    if (entry.sourcePageUrl.trimmed().isEmpty())
+        return entry;
     QTemporaryDir temporary;
     if (!temporary.isValid())
         return entry;
@@ -92,13 +94,17 @@ arachnel::core::CatalogEntry resolveSourceDownload(const QString& pluginRoot, co
         process.waitForFinished(3000);
         return entry;
     }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)
+        return entry;
     QFile file(output);
     if (!file.open(QIODevice::ReadOnly))
         return entry;
     const auto rows = arachnel::core::parseCatalogFeed(file.readAll(), sourceId);
-    if (rows.isEmpty())
+    if (rows.size() != 1)
         return entry;
     auto resolved = rows.first();
+    if (resolved.sourcePageUrl != entry.sourcePageUrl)
+        return entry;
     resolved.id = entry.id;
     resolved.sourceId = entry.sourceId;
     if (resolved.steamAppId.isEmpty())

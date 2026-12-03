@@ -315,7 +315,9 @@ def main():
     parser.add_argument('--previous', type=Path)
     parser.add_argument('--max-items', type=int, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.article:
+    if args.article is not None:
+        if not args.article.strip():
+            parser.error("--article requires a non-empty game URL")
         previous = read_json(args.previous, {}).get('entries', [{}])[0] if args.previous else None
         row = (igruha.read_article(args.article, previous) if args.source == 'igruha'
                else catalog.read_article(args.article) if args.source == 'online-fix'

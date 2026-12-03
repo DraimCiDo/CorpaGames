@@ -65,7 +65,6 @@ void prepareCatalogEntry(CatalogEntry& entry)
     entry.trailerUrl.clear();
     entry.trailerThumbnailUrl.clear();
     entry.parentEntryId.clear();
-    entry.uploadDate.clear();
     if (!entry.steamAppId.isEmpty()) {
         if (entry.coverUrl.startsWith(QLatin1String("http"), Qt::CaseInsensitive))
             entry.coverUrl.clear();
@@ -80,7 +79,6 @@ void prepareCatalogEntry(CatalogEntry& entry)
         if (!hasTorrentMagnet) {
             entry.magnetUris.clear();
             entry.magnetUris.squeeze();
-            entry.sourcePageUrl.clear();
         }
     }
 }

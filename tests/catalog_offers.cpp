@@ -27,6 +27,15 @@ int main(int argc, char** argv)
         return 2;
     if (result.installOffers.value(key).first().sourceId != "online-fix")
         return 3;
+    auto lazy = offer("igruha-23112", "igruha", "Minecraft Dungeons 2 (II)", "", "2026-12-03T12:02:50+02:00", "1912410");
+    lazy.magnetUris.clear();
+    lazy.sourcePageUrl = "https://itorrents-igruha.org/23112-minecraft-dungeons-ii.html";
+    const auto sourcePage = lazy.sourcePageUrl;
+    const auto sourceDate = lazy.uploadDate;
+    prepareCatalogEntry(lazy);
+    prepareCatalogEntry(lazy);
+    if (lazy.sourcePageUrl != sourcePage || lazy.uploadDate != sourceDate || !lazy.magnetUris.isEmpty())
+        return 14;
     auto conflicting = ft; conflicting.id = "another-app"; conflicting.steamAppId = "999";
     result = mergeCatalogOffers({{"freetp", {ft, conflicting}}, {"online-fix", {of}}}, {"freetp", "online-fix"});
     if (result.merged.size() != 3)

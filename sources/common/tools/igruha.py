@@ -132,6 +132,7 @@ def read_article(url, previous=None, fetch=None):
     if not parsed.title.strip():
         raise ValueError('Game title missing; browser verification may be required')
     entry = dict(previous or {})
+    entry.pop("articleUrl", None)
     entry.update(id='igruha-' + re.search(r'/(\d+)-', url).group(1),
         title=parsed.title.strip(), sourcePageUrl=url, uploadDate=parsed.modified,
         coverUrl=parsed.cover, needsOnlineFix=False, uris=[], version='', installKind=0)

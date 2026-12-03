@@ -51,6 +51,22 @@ int main(int argc, char** argv)
         ok = ok && QFileInfo(launch.executable).fileName() == "Hela.exe"
             && !launch.environmentExtras.contains("SteamAppId") && launch.wineDllOverrides.isEmpty();
     }
+    if (ok) {
+        CatalogEntry request;
+        request.id = "igruha-23112";
+        request.title = "Minecraft Dungeons 2 (II)";
+        request.sourceId = "igruha";
+        request.sourcePageUrl = "https://itorrents-igruha.org/23112-minecraft-dungeons-ii.html";
+        const auto script = root + "/tools/catalog_sync.py";
+        ok = write(script, "import json,sys\np=sys.argv[sys.argv.index('--output')+1]\n"
+            "open(p,'w').write(json.dumps({'entries':[{'id':'igruha-10','title':'Dead Rising 3','sourcePageUrl':'https://itorrents-igruha.org/10-05-dead-rising-3-536.html','uris':[]}]}))\n");
+        auto resolved = p->resolveDownload(request);
+        ok = ok && resolved.title == request.title && resolved.sourcePageUrl == request.sourcePageUrl;
+        ok = ok && write(script, "import sys\nraise RuntimeError('Empty URL must not run this script')\n");
+        request.sourcePageUrl.clear();
+        resolved = p->resolveDownload(request);
+        ok = ok && resolved.sourcePageUrl.isEmpty() && resolved.id == request.id;
+    }
     destroy(p);
     return ok ? 0 : 4;
 }

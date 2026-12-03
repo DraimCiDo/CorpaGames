@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -53,6 +54,25 @@ class IgruhaTests(unittest.TestCase):
             {'uris': ['magnet:?xt=old'], 'version': '1.0'}, fetch=lambda *a: b'<h1>GTA 6</h1>')
         self.assertEqual(row['uris'], [])
         self.assertEqual(row['version'], '')
+
+    def test_empty_article_cannot_trigger_full_catalog_sync(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'resolved.json'
+            result = subprocess.run([sys.executable, str(ROOT / 'sources/common/tools/catalog_sync.py'),
+                '--source', 'igruha', '--article', '', '--output', str(out)],
+                capture_output=True, timeout=5)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b'non-empty game URL', result.stderr)
+            self.assertFalse(out.exists())
+            self.assertFalse(out.with_suffix('.lock').exists())
+
+    def test_article_overrides_legacy_page_alias(self):
+        url = igruha.BASE + '23112-minecraft-dungeons-ii.html'
+        row = igruha.read_article(url,
+            {'articleUrl': igruha.BASE + '10-05-dead-rising-3-536.html'},
+            fetch=lambda *a: b'<h1>Minecraft Dungeons 2 (II)</h1>')
+        self.assertEqual(row['sourcePageUrl'], url)
+        self.assertNotIn('articleUrl', row)
 
     def test_browser_gate_is_not_treated_as_torrent(self):
         with self.assertRaises(ValueError):

@@ -61,11 +61,12 @@ int main(int argc, char** argv)
     if (valid) {
         valid = writeFile(root + QStringLiteral("/tools/catalog_sync.py"),
             "import json,sys\np=sys.argv[sys.argv.index('--output')+1]\n"
-            "open(p,'w').write(json.dumps({'entries':[{'id':'changed-by-source','title':'Fixture','uris':['magnet:?xt=abc']}]}))\n");
+            "open(p,'w').write(json.dumps({'entries':[{'id':'changed-by-source','title':'Fixture','sourcePageUrl':'https://online-fix.me/games/arcade/1-fixture.html','uris':['magnet:?xt=abc']}]}))\n");
         arachnel::core::CatalogEntry original;
         original.id = QStringLiteral("stable-entry");
         original.sourceId = QStringLiteral("online-fix");
         original.steamAppId = QStringLiteral("3161310");
+        original.sourcePageUrl = QStringLiteral("https://online-fix.me/games/arcade/1-fixture.html");
         const auto resolved = plugin->resolveDownload(original);
         valid = valid && resolved.id == original.id && resolved.sourceId == original.sourceId
             && !resolved.magnetUris.isEmpty() && resolved.steamAppId == original.steamAppId;
