@@ -81,3 +81,9 @@ jobs:
         with:
           path: .cache/ccache
           key: appimage-ccache-${{ runner.os }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: AppImage-debug-appdir
+          path: dist-linux/AppDir
+          if-no-files-found: ignore

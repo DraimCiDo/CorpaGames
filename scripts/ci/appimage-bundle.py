@@ -39,7 +39,8 @@ def stage(build, appdir, tools, qt):
     roots = [build, pathlib.Path(os.environ.get('FETCHCONTENT_BASE_DIR', ROOT/'.cache/fetchcontent'))]
     material = next(p for base in roots if base.exists() for p in base.rglob('libqml_material.so'))
     shutil.copy2(material, libdir/material.name)
-    shutil.copytree(qt/'qml', appdir/'usr/qml', symlinks=False)
+    shutil.copytree(qt/'qml', appdir/'usr/qml', symlinks=False,
+                    ignore=shutil.ignore_patterns('QtQuick3D'))
     plugin_root = appdir/'usr/plugins'
     for name in ['platforminputcontexts', 'imageformats', 'iconengines', 'tls', 'networkinformation',
                  'xcbglintegrations', 'wayland-graphics-integration-client', 'wayland-shell-integration',
@@ -105,6 +106,10 @@ def stage(build, appdir, tools, qt):
 
 def finalize(appdir, qt):
     libdir = appdir/'usr/lib'
+    # Qt Multimedia ships an optional Quick3D spatial-audio module we don't use.
+    shutil.rmtree(appdir/'usr/qml/QtQuick3D', ignore_errors=True)
+    for path in libdir.glob('libQt6Quick3D*'):
+        path.unlink()
     env = os.environ.copy()
     env['LD_LIBRARY_PATH'] = str(libdir)+':'+str(qt/'lib')
     env.pop('LD_PRELOAD', None)
@@ -117,7 +122,7 @@ def finalize(appdir, qt):
             result = subprocess.run(['ldd', str(path)], env=env, text=True, capture_output=True)
             for line in result.stdout.splitlines():
                 if '=> not found' in line:
-                    missing.add(line.strip())
+                    missing.add(str(path.relative_to(appdir))+': '+line.strip())
                 match = re.match(r'\s*(\S+) => (/\S+)', line)
                 if not match: continue
                 name, location = match.groups()
