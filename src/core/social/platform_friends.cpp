@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QRegularExpression>
 #include <QStringList>
 #include <QUuid>
 
@@ -69,6 +70,7 @@ void PlatformFriends::accountChanged()
     m_found.clear();
     m_error.clear();
     m_notice.clear();
+    m_transferCode.clear();
     m_loaded = false;
     emit changed();
 
@@ -152,14 +154,57 @@ void PlatformFriends::change(const QString& profileId, const QString& action, co
         || ((action == QLatin1String("accept") || action == QLatin1String("remove")) && relationship.isNull()))
         return;
 
-    m_error.clear();
-    m_notice.clear();
     const QString path = QStringLiteral("/v1/me/friends/") + id.toString(QUuid::WithoutBraces);
     QJsonObject command{{QStringLiteral("action"), action}};
     if (!relationship.isNull())
         command.insert(QStringLiteral("relationshipId"), relationship.toString(QUuid::WithoutBraces));
-    observe(m_network.post(m_account->apiRequest(path), QJsonDocument(command).toJson(QJsonDocument::Compact)),
-            Request::Change);
+    post(path, command, Request::Change);
+}
+
+void PlatformFriends::post(const QString& path, const QJsonObject& data, Request type)
+{
+    if (!m_account || m_owner.isEmpty() || busy())
+        return;
+
+    m_error.clear();
+    m_notice.clear();
+    observe(m_network.post(m_account->apiRequest(path), QJsonDocument(data).toJson(QJsonDocument::Compact)), type);
+}
+
+void PlatformFriends::reportProfile(const QString& profileId, const QString& reason)
+{
+    const QUuid id(profileId);
+    if (id.isNull() || id.toString(QUuid::WithoutBraces) == m_owner)
+        return;
+
+    post(QStringLiteral("/v1/me/profile-reports/") + id.toString(QUuid::WithoutBraces),
+         {{"reason", reason}, {"clientId", QUuid::createUuid().toString(QUuid::WithoutBraces)}}, Request::Report);
+}
+
+void PlatformFriends::issueTransfer(const QString& ownKey, const QString& peerKey)
+{
+    if (busy())
+        return;
+    m_transferCode.clear();
+    post(QStringLiteral("/v1/me/contact-transfers"), {{"ownKey", ownKey}, {"peerKey", peerKey}}, Request::IssueTransfer);
+}
+
+void PlatformFriends::redeemTransfer(const QString& ownKey, const QString& peerKey, const QString& code)
+{
+    static const QRegularExpression codePattern(QStringLiteral("\\A[A-Za-z0-9_-]{24}\\z"));
+    const QString token = code.trimmed();
+    if (busy() || !codePattern.match(token).hasMatch())
+        return;
+    post(QStringLiteral("/v1/me/contact-transfers/redeem"),
+         {{"ownKey", ownKey}, {"peerKey", peerKey}, {"code", token}}, Request::RedeemTransfer);
+}
+
+void PlatformFriends::clearTransfer()
+{
+    m_transferCode.clear();
+    m_error.clear();
+    m_notice.clear();
+    emit changed();
 }
 
 QUrl PlatformFriends::profileUrl(const QString& profileId) const
@@ -202,6 +247,24 @@ void PlatformFriends::observe(QNetworkReply* reply, Request type)
             }
         } else if (type == Request::Lookup && status == 200 && !QUuid(data.value("profileId").toString()).isNull()) {
             m_found = data.toVariantMap();
+        } else if (type == Request::Report) {
+            if (status == 204)
+                m_notice = tr("Profile reported.");
+            else if (status == 429)
+                m_error = tr("Daily report limit reached. Try again later.");
+            else
+                m_error = tr("Could not report this profile.");
+        } else if (type == Request::IssueTransfer) {
+            m_transferCode = status == 200 ? data.value("code").toString() : QString();
+            if (m_transferCode.isEmpty())
+                m_error = tr("Could not create a transfer code.");
+        } else if (type == Request::RedeemTransfer) {
+            if (status == 204)
+                m_notice = tr("Contact transferred. Open Account friends to see your friend.");
+            else if (status == 404)
+                m_error = tr("This code is expired, unavailable, or belongs to a different contact.");
+            else
+                m_error = tr("Could not transfer this contact.");
         } else if (type == Request::Change && status == 204) {
             m_found.clear();
             m_notice = tr("Contacts updated.");
@@ -214,7 +277,7 @@ void PlatformFriends::observe(QNetworkReply* reply, Request type)
         }
 
         emit changed();
-        if (type == Request::Change || m_refreshPending) {
+        if (type == Request::Change || (type == Request::RedeemTransfer && status == 204) || m_refreshPending) {
             m_refreshPending = false;
             refresh();
         }

@@ -1,23 +1,40 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 export const reportReasons = ['harassment', 'spam', 'other'] as const;
 export type ReportReason = typeof reportReasons[number];
 
-export async function reportChatMessage(pool: Pool, reporter: string, messageId: string, reason: ReportReason) {
+export const reportBudgetSql = `
+  SELECT (
+    (SELECT count(*) FROM chat_message_reports WHERE reporter_id = $1 AND created_at > statement_timestamp() - interval '24 hours')
+    + (SELECT count(*) FROM account_profile_reports WHERE reporter_id = $1 AND created_at > statement_timestamp() - interval '24 hours')
+  ) < 10
+`;
+
+export async function withReportBudget<T>(pool: Pool, reporter: string, operation: (client: PoolClient) => Promise<T>) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     await client.query('SELECT profile_id FROM accounts WHERE profile_id = $1 FOR UPDATE', [reporter]);
+    const result = await operation(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export function reportChatMessage(pool: Pool, reporter: string, messageId: string, reason: ReportReason) {
+  return withReportBudget(pool, reporter, async (client) => {
     const { rows: [result] } = await client.query<{ status: string }>(
       `WITH eligible AS (
         SELECT id FROM direct_messages
         WHERE id = $2 AND $1 IN (low_profile_id, high_profile_id) AND sender_id <> $1
-      ), budget AS (
-        SELECT count(*) < 10 AS allowed FROM chat_message_reports
-        WHERE reporter_id = $1 AND created_at > statement_timestamp() - interval '24 hours'
       ), inserted AS (
         INSERT INTO chat_message_reports (message_id, reporter_id, reason)
-        SELECT eligible.id, $1, $3 FROM eligible, budget WHERE allowed
+        SELECT eligible.id, $1, $3 FROM eligible WHERE (${reportBudgetSql})
         ON CONFLICT (message_id) DO NOTHING RETURNING message_id
       )
       SELECT CASE
@@ -28,14 +45,8 @@ export async function reportChatMessage(pool: Pool, reporter: string, messageId:
         ELSE 'rate_limited'
       END AS status`, [reporter, messageId, reason],
     );
-    await client.query('COMMIT');
     return result.status;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  });
 }
 
 export async function listChatReports(pool: Pool) {

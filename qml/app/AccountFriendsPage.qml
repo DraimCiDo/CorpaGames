@@ -23,8 +23,14 @@ Flickable {
         if (!signedIn) {
             profileSearch.clear()
             blockDialog.close()
+            reportDialog.close()
             chatDialog.close()
         }
+    }
+
+    function openReport(profileId) {
+        reportDialog.profileId = profileId
+        reportDialog.open()
     }
 
     function contactStatus(contact) {
@@ -117,6 +123,12 @@ Flickable {
                     enabled: !root.friends.busy
                     onClicked: root.friends.change(root.friends.found.profileId, "request", "")
                 }
+                MD.Button {
+                    text: qsTr("Report profile")
+                    mdState.type: MD.Enum.BtText
+                    enabled: !root.friends.busy
+                    onClicked: root.openReport(root.friends.found.profileId)
+                }
             }
 
             MD.Label {
@@ -199,6 +211,13 @@ Flickable {
                         }
 
                         MD.Button {
+                            text: qsTr("Report profile")
+                            enabled: !root.friends.busy
+                            mdState.type: MD.Enum.BtText
+                            onClicked: root.openReport(entry.modelData.profileId)
+                        }
+
+                        MD.Button {
                             enabled: !root.friends.busy
                             text: entry.relation === "blocked" ? qsTr("Unblock") : qsTr("Block")
                             mdState.type: MD.Enum.BtText
@@ -227,6 +246,43 @@ Flickable {
     Component.onDestruction: {
         if (root.friends)
             root.friends.chat.close()
+    }
+
+    MD.Dialog {
+        id: reportDialog
+        property string profileId: ""
+        title: qsTr("Report profile")
+        modal: true
+        width: Math.min(440, root.width - 32)
+
+        ColumnLayout {
+            width: reportDialog.availableWidth
+            Repeater {
+                model: [
+                    { value: "harassment", label: qsTr("Harassment") },
+                    { value: "spam", label: qsTr("Spam") },
+                    { value: "other", label: qsTr("Other reason") }
+                ]
+
+                MD.Button {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    text: modelData.label
+                    enabled: root.signedIn && !root.friends.busy
+                    onClicked: {
+                        root.friends.reportProfile(reportDialog.profileId, modelData.value)
+                        reportDialog.close()
+                    }
+                }
+            }
+        }
+
+        footer: MD.DialogButtonBox {
+            MD.Button {
+                text: qsTr("Cancel")
+                onClicked: reportDialog.close()
+            }
+        }
     }
 
     MD.Dialog {

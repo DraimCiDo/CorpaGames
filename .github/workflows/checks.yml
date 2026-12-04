@@ -23,6 +23,25 @@ jobs:
           cmake -S tests/platform -B build-platform -G Ninja
           cmake --build build-platform -j2
           ctest --test-dir build-platform --output-on-failure
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Check account friends and chat with two real Qt clients
+        env:
+          DATABASE_URL: postgres://corpagames:local-development@127.0.0.1:5432/corpagames
+          TEST_PLATFORM_API_ORIGIN: http://127.0.0.1:3204
+          PORT: '3204'
+        run: |
+          docker compose -f server/compose.yaml up -d --wait postgres
+          npm ci --prefix server
+          npm run --prefix server build
+          npm run --prefix server migrate
+          node server/dist/main.js > "$RUNNER_TEMP/cg04-api.log" 2>&1 &
+          trap 'kill "$!"; cat "$RUNNER_TEMP/cg04-api.log"' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$TEST_PLATFORM_API_ORIGIN/health/ready"
+          build-platform/platform_account_test exchangesMessagesOnLivePlatform
       - name: Build native Online-Fix plugin
         run: |
           cmake -S sources/onlinefix -B build-onlinefix -G Ninja -DCMAKE_BUILD_TYPE=Release

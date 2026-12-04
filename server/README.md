@@ -235,3 +235,37 @@ session. Decisions record the operator and time. A suspension lasts 1–30 days
 and prevents new messages across all conversations. The sender retains access
 to chat history and can retry a previously accepted submission. Overlapping
 suspensions preserve the latest expiry.
+
+### Profile reports
+
+The launcher can report an account found in profile search or visible in its
+contacts. An account can also report a profile it has blocked. Send a reason
+and a client UUID to POST /v1/me/profile-reports/:profileId. The API deduplicates
+retries and accepts one open complaint per reporter and target. The limit of
+10 new reports per 24 hours covers profiles and chat messages together.
+
+    npm run chat:moderate -- list-profile
+    npm run chat:moderate -- show-profile <report-uuid>
+    npm run chat:moderate -- dismiss-profile <report-uuid> <operator>
+    npm run chat:moderate -- suspend-profile <report-uuid> <operator> 7
+
+The review record includes the reported display name as it appeared when the
+complaint was filed. Suspension applies the same chat sending restriction as
+a message report.
+
+### Transfer a saved contact
+
+Both people sign in and open **Contacts by code**. One selects **Transfer**
+beside the other person's saved entry and privately shares the generated code
+through a channel they already use with that contact. The receiver opens
+**Transfer** beside the reciprocal saved entry, pastes the code, and confirms.
+The accepted friendship appears on the account friends list on both devices.
+
+The server checks the two saved public fingerprints in opposite directions and
+requires a valid authenticated session at both steps. Legacy six-digit relay
+codes cannot prove account ownership. The new code expires after 15 minutes.
+Generating another replaces the previous one. Redemption checks both block
+directions, consumes the code atomically, and cannot restore a friendship
+that was later removed. The local contact records stay available during
+migration. If either saved record is missing or cannot be matched, send a
+new account friend request by profile ID or profile link.

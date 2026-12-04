@@ -80,6 +80,7 @@ private slots:
     void publishesOnlyTheCurrentPresenceWhileSignedIn();
     void refreshesFriendsAndClearsThemWhenTheAccountChanges();
     void synchronizesDirectMessagesAndRetriesWithTheSameId();
+    void exchangesMessagesOnLivePlatform();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -435,6 +436,99 @@ void PlatformAccountTest::synchronizesDirectMessagesAndRetriesWithTheSameId()
     account.signOut();
     QVERIFY(chat.peer().isEmpty());
     QVERIFY(chat.pendingText().isEmpty());
+}
+
+void PlatformAccountTest::exchangesMessagesOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty())
+        QSKIP("Set TEST_PLATFORM_API_ORIGIN for the live two-account scenario");
+
+    PlatformAccount alice(origin);
+    PlatformAccount bob(origin);
+    PlatformFriends aliceFriends(&alice);
+    PlatformFriends bobFriends(&bob);
+    const auto email = []() {
+        return QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    };
+    const QString password = QStringLiteral("a-test-password");
+    const auto aliceEmail = email();
+    const auto bobEmail = email();
+    alice.registerAccount(aliceEmail, password, QStringLiteral("Alice"));
+    bob.registerAccount(bobEmail, password, QStringLiteral("Bob"));
+    QTRY_VERIFY(alice.signedIn() && bob.signedIn());
+    QTRY_VERIFY(aliceFriends.loaded() && bobFriends.loaded());
+    QTRY_VERIFY(!aliceFriends.busy());
+
+    aliceFriends.lookup(bob.profileId());
+    QTRY_COMPARE(aliceFriends.found().value("displayName").toString(), QStringLiteral("Bob"));
+    aliceFriends.change(bob.profileId(), QStringLiteral("request"));
+    QTRY_VERIFY_WITH_TIMEOUT(!bobFriends.contacts().isEmpty() && !bobFriends.busy(), 3500);
+    const auto contact = bobFriends.contacts().first().toMap();
+    QCOMPARE(contact.value("relation").toString(), QStringLiteral("incoming"));
+    bobFriends.change(alice.profileId(), QStringLiteral("accept"), contact.value("relationshipId").toString());
+    const auto isFriend = [](const PlatformFriends& friends) {
+        return !friends.contacts().isEmpty() && friends.contacts().first().toMap().value("relation").toString() == QLatin1String("friend");
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(isFriend(aliceFriends) && isFriend(bobFriends), 3500);
+
+    // Check HTTP profile reporting through the launcher before exercising the conversation.
+    QTRY_VERIFY(!aliceFriends.busy());
+    aliceFriends.reportProfile(bob.profileId(), QStringLiteral("other"));
+    QTRY_VERIFY(!aliceFriends.notice().isEmpty());
+
+    auto* aliceChat = qobject_cast<PlatformChat*>(aliceFriends.chat());
+    auto* bobChat = qobject_cast<PlatformChat*>(bobFriends.chat());
+    QVERIFY(aliceChat && bobChat);
+    aliceFriends.openChat(bob.profileId());
+    bobFriends.openChat(alice.profileId());
+    QTRY_VERIFY(aliceChat->ready() && !aliceChat->busy() && bobChat->ready() && !bobChat->busy());
+    aliceChat->send(QStringLiteral("Hello from Alice"));
+    // The fallback HTTP polling interval is five seconds. This assertion requires a live notification.
+    QTRY_COMPARE_WITH_TIMEOUT(bobChat->messages().size(), 1, 3500);
+    QCOMPARE(bobChat->messages().first().toMap().value("body").toString(), QStringLiteral("Hello from Alice"));
+    QTRY_VERIFY(!bobChat->busy() && !aliceChat->busy());
+    QTRY_COMPARE(bobFriends.contacts().first().toMap().value("unreadMessages").toInt(), 0);
+
+    bobChat->close();
+    bob.signOut();
+    aliceChat->send(QStringLiteral("Sent while Bob was offline"));
+    QTRY_COMPARE(aliceChat->messages().size(), 2);
+
+    PlatformAccount secondDevice(origin);
+    PlatformFriends secondFriends(&secondDevice);
+    secondDevice.signIn(bobEmail, password);
+    QTRY_VERIFY(secondDevice.signedIn() && isFriend(secondFriends));
+    QCOMPARE(secondFriends.contacts().first().toMap().value("unreadMessages").toInt(), 1);
+    auto* secondChat = qobject_cast<PlatformChat*>(secondFriends.chat());
+    QVERIFY(secondChat);
+    secondFriends.openChat(alice.profileId());
+    QTRY_COMPARE(secondChat->messages().size(), 2);
+    QCOMPARE(secondChat->messages().last().toMap().value("body").toString(), QStringLiteral("Sent while Bob was offline"));
+    QTRY_COMPARE(secondFriends.contacts().first().toMap().value("unreadMessages").toInt(), 0);
+    QTRY_VERIFY(!secondChat->busy());
+    secondChat->send(QStringLiteral("Reply from another device"));
+    QTRY_COMPARE_WITH_TIMEOUT(aliceChat->messages().size(), 3, 3500);
+
+    QTRY_VERIFY(!secondFriends.busy());
+    secondFriends.change(alice.profileId(), QStringLiteral("block"));
+    QTRY_VERIFY_WITH_TIMEOUT(!aliceChat->ready() && aliceChat->messages().isEmpty(), 3500);
+    QTRY_VERIFY(!aliceFriends.busy());
+    aliceFriends.change(secondDevice.profileId(), QStringLiteral("request"));
+    QTRY_VERIFY(!aliceFriends.error().isEmpty());
+
+    QTRY_VERIFY(!secondFriends.busy());
+    secondFriends.change(alice.profileId(), QStringLiteral("unblock"));
+    QTRY_VERIFY(secondFriends.contacts().isEmpty() && !secondFriends.busy());
+    const QString aliceKey(64, u'a');
+    const QString bobKey(64, u'b');
+    QTRY_VERIFY(!aliceFriends.busy());
+    aliceFriends.issueTransfer(aliceKey, bobKey);
+    QTRY_COMPARE(aliceFriends.transferCode().size(), 24);
+    secondFriends.redeemTransfer(bobKey, aliceKey, aliceFriends.transferCode());
+    QTRY_VERIFY(isFriend(secondFriends) && isFriend(aliceFriends));
+    aliceFriends.clearTransfer();
+    QVERIFY(aliceFriends.transferCode().isEmpty());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

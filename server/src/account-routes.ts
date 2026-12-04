@@ -17,6 +17,10 @@ import type { MessageDraft, MessagePage } from './direct-messages.js';
 import { reportChatMessage, reportReasons } from './chat-moderation.js';
 import type { ReportReason } from './chat-moderation.js';
 
+import { reportAccountProfile } from './profile-reports.js';
+import { issueTransfer, redeemTransfer } from './contact-transfer.js';
+import type { LegacyContact } from './contact-transfer.js';
+
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
 const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
@@ -223,6 +227,64 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       return reply.code(result === 'self' ? 400 : 409).send({ status: result });
     }),
   );
+
+  app.post<{ Params: { profileId: string }; Body: { reason: ReportReason; clientId: string } }>(
+    '/v1/me/profile-reports/:profileId', {
+      bodyLimit: 256,
+      schema: {
+        security: ownProfileResponse.security, params: profileParams,
+        body: {
+          type: 'object', additionalProperties: false, required: ['reason', 'clientId'],
+          properties: { reason: { type: 'string', enum: reportReasons }, clientId: uuid },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      if (!owner) return null;
+      const result = await reportAccountProfile(pool, owner.profileId, request.params.profileId.toLowerCase(),
+        request.body.clientId.toLowerCase(), request.body.reason);
+      if (result === 'not_found') return null;
+      if (result === 'rate_limited')
+        return reply.header('retry-after', '86400').code(429).send({ status: result });
+      if (result === 'conflict') return reply.code(409).send({ status: result });
+      return reply.code(204).send();
+    }),
+  );
+
+  const fingerprint = { type: 'string', pattern: '^[0-9a-f]{64}$' };
+  const transferCode = { type: 'string', pattern: '^[A-Za-z0-9_-]{24}$' };
+  const transferProperties = { ownKey: fingerprint, peerKey: fingerprint };
+  app.post<{ Body: LegacyContact }>('/v1/me/contact-transfers', {
+    bodyLimit: 512,
+    schema: {
+      security: ownProfileResponse.security,
+      body: { type: 'object', additionalProperties: false, required: ['ownKey', 'peerKey'], properties: transferProperties },
+      response: { 200: {
+        type: 'object', required: ['code', 'expiresIn'], properties: { code: transferCode, expiresIn: { type: 'integer' } },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    if (request.body.ownKey === request.body.peerKey) return reply.code(400).send({ status: 'invalid_contact' });
+    return issueTransfer(pool, owner.profileId, request.body);
+  }));
+
+  app.post<{ Body: LegacyContact & { code: string } }>('/v1/me/contact-transfers/redeem', {
+    bodyLimit: 512,
+    schema: {
+      security: ownProfileResponse.security,
+      body: { type: 'object', additionalProperties: false, required: ['ownKey', 'peerKey', 'code'],
+        properties: { ...transferProperties, code: transferCode } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    const result = await redeemTransfer(pool, owner.profileId, request.body, request.body.code);
+    if (!result) return null;
+    if (result.changed) notifyChat(owner.profileId, result.issuer);
+    return reply.code(204).send();
+  }));
 
   const chatPath = '/v1/me/friends/:profileId/messages';
   const chatSchema = { security: ownProfileResponse.security, params: profileParams };

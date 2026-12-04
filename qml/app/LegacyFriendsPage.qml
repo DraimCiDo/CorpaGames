@@ -10,6 +10,7 @@ Item {
     signal openGame(string gameId)
     signal openSettings()
 
+    readonly property bool signedIn: !!Core.account && Core.account.signedIn
     readonly property int pageMargin: Appearance.pageMargin
     readonly property int cardRadius: MD.Token.shape.corner.extra_large
     readonly property bool emptyState: Core.social.friends.count === 0
@@ -229,6 +230,14 @@ Item {
                 Layout.topMargin: root.pageMargin
                 spacing: MD.Token.spacing.medium
 
+                MD.Label {
+                    visible: root.signedIn
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("Transfer a saved contact by sharing a code. If you cannot match both old contacts, send a new request in Account friends.")
+                    color: MD.Token.color.on_surface_variant
+                }
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: MD.Token.spacing.medium
@@ -310,6 +319,7 @@ Item {
                             id: friendItem
                             required property string friendId
                             required property string nickname
+                            required property string publicKey
                             required property bool online
                             required property string currentGameId
                             required property string currentGameTitle
@@ -378,6 +388,15 @@ Item {
                                     onClicked: root.openGame(friendItem.currentGameId)
                                 }
 
+                                MD.Button {
+                                    visible: root.signedIn && /^[0-9a-f]{64}$/.test(friendItem.publicKey)
+                                             && /^[0-9a-f]{64}$/.test(Core.social.legacyPublicKey)
+                                    enabled: !Core.platformFriends.busy
+                                    text: qsTr("Transfer")
+                                    mdState.type: MD.Enum.BtText
+                                    onClicked: transferDialog.start(friendItem.publicKey, friendItem.nickname)
+                                }
+
                                 MD.IconButton {
                                     mdState.type: MD.Enum.IBtStandard
                                     icon.name: MD.Token.icon.delete
@@ -395,5 +414,12 @@ Item {
                 }
             }
         }
+    }
+
+    LegacyTransferDialog {
+        id: transferDialog
+        friends: Core.platformFriends
+        signedIn: root.signedIn
+        width: Math.min(510, root.width - 32)
     }
 }
