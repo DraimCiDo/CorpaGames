@@ -65,6 +65,13 @@ two cards represent the same game, use `npm run catalog:merge -- SOURCE_ID TARGE
 Every source reference moves to the target, and old IDs continue to resolve to it.
 Import future changes against the target ID.
 
+For a desktop test build, set `CORPAGAMES_API_URL` before starting the launcher.
+Use an HTTPS URL or loopback HTTP for local development. On launch the client
+resolves the stored library record `id` in its `sourceId` namespace. The resolved
+UUID is cached as `platformGameId`. The original `id`, `libraryId` and install
+path remain the keys for local operations. An unavailable API leaves local
+launching and the cached identity available.
+
 ## PostgreSQL checks and backups
 
 Set `TEST_DATABASE_URL` to a PostgreSQL test connection and run `npm test`.

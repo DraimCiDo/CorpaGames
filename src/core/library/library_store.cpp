@@ -139,7 +139,10 @@ void LibraryStore::upsertGame(const LibraryGame& game)
 {
     for (auto& existing : m_games) {
         if (existing.id == game.id) {
+            const bool sourceChanged = existing.sourceId != game.sourceId;
             existing = game;
+            if (sourceChanged)
+                existing.platformGameId.clear();
             emit gamesChanged();
             save();
             return;
@@ -202,6 +205,7 @@ void LibraryStore::load()
         game.executableOverride = obj.value(QStringLiteral("executableOverride")).toString();
         game.protonId = obj.value(QStringLiteral("protonId")).toString();
         game.steamAppId = obj.value(QStringLiteral("steamAppId")).toString();
+        game.platformGameId = obj.value(QStringLiteral("platformGameId")).toString();
         game.selectedLaunchOptionId = obj.value(QStringLiteral("selectedLaunchOptionId")).toString();
         game.launchOptions = launchOptionsFromJson(obj.value(QStringLiteral("launchOptions")).toArray());
         game.components = componentsFromJson(obj.value(QStringLiteral("components")).toArray());
@@ -250,6 +254,8 @@ void LibraryStore::flush()
         obj.insert(QStringLiteral("executableOverride"), game.executableOverride);
         obj.insert(QStringLiteral("protonId"), game.protonId);
         obj.insert(QStringLiteral("steamAppId"), game.steamAppId);
+        if (!game.platformGameId.isEmpty())
+            obj.insert(QStringLiteral("platformGameId"), game.platformGameId);
         if (!game.selectedLaunchOptionId.isEmpty())
             obj.insert(QStringLiteral("selectedLaunchOptionId"), game.selectedLaunchOptionId);
         if (!game.launchOptions.isEmpty())

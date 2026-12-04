@@ -51,6 +51,7 @@ struct LibraryGame {
     QString executableOverride;
     QString protonId;
     QString steamAppId;
+    QString platformGameId;
     QVector<InstalledComponent> components;
     QString selectedLaunchOptionId;
     QVector<GameLaunchOption> launchOptions;

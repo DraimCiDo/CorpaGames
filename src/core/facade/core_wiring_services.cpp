@@ -12,6 +12,7 @@
 #include <QWriteLocker>
 #include <QtConcurrent>
 
+#include "library_platform_identity.h"
 #include "social_controller.h"
 
 namespace arachnel::core {
@@ -489,6 +490,12 @@ void CoreController::initializeServices()
                 }
                 emit launchOptionSelectionRequested(gameId, list);
             });
+    const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL"));
+    if (!platformApiUrl.isEmpty()) {
+        auto* platformIdentity = new LibraryPlatformIdentity(platformApiUrl, m_libraryStore, m_library, this);
+        connect(m_launchController, &LaunchController::runningGameChanged, platformIdentity,
+                [this, platformIdentity]() { platformIdentity->refresh(m_launchController->runningGameId()); });
+    }
     m_socialController = new SocialController(this);
     connect(m_socialController, &SocialController::noticeRequested, this,
             [this](const QString& message) { showNotice(message); });

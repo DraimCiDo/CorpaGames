@@ -243,6 +243,7 @@ QVariantMap LibraryModel::toMap(const LibraryGame& game) const
         {QStringLiteral("executableOverride"), game.executableOverride},
         {QStringLiteral("protonId"), game.protonId},
         {QStringLiteral("steamAppId"), game.steamAppId},
+        {QStringLiteral("platformGameId"), game.platformGameId},
         {QStringLiteral("selectedLaunchOptionId"), game.selectedLaunchOptionId},
         {QStringLiteral("launchOptions"), options},
         {QStringLiteral("componentCount"), game.components.size()},

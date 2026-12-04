@@ -28,6 +28,7 @@ set(ARACHNEL_APP_SOURCES
     src/core/library/storage_library_model.cpp
     src/core/util/file_utils.cpp
     src/core/library/library_store.cpp
+    src/core/library/library_platform_identity.cpp
     src/core/library/library_controller.cpp
     src/core/library/library_maintenance_service.cpp
     src/core/library/game_update_service.cpp
