@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
-import { resolveCatalogGame } from '../dist/catalog.js';
+import { applyCatalogMappings, resolveCatalogGame } from '../dist/catalog.js';
 import { checkDatabase, migrateDatabase } from '../dist/database.js';
 
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -30,11 +30,14 @@ test('catalog migration and resolution with PostgreSQL', {
   assert.equal((await app.inject('/health/ready')).statusCode, 503);
   await Promise.all([migrateDatabase(pool), migrateDatabase(pool)]);
   assert.equal((await app.inject('/health/ready')).statusCode, 200);
-  const { rows: [standard, separateEdition] } = await pool.query(`INSERT INTO catalog_games (title)
-    VALUES ('Standard'), ('Standalone edition') RETURNING id, title`);
-  await pool.query(`INSERT INTO catalog_game_references (namespace, external_id, edition_key, game_id)
-    VALUES ('steam', '123', '', $1), ('igruha', 'offer-456', '', $1), ('igruha', 'offer-456', 'standalone', $2)`,
-  [standard.id, separateEdition.id]);
+  const standard = { id: randomUUID(), title: 'Standard' };
+  const separateEdition = { id: randomUUID(), title: 'Standalone edition' };
+  const mappings = [
+    { ...standard, references: [{ namespace: 'steam', externalId: '123' }, { namespace: 'igruha', externalId: 'offer-456' }] },
+    { ...separateEdition, references: [{ namespace: 'igruha', externalId: 'offer-456', editionKey: 'standalone' }] },
+  ];
+  await applyCatalogMappings(pool, mappings);
+  await applyCatalogMappings(pool, mappings);
 
   assert.deepEqual((await app.inject('/v1/catalog/references/steam/123')).json(), standard);
   assert.deepEqual((await app.inject('/v1/catalog/references/igruha/offer-456')).json(), standard);
@@ -42,8 +45,12 @@ test('catalog migration and resolution with PostgreSQL', {
   assert.deepEqual(edition.json(), separateEdition);
   assert.equal((await app.inject('/v1/catalog/references/igruha/offer-456?editionKey=unknown')).statusCode, 404);
 
-  await assert.rejects(pool.query(`INSERT INTO catalog_game_references (namespace, external_id, game_id)
-    VALUES ('steam', '123', $1)`, [separateEdition.id]), { code: '23505' });
+  await assert.rejects(applyCatalogMappings(pool, [{
+    id: randomUUID(),
+    title: 'Conflicting mapping',
+    references: [{ namespace: 'epic', externalId: 'rolled-back' }, { namespace: 'steam', externalId: '123' }],
+  }]), /already belongs to a different game/);
+  assert.equal((await app.inject('/v1/catalog/references/epic/rolled-back')).statusCode, 404);
   await migrateDatabase(pool);
   assert.deepEqual((await app.inject('/v1/catalog/references/steam/123')).json(), standard);
   await pool.query("UPDATE platform_migrations SET checksum = 'changed'");

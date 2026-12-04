@@ -38,6 +38,29 @@ credentials and endpoint for your own deployment outside this local stack.
 
 Responses include `X-Request-Id` for lookup in the server logs.
 
+## Curated game references
+
+Run `npm run catalog:import -- mappings.json` after compiling and migrating the
+server. The file is a JSON array of games with a stable UUID and the verified
+references for each game. `editionKey` is optional and identifies a specific
+edition when the source reference alone is ambiguous.
+
+```json
+[
+  {
+    "id": "f6212e50-8a3d-4c0c-afa2-17f7964b3b32",
+    "title": "Example game",
+    "references": [
+      { "namespace": "steam", "externalId": "123" },
+      { "namespace": "example-source", "externalId": "example-offer", "editionKey": "standard" }
+    ]
+  }
+]
+```
+
+Keep the UUID when repeating an import. A reference already linked to a different
+game rolls back the batch and requires a curator decision.
+
 ## PostgreSQL checks and backups
 
 Set `TEST_DATABASE_URL` to a PostgreSQL test connection and run `npm test`.

@@ -6,6 +6,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "catalog:import": "node --enable-source-maps dist/import-catalog.js",
     "migrate": "node --enable-source-maps dist/migrate.js",
     "start": "node --enable-source-maps dist/main.js",
     "test": "npm run build && node --test"
