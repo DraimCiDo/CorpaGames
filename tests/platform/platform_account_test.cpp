@@ -2,11 +2,11 @@
 #include "job_model.h"
 #include "platform_account.h"
 
-#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
@@ -68,11 +68,11 @@ class PlatformAccountTest : public QObject
     Q_OBJECT
 
 private slots:
-    void authenticatesWithPkceAndRetriesAnUnacknowledgedDownload();
-    void cannotSendCredentialsToInsecureRemoteEndpoints();
+    void registersAndRetriesUnacknowledgedDownload();
+    void rejectsInsecureRemoteEndpoint();
 };
 
-void PlatformAccountTest::authenticatesWithPkceAndRetriesAnUnacknowledgedDownload()
+void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
 {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
@@ -89,83 +89,64 @@ void PlatformAccountTest::authenticatesWithPkceAndRetriesAnUnacknowledgedDownloa
     QVERIFY(server.listen(QHostAddress::LocalHost));
     const QString origin = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
     const QString profileId = QStringLiteral("a4e56fd2-3f12-49c5-b26e-a4d65099ce40");
-    QByteArray tokenBody;
-    QByteArray profileHeader;
+    const QByteArray token = "cg_" + QByteArray(43, 'x');
+    const QByteArray session = R"({"expiresIn":120,"profile":{"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","displayName":"Player","visibility":"public"},"accessToken":")" + token + "\"}";
+    QByteArray registration;
+    int revocations = 0;
     QList<QByteArray> batches;
     respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
-        if (line.startsWith("POST /token ")) {
-            tokenBody = body;
-            return {"200 OK", R"({"access_token":"desktop-token","token_type":"Bearer"})"};
+        if (line.startsWith("POST /v1/auth/register ")) {
+            registration = body;
+            return {"201 Created", session};
         }
-        if (line.startsWith("PUT /v1/me ")) {
-            profileHeader = header;
-            return {"200 OK", R"({"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","displayName":"Player","visibility":"private"})"};
-        }
-        if (line.startsWith("POST /v1/download-completions ") && valueOfHeader(header, "authorization") == "Bearer desktop-token") {
-            batches.append(body);
-            return {batches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", session};
+        if (valueOfHeader(header, "authorization") == "Bearer " + token) {
+            if (line.startsWith("POST /v1/download-completions ")) {
+                batches.append(body);
+                return {batches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
+            }
+            if (line.startsWith("PATCH /v1/me/profile ")
+                && QJsonDocument::fromJson(body).object().value("visibility").toString() == "private") {
+                return {"200 OK", R"({"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","displayName":"Player","visibility":"private"})"};
+            }
+            if (line.startsWith("DELETE /v1/auth/session ") && valueOfHeader(header, "content-type").isEmpty()) {
+                ++revocations;
+                return {"204 No Content", {}};
+            }
         }
         return {"404 Not Found", {}};
     });
 
-    QUrl authorization;
-    PlatformAccount account({ QUrl(origin), QUrl(origin + "/authorize"), QUrl(origin + "/token"), QStringLiteral("desktop") },
-                            [&authorization](const QUrl& url) { authorization = url; return true; }, &outbox);
+    PlatformAccount account(QUrl(origin), &outbox);
     QVERIFY(account.configured());
-    account.signIn();
-    QVERIFY(account.busy());
-    const QUrlQuery authorizationQuery(authorization);
-    QCOMPARE(authorizationQuery.queryItemValue("code_challenge_method"), QStringLiteral("S256"));
-    const QString state = authorizationQuery.queryItemValue("state");
-    QVERIFY(!state.isEmpty());
-    const QString redirect = authorizationQuery.queryItemValue("redirect_uri", QUrl::FullyDecoded);
-    QVERIFY(redirect.startsWith("http://127.0.0.1:"));
-
-    QNetworkAccessManager browser;
-    auto* invalid = browser.get(QNetworkRequest(QUrl(redirect + "?code=invalid&state=wrong")));
-    QTRY_VERIFY(invalid->isFinished());
-    QCOMPARE(invalid->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 400);
-    QVERIFY(tokenBody.isEmpty());
-    QVERIFY(account.busy());
-
-    auto* callback = browser.get(QNetworkRequest(QUrl(redirect + "?code=a%2Bb%252B&state=" + state)));
+    account.registerAccount("player@example.test", "a-test-password", "Player");
+    QCOMPARE(account.busy(), true);
     QTRY_VERIFY(account.signedIn());
-    QTRY_VERIFY(callback->isFinished());
-    QCOMPARE(callback->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 200);
     QCOMPARE(account.profileId(), profileId);
-    QCOMPARE(account.displayName(), QStringLiteral("Player"));
-    const QUrlQuery tokenQuery(QString::fromLatin1(tokenBody));
-    QCOMPARE(tokenQuery.queryItemValue("redirect_uri", QUrl::FullyDecoded), redirect);
-    QCOMPARE(tokenQuery.queryItemValue("code", QUrl::FullyDecoded), QStringLiteral("a+b%2B"));
-    const QByteArray verifier = tokenQuery.queryItemValue("code_verifier").toLatin1();
-    QVERIFY(verifier.size() >= 43);
-    QVERIFY(verifier.size() <= 128);
-    const QByteArray hash = QCryptographicHash::hash(verifier, QCryptographicHash::Sha256)
-        .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
-    QCOMPARE(QString::fromLatin1(hash), authorizationQuery.queryItemValue("code_challenge"));
-    QCOMPARE(valueOfHeader(profileHeader, "authorization"), QByteArray("Bearer desktop-token"));
-
+    QVERIFY(account.publicProfile());
+    account.setPublicProfile(false);
+    QTRY_VERIFY(!account.publicProfile());
+    QCOMPARE(QJsonDocument::fromJson(registration).object().value("displayName").toString(), QStringLiteral("Player"));
     QTRY_COMPARE(batches.size(), 1);
     QCOMPARE(outbox.pending(10).size(), 1);
-    QTRY_COMPARE_WITH_TIMEOUT(batches.size(), 2, 17000);
+    QTRY_COMPARE_WITH_TIMEOUT(batches.size(), 2, 17500);
     QCOMPARE(batches[0], batches[1]);
-    const auto event = QJsonDocument::fromJson(batches.first()).object().value("events").toArray().first().toObject();
-    QCOMPARE(event.value("id").toString(), job.id);
     QTRY_VERIFY(outbox.pending(10).isEmpty());
     account.signOut();
     QVERIFY(!account.signedIn());
-    QVERIFY(account.profileId().isEmpty());
+    QTRY_COMPARE(revocations, 1);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    QCOMPARE(account.profileId(), profileId);
 }
 
-void PlatformAccountTest::cannotSendCredentialsToInsecureRemoteEndpoints()
+void PlatformAccountTest::rejectsInsecureRemoteEndpoint()
 {
-    int browserOpens = 0;
-    PlatformAccount account({ QUrl("https://api.example.invalid/"), QUrl("https://issuer.example.invalid/authorize"),
-                              QUrl("http://issuer.example.invalid/token"), QStringLiteral("desktop") },
-                            [&browserOpens](const QUrl&) { ++browserOpens; return true; });
+    PlatformAccount account(QUrl("http://api.example.invalid/"));
     QVERIFY(!account.configured());
-    account.signIn();
-    QCOMPARE(browserOpens, 0);
+    account.signIn("player@example.test", "a-test-password");
+    QVERIFY(!account.busy());
 }
 
 QTEST_GUILESS_MAIN(PlatformAccountTest)

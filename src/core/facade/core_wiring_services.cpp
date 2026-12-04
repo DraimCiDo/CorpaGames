@@ -515,12 +515,7 @@ void CoreController::initializeServices()
         connect(m_launchController, &LaunchController::runningGameChanged, platformIdentity,
                 [this, platformIdentity]() { platformIdentity->refresh(m_launchController->runningGameId()); });
     }
-    m_platformAccount = new PlatformAccount({
-        platformApiUrl,
-        QUrl(qEnvironmentVariable("CORPAGAMES_OIDC_AUTHORIZATION_URL")),
-        QUrl(qEnvironmentVariable("CORPAGAMES_OIDC_TOKEN_URL")),
-        qEnvironmentVariable("CORPAGAMES_OIDC_CLIENT_ID"),
-    }, [](const QUrl& url) { return QDesktopServices::openUrl(url); }, outbox, this);
+    m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
     m_socialController = new SocialController(this);
     connect(m_socialController, &SocialController::noticeRequested, this,
             [this](const QString& message) { showNotice(message); });

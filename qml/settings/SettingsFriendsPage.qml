@@ -11,6 +11,7 @@ Flickable {
     property string draftDisplayName: Core.social.displayName
     property string draftRelayUrl: Core.social.relayBaseUrl
     readonly property var account: Core.account
+    property bool registering: false
 
     function saveIdentity() {
         const next = draftDisplayName.trim()
@@ -44,33 +45,81 @@ Flickable {
         margin: root.contentMargin
 
         SettingsGroup {
-            visible: root.account && root.account.configured
+            visible: !!root.account && root.account.configured
             title: qsTr("CorpaGames account")
 
             SettingsRow {
+                visible: root.account && root.account.signedIn
                 iconName: MD.Token.icon.person
-                title: root.account && root.account.signedIn
-                       ? (root.account.displayName || qsTr("Signed in")) : qsTr("Sign in to CorpaGames")
-                subtitle: {
-                    if (!root.account)
-                        return ""
-                    if (root.account.error)
-                        return root.account.error
-                    if (root.account.signedIn)
-                        return root.account.profileId
-                    return root.account.busy ? qsTr("Waiting for sign-in in the browser") : ""
-                }
-
+                title: root.account ? root.account.displayName || qsTr("Signed in") : ""
+                subtitle: root.account ? root.account.error || root.account.profileId : ""
                 MD.Button {
-                    text: !root.account ? "" : root.account.signedIn ? qsTr("Sign out")
-                                                    : root.account.busy ? qsTr("Cancel") : qsTr("Sign in")
-                    onClicked: {
-                        if (root.account.signedIn || root.account.busy)
-                            root.account.signOut()
-                        else
-                            root.account.signIn()
-                    }
+                    text: qsTr("Sign out")
+                    onClicked: root.account.signOut()
                 }
+            }
+
+            SettingsSwitchRow {
+                visible: !!root.account && root.account.signedIn
+                enabled: !!root.account && !root.account.busy
+                title: qsTr("Public profile")
+                checked: !!root.account && root.account.publicProfile
+                onToggled: checked => root.account.setPublicProfile(checked)
+            }
+
+            SettingsRow {
+                visible: root.account && !root.account.signedIn
+                title: root.registering ? qsTr("Create account") : qsTr("Sign in to CorpaGames")
+                subtitle: root.account ? root.account.error : ""
+
+                below: [
+                    AppTextField {
+                        id: accountName
+                        visible: root.registering
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Display name")
+                        maximumLength: 64
+                    },
+                    AppTextField {
+                        id: accountEmail
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Email")
+                        inputMethodHints: Qt.ImhEmailCharactersOnly
+                        maximumLength: 254
+                    },
+                    AppTextField {
+                        id: accountPassword
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Password")
+                        echoMode: TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                        maximumLength: 128
+                    },
+                    RowLayout {
+                        MD.Button {
+                            text: root.registering ? qsTr("Register") : qsTr("Sign in")
+                            enabled: !!root.account && !root.account.busy && accountEmail.text.trim().length > 0
+                                     && accountPassword.text.length >= 12
+                            onClicked: {
+                                const password = accountPassword.text
+                                accountPassword.clear()
+                                if (root.registering)
+                                    root.account.registerAccount(accountEmail.text, password, accountName.text)
+                                else
+                                    root.account.signIn(accountEmail.text, password)
+                            }
+                        }
+                        MD.Button {
+                            text: root.registering ? qsTr("Back to sign in") : qsTr("Create account")
+                            enabled: !!root.account && !root.account.busy
+                            mdState.type: MD.Enum.BtText
+                            onClicked: {
+                                accountPassword.clear()
+                                root.registering = !root.registering
+                            }
+                        }
+                    }
+                ]
             }
         }
 

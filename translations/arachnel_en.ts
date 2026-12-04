@@ -5266,10 +5266,6 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Sign in to CorpaGames</translation>
     </message>
     <message>
-        <source>Waiting for sign-in in the browser</source>
-        <translation>Waiting for sign-in in the browser</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Sign out</translation>
     </message>
@@ -5280,6 +5276,30 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Sign in</source>
         <translation>Sign in</translation>
+    </message>
+    <message>
+        <source>Create account</source>
+        <translation>Create account</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>Register</source>
+        <translation>Register</translation>
+    </message>
+    <message>
+        <source>Back to sign in</source>
+        <translation>Back to sign in</translation>
+    </message>
+    <message>
+        <source>Public profile</source>
+        <translation>Public profile</translation>
     </message>
 </context>
 <context>
@@ -6249,44 +6269,36 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>arachnel::core::PlatformAccount</name>
     <message>
-        <source>The sign-in request expired</source>
-        <translation>The sign-in request expired</translation>
-    </message>
-    <message>
-        <source>Could not start the local sign-in callback</source>
-        <translation>Could not start the local sign-in callback</translation>
-    </message>
-    <message>
-        <source>Could not open the sign-in page</source>
-        <translation>Could not open the sign-in page</translation>
-    </message>
-    <message>
-        <source>Invalid sign-in callback</source>
-        <translation>Invalid sign-in callback</translation>
-    </message>
-    <message>
-        <source>Sign-in was cancelled or declined</source>
-        <translation>Sign-in was cancelled or declined</translation>
-    </message>
-    <message>
-        <source>Return to CorpaGames to complete sign-in</source>
-        <translation>Return to CorpaGames to complete sign-in</translation>
-    </message>
-    <message>
-        <source>Could not exchange the sign-in code</source>
-        <translation>Could not exchange the sign-in code</translation>
-    </message>
-    <message>
-        <source>The sign-in provider returned an invalid token</source>
-        <translation>The sign-in provider returned an invalid token</translation>
-    </message>
-    <message>
         <source>Could not load the CorpaGames profile</source>
         <translation>Could not load the CorpaGames profile</translation>
     </message>
     <message>
         <source>The CorpaGames session expired. Sign in again.</source>
         <translation>The CorpaGames session expired. Sign in again.</translation>
+    </message>
+    <message>
+        <source>Email or password is incorrect.</source>
+        <translation>Email or password is incorrect.</translation>
+    </message>
+    <message>
+        <source>Could not register this email.</source>
+        <translation>Could not register this email.</translation>
+    </message>
+    <message>
+        <source>Enter a valid email and a password of 12 to 128 characters.</source>
+        <translation>Enter a valid email and a password of 12 to 128 characters.</translation>
+    </message>
+    <message>
+        <source>Too many attempts. Try again shortly.</source>
+        <translation>Too many attempts. Try again shortly.</translation>
+    </message>
+    <message>
+        <source>Could not connect to CorpaGames.</source>
+        <translation>Could not connect to CorpaGames.</translation>
+    </message>
+    <message>
+        <source>Could not change profile visibility.</source>
+        <translation>Could not change profile visibility.</translation>
     </message>
 </context>
 </TS>

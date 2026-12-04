@@ -5278,10 +5278,6 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Войти в CorpaGames</translation>
     </message>
     <message>
-        <source>Waiting for sign-in in the browser</source>
-        <translation>Ожидание входа в браузере</translation>
-    </message>
-    <message>
         <source>Sign out</source>
         <translation>Выйти</translation>
     </message>
@@ -5292,6 +5288,30 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Sign in</source>
         <translation>Войти</translation>
+    </message>
+    <message>
+        <source>Create account</source>
+        <translation>Создать аккаунт</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Электронная почта</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>Register</source>
+        <translation>Зарегистрироваться</translation>
+    </message>
+    <message>
+        <source>Back to sign in</source>
+        <translation>Вернуться ко входу</translation>
+    </message>
+    <message>
+        <source>Public profile</source>
+        <translation>Открытый профиль</translation>
     </message>
 </context>
 <context>
@@ -6261,44 +6281,36 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>arachnel::core::PlatformAccount</name>
     <message>
-        <source>The sign-in request expired</source>
-        <translation>Время ожидания входа истекло</translation>
-    </message>
-    <message>
-        <source>Could not start the local sign-in callback</source>
-        <translation>Не удалось запустить локальный обработчик входа</translation>
-    </message>
-    <message>
-        <source>Could not open the sign-in page</source>
-        <translation>Не удалось открыть страницу входа</translation>
-    </message>
-    <message>
-        <source>Invalid sign-in callback</source>
-        <translation>Неверный ответ браузера на запрос входа</translation>
-    </message>
-    <message>
-        <source>Sign-in was cancelled or declined</source>
-        <translation>Вход отменён или отклонён</translation>
-    </message>
-    <message>
-        <source>Return to CorpaGames to complete sign-in</source>
-        <translation>Вернитесь в CorpaGames, чтобы завершить вход</translation>
-    </message>
-    <message>
-        <source>Could not exchange the sign-in code</source>
-        <translation>Не удалось обменять код входа</translation>
-    </message>
-    <message>
-        <source>The sign-in provider returned an invalid token</source>
-        <translation>Провайдер входа вернул недействительный токен</translation>
-    </message>
-    <message>
         <source>Could not load the CorpaGames profile</source>
         <translation>Не удалось загрузить профиль CorpaGames</translation>
     </message>
     <message>
         <source>The CorpaGames session expired. Sign in again.</source>
         <translation>Сеанс CorpaGames истёк. Войдите снова.</translation>
+    </message>
+    <message>
+        <source>Email or password is incorrect.</source>
+        <translation>Неверная почта или пароль.</translation>
+    </message>
+    <message>
+        <source>Could not register this email.</source>
+        <translation>Не удалось зарегистрировать эту почту.</translation>
+    </message>
+    <message>
+        <source>Enter a valid email and a password of 12 to 128 characters.</source>
+        <translation>Укажите действительную почту и пароль длиной от 12 до 128 символов.</translation>
+    </message>
+    <message>
+        <source>Too many attempts. Try again shortly.</source>
+        <translation>Слишком много попыток. Попробуйте чуть позже.</translation>
+    </message>
+    <message>
+        <source>Could not connect to CorpaGames.</source>
+        <translation>Не удалось подключиться к CorpaGames.</translation>
+    </message>
+    <message>
+        <source>Could not change profile visibility.</source>
+        <translation>Не удалось изменить видимость профиля.</translation>
     </message>
 </context>
 </TS>

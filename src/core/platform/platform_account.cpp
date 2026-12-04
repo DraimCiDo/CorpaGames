@@ -2,7 +2,6 @@
 
 #include "download_completion_outbox.h"
 
-#include <QCryptographicHash>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -10,13 +9,8 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
-#include <QTcpSocket>
 #include <QUuid>
-#include <QUrlQuery>
 
-#include <algorithm>
-#include <initializer_list>
-#include <limits>
 #include <utility>
 
 namespace arachnel::core {
@@ -30,183 +24,99 @@ bool validEndpoint(const QUrl& url)
         || (url.scheme() == QStringLiteral("http") && QHostAddress(url.host()).isLoopback());
 }
 
-QByteArray encodedForm(std::initializer_list<std::pair<QString, QString>> form)
-{
-    QByteArray result;
-    for (const auto& [key, value] : form) {
-        if (!result.isEmpty())
-            result.append('&');
-        result.append(QUrl::toPercentEncoding(key)).append('=').append(QUrl::toPercentEncoding(value));
-    }
-    return result;
 }
 
-void replyToBrowser(QTcpSocket* socket, bool received, const QString& message)
+PlatformAccount::PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox, QObject* parent)
+    : QObject(parent), m_apiUrl(std::move(apiUrl)), m_outbox(outbox), m_configured(validEndpoint(m_apiUrl))
 {
-    const QByteArray body = message.toUtf8();
-    const QByteArray status = received ? QByteArrayLiteral("200 OK") : QByteArrayLiteral("400 Bad Request");
-    socket->write("HTTP/1.1 " + status + "\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\n"
-                  "Connection: close\r\nContent-Length: " + QByteArray::number(body.size()) + "\r\n\r\n" + body);
-    socket->disconnectFromHost();
-}
-
-}
-
-PlatformAccount::PlatformAccount(PlatformAccountConfig config, std::function<bool(const QUrl&)> openBrowser,
-                                 DownloadCompletionOutbox* outbox, QObject* parent)
-    : QObject(parent), m_config(std::move(config)), m_openBrowser(std::move(openBrowser)), m_outbox(outbox)
-{
-    m_configured = validEndpoint(m_config.apiUrl) && validEndpoint(m_config.authorizationUrl)
-        && validEndpoint(m_config.tokenUrl) && !m_config.clientId.trimmed().isEmpty();
-    m_listener.setMaxPendingConnections(4);
-    connect(&m_listener, &QTcpServer::newConnection, this, [this]() {
-        while (auto* socket = m_listener.nextPendingConnection()) {
-            socket->setReadBufferSize(8193);
-            connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
-            QTimer::singleShot(5000, socket, [socket]() { socket->disconnectFromHost(); });
-            const QString expectedState = m_state;
-            connect(socket, &QTcpSocket::readyRead, this, [this, socket, expectedState]() {
-                receiveCallback(socket, expectedState);
-            });
-            if (socket->bytesAvailable() > 0)
-                receiveCallback(socket, expectedState);
-        }
-    });
     m_uploadTimer.setInterval(15000);
     connect(&m_uploadTimer, &QTimer::timeout, this, &PlatformAccount::uploadDownloadCompletions);
     m_tokenTimer.setSingleShot(true);
     connect(&m_tokenTimer, &QTimer::timeout, this, [this]() { reset(tr("The CorpaGames session expired. Sign in again.")); });
-    m_timeout.setSingleShot(true);
-    connect(&m_timeout, &QTimer::timeout, this, [this]() { reset(tr("The sign-in request expired")); });
 }
 
-void PlatformAccount::signIn()
+void PlatformAccount::signIn(const QString& email, const QString& password)
+{
+    authenticate(QStringLiteral("/v1/auth/login"), {{"email", email.trimmed()}, {"password", password}}, false);
+}
+
+void PlatformAccount::registerAccount(const QString& email, const QString& password, const QString& displayName)
+{
+    QJsonObject input{{"email", email.trimmed()}, {"password", password}};
+    if (!displayName.trimmed().isEmpty())
+        input.insert(QStringLiteral("displayName"), displayName.trimmed());
+    authenticate(QStringLiteral("/v1/auth/register"), input, true);
+}
+
+void PlatformAccount::authenticate(const QString& route, const QJsonObject& input, bool registration)
 {
     if (!configured() || busy() || signedIn())
         return;
-    if (!m_listener.listen(QHostAddress::LocalHost, 0)) {
-        reset(tr("Could not start the local sign-in callback"));
-        return;
-    }
     m_error.clear();
     m_busy = true;
-    m_state = QUuid::createUuid().toString(QUuid::WithoutBraces);
-    m_verifier = QUuid::createUuid().toString(QUuid::WithoutBraces) + QUuid::createUuid().toString(QUuid::WithoutBraces);
-    m_redirectUri = QStringLiteral("http://127.0.0.1:%1/oauth/callback").arg(m_listener.serverPort());
-    const QByteArray challenge = QCryptographicHash::hash(m_verifier.toLatin1(), QCryptographicHash::Sha256)
-        .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
-    QUrl authorization = m_config.authorizationUrl;
-    authorization.setQuery(QString::fromLatin1(encodedForm({
-        {QStringLiteral("response_type"), QStringLiteral("code")},
-        {QStringLiteral("client_id"), m_config.clientId},
-        {QStringLiteral("scope"), QStringLiteral("openid profile downloads:write")},
-        {QStringLiteral("redirect_uri"), m_redirectUri},
-        {QStringLiteral("state"), m_state},
-        {QStringLiteral("code_challenge"), QString::fromLatin1(challenge)},
-        {QStringLiteral("code_challenge_method"), QStringLiteral("S256")},
-    })), QUrl::StrictMode);
-    m_timeout.start(180000);
+    auto* reply = m_network.post(apiRequest(route), QJsonDocument(input).toJson(QJsonDocument::Compact));
+    m_request = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, registration]() {
+        reply->deleteLater();
+        if (m_request != reply)
+            return;
+        m_request.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == (registration ? 201 : 200) && reply->error() == QNetworkReply::NoError
+            && reply->bytesAvailable() <= 65536) {
+            startSession(reply->readAll());
+        } else if (status == 401) {
+            reset(tr("Email or password is incorrect."));
+        } else if (status == 409) {
+            reset(tr("Could not register this email."));
+        } else if (status == 400) {
+            reset(tr("Enter a valid email and a password of 12 to 128 characters."));
+        } else if (status == 429) {
+            reset(tr("Too many attempts. Try again shortly."));
+        } else {
+            reset(tr("Could not connect to CorpaGames."));
+        }
+    });
     emit stateChanged();
-    if (!m_openBrowser(authorization))
-        reset(tr("Could not open the sign-in page"));
 }
 
-void PlatformAccount::receiveCallback(QTcpSocket* socket, const QString& expectedState)
+void PlatformAccount::startSession(const QByteArray& response)
 {
-    constexpr qint64 headerLimit = 8192;
-    if (socket->bytesAvailable() > headerLimit) {
-        replyToBrowser(socket, false, tr("Invalid sign-in callback"));
-        return;
-    }
-    const QByteArray header = socket->peek(headerLimit);
-    if (!header.contains("\r\n\r\n"))
-        return;
-    socket->readAll();
-    const auto request = header.left(header.indexOf("\r\n")).split(' ');
-    const QUrl target = request.size() == 3 && request.first() == "GET" ? QUrl::fromEncoded(request[1], QUrl::StrictMode) : QUrl();
-    const QUrlQuery values(target);
-    const auto states = values.allQueryItemValues(QStringLiteral("state"), QUrl::FullyDecoded);
-    if (expectedState.isEmpty() || expectedState != m_state || !m_listener.isListening()
-        || !target.isValid() || !target.isRelative() || !target.host().isEmpty()
-        || target.path() != QLatin1String("/oauth/callback") || states.size() != 1 || states.first() != m_state) {
-        replyToBrowser(socket, false, tr("Invalid sign-in callback"));
-        return;
-    }
-    const auto codes = values.allQueryItemValues(QStringLiteral("code"), QUrl::FullyDecoded);
-    if (values.hasQueryItem(QStringLiteral("error")) || codes.size() != 1 || codes.first().isEmpty()
-        || codes.first().size() > 2048) {
-        replyToBrowser(socket, false, tr("Sign-in was cancelled or declined"));
-        reset(tr("Sign-in was cancelled or declined"));
-        return;
-    }
-    m_listener.close();
-    replyToBrowser(socket, true, tr("Return to CorpaGames to complete sign-in"));
-    exchangeCode(codes.first());
-}
-
-void PlatformAccount::exchangeCode(const QString& code)
-{
-    const QByteArray body = encodedForm({
-        {QStringLiteral("grant_type"), QStringLiteral("authorization_code")},
-        {QStringLiteral("client_id"), m_config.clientId},
-        {QStringLiteral("redirect_uri"), m_redirectUri},
-        {QStringLiteral("code"), code},
-        {QStringLiteral("code_verifier"), m_verifier},
-    });
-    m_state.clear();
-    m_verifier.clear();
-    m_redirectUri.clear();
-    QNetworkRequest request(m_config.tokenUrl);
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
-    sendRequest(request, "POST", body, tr("Could not exchange the sign-in code"), [this](const QByteArray& response) {
-        provisionProfile(response);
-    });
-}
-
-void PlatformAccount::provisionProfile(const QByteArray& response)
-{
-    const auto tokens = QJsonDocument::fromJson(response).object();
-    static const QRegularExpression bearerFormat(QStringLiteral("\\A[A-Za-z0-9._~+/-]+=*\\z"));
-    const QString token = tokens.value(QStringLiteral("access_token")).toString();
-    if (tokens.value(QStringLiteral("token_type")).toString().compare(QLatin1String("Bearer"), Qt::CaseInsensitive) != 0
-        || token.size() > 16384 || !bearerFormat.match(token).hasMatch()) {
-        reset(tr("The sign-in provider returned an invalid token"));
+    const auto session = QJsonDocument::fromJson(response).object();
+    const auto profile = session.value(QStringLiteral("profile")).toObject();
+    const QUuid id(profile.value(QStringLiteral("profileId")).toString());
+    const QString token = session.value(QStringLiteral("accessToken")).toString();
+    const int expires = session.value(QStringLiteral("expiresIn")).toInt();
+    static const QRegularExpression tokenFormat(QStringLiteral("\\Acg_[A-Za-z0-9_-]{43}\\z"));
+    if (id.isNull() || expires <= 0 || expires > 86400 || !tokenFormat.match(token).hasMatch()) {
+        reset(tr("Could not load the CorpaGames profile"));
         return;
     }
     m_accessToken = token.toLatin1();
-    const int expiresIn = tokens.value(QStringLiteral("expires_in")).toInt();
-    if (expiresIn > 0)
-        m_tokenTimer.start(std::min(expiresIn, std::numeric_limits<int>::max() / 1000) * 1000);
-    sendRequest(authenticatedRequest(QStringLiteral("/v1/me")), "PUT", "{}",
-                tr("Could not load the CorpaGames profile"), [this](const QByteArray& profileJson) {
-        const auto profile = QJsonDocument::fromJson(profileJson).object();
-        const QUuid id(profile.value(QStringLiteral("profileId")).toString());
-        if (id.isNull()) {
-            reset(tr("Could not load the CorpaGames profile"));
-            return;
-        }
-        m_timeout.stop();
-        m_profileId = id.toString(QUuid::WithoutBraces);
-        m_displayName = profile.value(QStringLiteral("displayName")).toString();
-        m_busy = false;
-        emit stateChanged();
-        if (m_outbox) {
-            m_uploadTimer.start();
-            uploadDownloadCompletions();
-        }
-    });
+    m_profileId = id.toString(QUuid::WithoutBraces);
+    m_displayName = profile.value(QStringLiteral("displayName")).toString();
+    m_publicProfile = profile.value(QStringLiteral("visibility")).toString() == QLatin1String("public");
+    m_busy = false;
+    m_tokenTimer.start(expires * 1000);
+    emit stateChanged();
+    if (m_outbox && signedIn()) {
+        m_uploadTimer.start();
+        uploadDownloadCompletions();
+    }
 }
 
-QNetworkRequest PlatformAccount::authenticatedRequest(const QString& route) const
+QNetworkRequest PlatformAccount::apiRequest(const QString& route, bool json) const
 {
-    QUrl endpoint = m_config.apiUrl;
+    QUrl endpoint = m_apiUrl;
     QString path = endpoint.path();
     if (path.endsWith(QLatin1Char('/')))
         path.chop(1);
     endpoint.setPath(path + route);
     QNetworkRequest request(endpoint);
-    request.setRawHeader("Authorization", "Bearer " + m_accessToken);
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    if (!m_accessToken.isEmpty())
+        request.setRawHeader("Authorization", "Bearer " + m_accessToken);
+    if (json)
+        request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setTransferTimeout(10000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     return request;
@@ -225,7 +135,7 @@ void PlatformAccount::uploadDownloadCompletions()
                                  {QStringLiteral("occurredAt"), event.occurredAt.toString(Qt::ISODateWithMs)}});
     }
     const auto json = QJsonDocument(QJsonObject{{QStringLiteral("events"), events}}).toJson(QJsonDocument::Compact);
-    auto* reply = m_network.post(authenticatedRequest(QStringLiteral("/v1/download-completions")), json);
+    auto* reply = m_network.post(apiRequest(QStringLiteral("/v1/download-completions")), json);
     m_uploadReply = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, pending]() {
         reply->deleteLater();
@@ -246,38 +156,55 @@ void PlatformAccount::uploadDownloadCompletions()
     });
 }
 
-void PlatformAccount::sendRequest(QNetworkRequest request, const QByteArray& method, const QByteArray& body,
-                                  const QString& failure, std::function<void(const QByteArray&)> onSuccess)
+void PlatformAccount::setPublicProfile(bool isPublic)
 {
-    request.setTransferTimeout(10000);
-    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
-    auto* reply = m_network.sendCustomRequest(request, method, body);
+    if (!signedIn() || busy() || m_publicProfile == isPublic)
+        return;
+    const QJsonObject patch{{"visibility", isPublic ? QStringLiteral("public") : QStringLiteral("private")}};
+    m_busy = true;
+    m_error.clear();
+    auto* reply = m_network.sendCustomRequest(apiRequest(QStringLiteral("/v1/me/profile")), "PATCH",
+                                               QJsonDocument(patch).toJson(QJsonDocument::Compact));
     m_request = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, reply, failure, onSuccess = std::move(onSuccess)]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         reply->deleteLater();
         if (m_request != reply)
             return;
         m_request.clear();
-        if (reply->error() != QNetworkReply::NoError || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200
-            || reply->bytesAvailable() > 65536) {
-            reset(failure);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401) {
+            reset(tr("The CorpaGames session expired. Sign in again."));
             return;
         }
-        onSuccess(reply->readAll());
+        if (status == 200 && reply->error() == QNetworkReply::NoError && reply->bytesAvailable() <= 65536) {
+            const auto profile = QJsonDocument::fromJson(reply->readAll()).object();
+            const auto visibility = profile.value(QStringLiteral("visibility")).toString();
+            if (visibility == QLatin1String("public") || visibility == QLatin1String("private"))
+                m_publicProfile = visibility == QLatin1String("public");
+            else
+                m_error = tr("Could not change profile visibility.");
+        } else {
+            m_error = tr("Could not change profile visibility.");
+        }
+        m_busy = false;
+        emit stateChanged();
     });
+    emit stateChanged();
 }
 
 void PlatformAccount::signOut()
 {
+    if (signedIn()) {
+        auto* revocation = m_network.deleteResource(apiRequest(QStringLiteral("/v1/auth/session"), false));
+        connect(revocation, &QNetworkReply::finished, revocation, &QObject::deleteLater);
+    }
     reset();
 }
 
 void PlatformAccount::reset(const QString& failure)
 {
-    m_timeout.stop();
     m_uploadTimer.stop();
     m_tokenTimer.stop();
-    m_listener.close();
     auto upload = m_uploadReply;
     m_uploadReply.clear();
     if (upload)
@@ -286,11 +213,9 @@ void PlatformAccount::reset(const QString& failure)
     m_request.clear();
     if (reply)
         reply->abort();
-    m_state.clear();
-    m_verifier.clear();
-    m_redirectUri.clear();
     m_accessToken.clear();
     m_profileId.clear();
+    m_publicProfile = false;
     m_displayName.clear();
     m_busy = false;
     m_error = failure;
