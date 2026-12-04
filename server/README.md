@@ -119,9 +119,10 @@ a batch containing an unknown catalog ID with HTTP 422.
 `GET /v1/me/play-time` returns the union of measured intervals as
 `totalMilliseconds` and the duration in `games` for each canonical catalog game.
 Merging catalog entries groups their previous intervals. Both routes require a
-session with profile access. The launcher currently keeps its measurements on
-the device. Delivery to this API and profile visibility for play time are
-tracked in the platform roadmap.
+session with profile access. The launcher keeps its device history and retries
+queued intervals after sign-in. Only intervals measured while using that account
+and resolved against that server's catalog are uploaded. The website displays
+the server total and per-game times in the owner's account.
 
 ## Download completion delivery
 
