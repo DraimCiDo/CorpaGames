@@ -59,7 +59,7 @@ void LibraryMaintenanceService::pruneBrokenLibraryEntries()
         if (game.isLocalImport() || game.installPath.isEmpty())
             continue;
         QString error;
-        if (!recoverPortableReplacement(game.installPath, &error)) {
+        if (!recoverPortableReplacement(game.installPath, &error, m_library->portableReplacementReceipt(game.id))) {
             qWarning().noquote() << error;
             continue;
         }

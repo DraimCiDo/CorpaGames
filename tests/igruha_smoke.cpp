@@ -11,6 +11,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QUuid>
 using namespace arachnel::core;
 namespace {
 bool write(const QString& path, const QByteArray& data)
@@ -287,9 +288,20 @@ int main(int argc, char** argv)
         const auto analysis = p->analyzeDownload(ctx);
         ok = ok && analysis.canInstall && analysis.kind == InstallKind::Installer
             && !p->analyzeFileNames({"game.IsO", "disc2.iso"}).canInstall;
+        const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+        ctx.installMode = portableUpdateMode(receipt);
+        const auto interrupted = p->installFromDownload(ctx);
+        ok = ok && interrupted.success && publishedPortableReplacement(target, receipt) == true
+            && QFileInfo::exists(target + "/Game.exe")
+            && recoverPortableReplacement(target) && QFileInfo::exists(target + "/Old.exe")
+            && QFileInfo::exists(target + "/save.dat") && !QFileInfo::exists(target + "/Game.exe");
         const auto installed = p->installFromDownload(ctx);
         ok = ok && installed.success && QFileInfo::exists(target + "/Game.exe")
+            && publishedPortableReplacement(target, receipt) == true
+            && recoverPortableReplacement(target, nullptr, receipt)
+            && !QFileInfo::exists(portableReplacementPath(target))
             && !QFileInfo::exists(target + "/Old.exe");
+        ctx.installMode.clear();
         ok = ok && write(ctx.downloadPath + "/disc2.iso", "second image")
             && !p->analyzeDownload(ctx).canInstall && !p->installFromDownload(ctx).success
             && QFileInfo::exists(target + "/Game.exe");

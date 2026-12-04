@@ -3,6 +3,7 @@
 #include "catalog_parser.h"
 #include "catalog_update_policy.h"
 #include "install_heuristics.h"
+#include "install_replacement.h"
 #include "linux_fix_launch.h"
 #include "archive_installer.h"
 #include "installer_runner.h"
@@ -55,7 +56,9 @@ InstallAnalysis isoAnalysis(qsizetype count)
 IgruhaPlugin::IgruhaPlugin(QString root) : m_root(std::move(root)), m_backend(m_root) {}
 QStringList IgruhaPlugin::capabilities() const
 {
-    return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"), QStringLiteral("launch"), QStringLiteral("background_catalog"), QStringLiteral("resolve_download")};
+    return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
+            QStringLiteral("launch"), QStringLiteral("background_catalog"),
+            QStringLiteral("resolve_download"), QString(portableUpdateCapability)};
 }
 QVector<CatalogEntry> IgruhaPlugin::catalog() const
 {
@@ -156,18 +159,9 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
         result.error = QCoreApplication::translate("Core", "Game executable not found after installation");
         return result;
     }
-    const auto previous = stage.filePath(QStringLiteral("previous"));
-    const bool replacing = QFileInfo::exists(ctx.targetPath);
-    if (replacing && !QDir().rename(ctx.targetPath, previous)) {
+    if (!publishPortableReplacement(result.installPath, ctx.targetPath, &result.error,
+                                    portableUpdateReceipt(ctx.installMode))) {
         result.success = false;
-        result.error = QCoreApplication::translate("Core", "Close the game before updating it");
-        return result;
-    }
-    if (!QDir().rename(result.installPath, ctx.targetPath)) {
-        if (replacing && !QDir().rename(previous, ctx.targetPath))
-            stage.setAutoRemove(false);
-        result.success = false;
-        result.error = QCoreApplication::translate("Core", "Could not replace the game installation");
         return result;
     }
     result.installPath = QDir(ctx.targetPath).absolutePath();

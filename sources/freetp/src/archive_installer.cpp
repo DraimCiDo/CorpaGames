@@ -335,7 +335,8 @@ bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPa
 }
 
 QString installFromArchiveOrPortable(const QString& downloadPath, const QString& targetPath,
-                                     QString* errorOut, const arachnel::core::WindowsRunEnv& env)
+                                     QString* errorOut, const arachnel::core::WindowsRunEnv& env,
+                                     const QString& replacementReceipt)
 {
     const QFileInfo download(downloadPath);
     const QFileInfo target(QDir::cleanPath(targetPath));
@@ -402,7 +403,7 @@ QString installFromArchiveOrPortable(const QString& downloadPath, const QString&
         }
     }
 
-    if (!arachnel::core::publishPortableReplacement(stagedGame, targetPath, errorOut))
+    if (!arachnel::core::publishPortableReplacement(stagedGame, targetPath, errorOut, replacementReceipt))
         return {};
     return QDir(targetPath).absolutePath();
 }

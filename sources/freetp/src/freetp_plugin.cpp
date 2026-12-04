@@ -2,6 +2,7 @@
 #include "freetp_plugin.h"
 
 #include "archive_installer.h"
+#include "install_replacement.h"
 #include "installer_runner.h"
 #include "linux_fix_launch.h"
 
@@ -170,7 +171,8 @@ QString FreetpPlugin::version() const
 QStringList FreetpPlugin::capabilities() const
 {
     return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
-            QStringLiteral("launch"), QStringLiteral("background_catalog")};
+            QStringLiteral("launch"), QStringLiteral("background_catalog"),
+            QString(arachnel::core::portableUpdateCapability)};
 }
 
 void FreetpPlugin::resetCatalogCache()
@@ -344,7 +346,8 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
 
         cleanupInnoSideEffects(installPath);
     } else {
-        installPath = installFromArchiveOrPortable(contentRoot, ctx.targetPath, &error, runEnv);
+        installPath = installFromArchiveOrPortable(contentRoot, ctx.targetPath, &error, runEnv,
+                                                    arachnel::core::portableUpdateReceipt(ctx.installMode));
         if (installPath.isEmpty()) {
             result.success = false;
             result.error = error.isEmpty() ? QStringLiteral("Ошибка portable-установки") : error;

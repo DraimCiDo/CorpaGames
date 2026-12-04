@@ -2872,6 +2872,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Could not save the game library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location line="+8"/>
         <source>ISO installer</source>

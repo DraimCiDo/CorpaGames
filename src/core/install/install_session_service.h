@@ -68,9 +68,10 @@ public:
     void completePluginDownload(const CatalogEntry& entry, const QString& sourceId,
                                 const QString& savePath, const QString& libraryId,
                                 const QString& artifactPath, const QString& jobId);
-    void commitInstalledCatalogGame(const CatalogEntry& entryHint, const QString& sourceId,
+    bool commitInstalledCatalogGame(const CatalogEntry& entryHint, const QString& sourceId,
                                     const QString& savePath, const QString& libraryId,
-                                    const QString& installPath, InstallKind installKind);
+                                    const QString& installPath, InstallKind installKind,
+                                    const QString& replacementReceipt = {});
     void cancelEntry(const QString& entryId);
 
 private:

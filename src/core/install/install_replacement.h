@@ -8,7 +8,22 @@
 #include <QLockFile>
 #include <QSaveFile>
 
+#include <optional>
+
 namespace arachnel::core {
+
+inline constexpr QLatin1StringView portableUpdateCapability("portable_update_receipt");
+
+inline QString portableUpdateMode(const QString& receipt)
+{
+    return QStringLiteral("portable-update:") + receipt;
+}
+
+inline QString portableUpdateReceipt(const QString& mode)
+{
+    constexpr QLatin1StringView prefix("portable-update:");
+    return mode.startsWith(prefix) ? mode.sliced(prefix.size()) : QString();
+}
 
 inline QString portableReplacementPath(const QString& targetPath)
 {
@@ -52,7 +67,9 @@ inline bool removeBackup(const QDir& directory, const QString& name)
     return !entry.exists() || (entry.isDir() && QDir(entry.filePath()).removeRecursively());
 }
 
-inline bool recover(const QString& targetPath, const QString& recoveryPath, QString* error)
+inline bool recover(const QString& targetPath, const QString& recoveryPath, QString* error,
+                    const std::optional<QByteArray>& libraryReceipt = std::nullopt,
+                    const QByteArray& expectedReceipt = {})
 {
     const QFileInfo recovery(recoveryPath);
     if (!recovery.exists() && !recovery.isSymLink() && !recovery.isJunction())
@@ -75,12 +92,23 @@ inline bool recover(const QString& targetPath, const QString& recoveryPath, QStr
     QFile file(state.filePath());
     if (!file.open(QIODevice::ReadOnly))
         return fail(error, recoveryError(recoveryPath));
-    const auto phase = file.read(16);
+    const auto phase = file.read(128);
     file.close();
-    if (phase != "pending" && phase != "committed")
+    const QByteArray publishedPrefix("published:");
+    if (!expectedReceipt.isEmpty() && phase != publishedPrefix + expectedReceipt)
+        return true;
+    bool committed = phase == "committed";
+    if (phase.startsWith(publishedPrefix) && phase.size() == publishedPrefix.size() + 32) {
+        if (!libraryReceipt)
+            return fail(error, recoveryError(recoveryPath));
+        committed = phase.sliced(publishedPrefix.size()) == *libraryReceipt;
+        if (committed && target.isDir() && !writeState(directory, "committed"))
+            return fail(error, recoveryError(recoveryPath));
+    } else if (phase != "pending" && !committed) {
         return fail(error, recoveryError(recoveryPath));
+    }
 
-    if (phase == "pending" && previous.isDir()) {
+    if (!committed && previous.isDir()) {
         const QString discarded = directory.filePath(QStringLiteral("discarded"));
         if ((target.exists() && !QDir().rename(targetPath, discarded))
             || !QDir().rename(previous.filePath(), targetPath))
@@ -100,7 +128,8 @@ inline bool recover(const QString& targetPath, const QString& recoveryPath, QStr
 
 } // namespace install_replacement
 
-inline bool recoverPortableReplacement(const QString& targetPath, QString* error = nullptr)
+inline bool recoverPortableReplacement(const QString& targetPath, QString* error = nullptr,
+                                       const QString& libraryReceipt = {}, const QString& expectedReceipt = {})
 {
     const QString recovery = portableReplacementPath(targetPath);
     const QFileInfo info(recovery);
@@ -110,15 +139,38 @@ inline bool recoverPortableReplacement(const QString& targetPath, QString* error
     lock.setStaleLockTime(0);
     if (!lock.tryLock(0))
         return install_replacement::fail(error, install_replacement::recoveryError(recovery));
-    return install_replacement::recover(targetPath, recovery, error);
+    return install_replacement::recover(targetPath, recovery, error, libraryReceipt.toLatin1(),
+                                        expectedReceipt.toLatin1());
 }
 
-inline bool publishPortableReplacement(const QString& preparedPath, const QString& targetPath, QString* error = nullptr)
+inline std::optional<bool> publishedPortableReplacement(const QString& targetPath, const QString& receipt)
+{
+    if (receipt.isEmpty())
+        return false;
+    const QFileInfo recovery(portableReplacementPath(targetPath));
+    if (!recovery.exists() && !recovery.isSymLink() && !recovery.isJunction())
+        return false;
+    if (!recovery.isDir() || recovery.isSymLink() || recovery.isJunction())
+        return std::nullopt;
+    const QFileInfo state(QDir(recovery.filePath()).filePath(QStringLiteral("state")));
+    QFile file(state.filePath());
+    if (!state.isFile() || state.isSymLink() || !file.open(QIODevice::ReadOnly))
+        return std::nullopt;
+    const QByteArray phase = file.read(128);
+    if (phase == "published:" + receipt.toLatin1())
+        return true;
+    if (phase == "committed")
+        return false;
+    return std::nullopt;
+}
+
+inline bool publishPortableReplacement(const QString& preparedPath, const QString& targetPath,
+                                       QString* error = nullptr, const QString& receipt = {})
 {
     using namespace install_replacement;
     const QString recovery = portableReplacementPath(targetPath);
     const auto publishError = QCoreApplication::translate("Core", "Could not replace the game installation");
-    if (recovery.isEmpty())
+    if (recovery.isEmpty() || (!receipt.isEmpty() && receipt.size() != 32))
         return fail(error, publishError);
     QLockFile lock(recovery + QStringLiteral(".lock"));
     lock.setStaleLockTime(0);
@@ -140,14 +192,16 @@ inline bool publishPortableReplacement(const QString& preparedPath, const QStrin
         recover(targetPath, recovery, nullptr);
         return fail(error, QCoreApplication::translate("Core", "Close the game before updating it"));
     }
-    if (!QDir().rename(preparedPath, targetPath) || !writeState(QDir(recovery), "committed")) {
+    const QByteArray phase = receipt.isEmpty() ? QByteArray("committed") : "published:" + receipt.toLatin1();
+    if (!QDir().rename(preparedPath, targetPath) || !writeState(QDir(recovery), phase)) {
         if (!recover(targetPath, recovery, error))
             return false;
         return fail(error, publishError);
     }
 
-    // The committed marker allows startup to finish cleanup if it is interrupted.
-    recover(targetPath, recovery, nullptr);
+    // Managed updates keep the previous version until the library has been saved.
+    if (receipt.isEmpty())
+        recover(targetPath, recovery, nullptr);
     return true;
 }
 

@@ -1,6 +1,8 @@
 #include "library_platform_identity.h"
 #include "library_store.h"
 #include "library_collections.h"
+#include "install_replacement.h"
+#include "library_maintenance_service.h"
 
 #include <QDir>
 #include <QFile>
@@ -26,7 +28,74 @@ private slots:
     void readsAndEnrichesLegacyLibrary();
     void filtersAndRestoresLocalCollections();
     void importsExecutableWithoutChangingFiles();
+    void recoversPublishedUpdateUsingPersistedLibraryVersion();
 };
+
+void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVersion()
+{
+    using namespace arachnel::core;
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setApplicationName(QStringLiteral("corpagames-platform-") + QUuid::createUuid().toString(QUuid::Id128));
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    LibraryGame game;
+    game.id = QStringLiteral("portable-game");
+    game.sourceId = QStringLiteral("igruha");
+    game.installPath = directory.filePath(QStringLiteral("game"));
+    game.version = QStringLiteral("1");
+    LibraryStore liveStore;
+    liveStore.upsertGame(game);
+    liveStore.flush();
+
+    QVERIFY(QDir().mkpath(game.installPath));
+    QFile oldExe(QDir(game.installPath).filePath(QStringLiteral("Old.exe")));
+    QVERIFY(oldExe.open(QIODevice::WriteOnly));
+    oldExe.close();
+    const QString staging = directory.filePath(QStringLiteral("staging"));
+    const QString newExe = QDir(game.installPath).filePath(QStringLiteral("New.exe"));
+    const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+    const auto publish = [&]() {
+        if (!QDir().mkpath(staging))
+            return false;
+        QFile executable(QDir(staging).filePath(QStringLiteral("New.exe")));
+        if (!executable.open(QIODevice::WriteOnly))
+            return false;
+        executable.close();
+        return publishPortableReplacement(staging, game.installPath, nullptr, receipt);
+    };
+
+    QVERIFY(publish());
+    QVERIFY(QFileInfo::exists(newExe));
+    LibraryStore beforeCommit;
+    beforeCommit.load();
+    LibraryMaintenanceService(&beforeCommit, nullptr, {}).pruneBrokenLibraryEntries();
+    QCOMPARE(beforeCommit.gameById(game.id)->version, QStringLiteral("1"));
+    QVERIFY(oldExe.exists());
+    QVERIFY(!QFileInfo::exists(newExe));
+
+    QVERIFY(publish());
+    game.version = QStringLiteral("2");
+    const QString libraryPath = QDir(dataDir).filePath(QStringLiteral("library.json"));
+    const QString savedLibrary = libraryPath + QStringLiteral(".bak");
+    QVERIFY(QFile::rename(libraryPath, savedLibrary));
+    QVERIFY(QDir().mkdir(libraryPath));
+    QVERIFY(!liveStore.commitPortableReplacement(game, receipt));
+    QCOMPARE(liveStore.gameById(game.id)->version, QStringLiteral("1"));
+    QVERIFY(liveStore.portableReplacementReceipt(game.id).isEmpty());
+    QVERIFY(QDir().rmdir(libraryPath));
+    QVERIFY(QFile::rename(savedLibrary, libraryPath));
+    QVERIFY(liveStore.commitPortableReplacement(game, receipt));
+    LibraryStore afterCommit;
+    afterCommit.load();
+    LibraryMaintenanceService(&afterCommit, nullptr, {}).pruneBrokenLibraryEntries();
+    QCOMPARE(afterCommit.gameById(game.id)->version, QStringLiteral("2"));
+    QCOMPARE(afterCommit.portableReplacementReceipt(game.id), receipt);
+    QVERIFY(QFileInfo::exists(newExe));
+    QVERIFY(!oldExe.exists());
+    QVERIFY(!QFileInfo::exists(portableReplacementPath(game.installPath)));
+    QVERIFY(QDir(dataDir).removeRecursively());
+}
 
 void LibraryPlatformIdentityTest::readsAndEnrichesLegacyLibrary()
 {

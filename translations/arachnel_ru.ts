@@ -2874,6 +2874,10 @@
         <translation>Не удалось восстановить предыдущую установку из папки %1</translation>
     </message>
     <message>
+        <source>Could not save the game library</source>
+        <translation>Не удалось сохранить библиотеку игр</translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location line="+8"/>
         <source>ISO installer</source>

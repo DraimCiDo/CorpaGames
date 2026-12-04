@@ -137,22 +137,46 @@ const LibraryGame* LibraryStore::gameById(const QString& id) const
     return nullptr;
 }
 
+static void upsert(QVector<LibraryGame>& games, const LibraryGame& game)
+{
+    const auto existing = std::find_if(games.begin(), games.end(),
+                                       [&](const LibraryGame& item) { return item.id == game.id; });
+    if (existing == games.end()) {
+        games.append(game);
+    } else {
+        const bool sourceChanged = existing->sourceId != game.sourceId;
+        *existing = game;
+        if (sourceChanged)
+            existing->platformGameId.clear();
+    }
+}
+
 void LibraryStore::upsertGame(const LibraryGame& game)
 {
-    for (auto& existing : m_games) {
-        if (existing.id == game.id) {
-            const bool sourceChanged = existing.sourceId != game.sourceId;
-            existing = game;
-            if (sourceChanged)
-                existing.platformGameId.clear();
-            emit gamesChanged();
-            save();
-            return;
-        }
-    }
-    m_games.append(game);
+    upsert(m_games, game);
     emit gamesChanged();
     save();
+}
+
+bool LibraryStore::commitPortableReplacement(const LibraryGame& game, const QString& receipt)
+{
+    auto next = m_games;
+    auto receipts = m_portableReplacementReceipts;
+    upsert(next, game);
+    receipts.insert(repairCatalogEntryId(game.id), receipt);
+    if (!write(next, receipts))
+        return false;
+    m_games = std::move(next);
+    m_portableReplacementReceipts = std::move(receipts);
+    m_dirty = false;
+    m_saveTimer.stop();
+    emit gamesChanged();
+    return true;
+}
+
+QString LibraryStore::portableReplacementReceipt(const QString& gameId) const
+{
+    return m_portableReplacementReceipts.value(repairCatalogEntryId(gameId));
 }
 
 QString LibraryStore::importLocalExecutable(const QString& path)
@@ -200,7 +224,7 @@ QString LibraryStore::importLocalExecutable(const QString& path)
     game.autoUpdate = false;
     auto next = m_games;
     next.append(std::move(game));
-    if (!write(next))
+    if (!write(next, m_portableReplacementReceipts))
         return {};
     m_games = std::move(next);
     m_dirty = false;
@@ -215,6 +239,7 @@ void LibraryStore::removeGame(const QString& id)
                                  [&](const LibraryGame& game) { return game.id == id; });
     if (it == m_games.end())
         return;
+    m_portableReplacementReceipts.remove(repairCatalogEntryId(id));
     m_games.erase(it);
     emit gamesChanged();
     save();
@@ -231,6 +256,7 @@ void LibraryStore::load()
         return;
 
     QVector<LibraryGame> games;
+    QHash<QString, QString> receipts;
     const QJsonArray array = doc.array();
     games.reserve(array.size());
     for (const auto& value : array) {
@@ -262,12 +288,16 @@ void LibraryStore::load()
         game.protonId = obj.value(QStringLiteral("protonId")).toString();
         game.steamAppId = obj.value(QStringLiteral("steamAppId")).toString();
         game.platformGameId = obj.value(QStringLiteral("platformGameId")).toString();
+        const QString receipt = obj.value(QStringLiteral("portableReplacementReceipt")).toString();
+        if (!receipt.isEmpty())
+            receipts.insert(repairCatalogEntryId(game.id), receipt);
         game.selectedLaunchOptionId = obj.value(QStringLiteral("selectedLaunchOptionId")).toString();
         game.launchOptions = launchOptionsFromJson(obj.value(QStringLiteral("launchOptions")).toArray());
         game.components = componentsFromJson(obj.value(QStringLiteral("components")).toArray());
         games.append(game);
     }
     m_games = std::move(games);
+    m_portableReplacementReceipts = std::move(receipts);
     emit gamesChanged();
 }
 
@@ -281,11 +311,11 @@ void LibraryStore::save()
 void LibraryStore::flush()
 {
     m_saveTimer.stop();
-    if (m_dirty && write(m_games))
+    if (m_dirty && write(m_games, m_portableReplacementReceipts))
         m_dirty = false;
 }
 
-bool LibraryStore::write(const QVector<LibraryGame>& games)
+bool LibraryStore::write(const QVector<LibraryGame>& games, const QHash<QString, QString>& receipts)
 {
     QJsonArray array;
     for (const auto& game : games) {
@@ -314,6 +344,9 @@ bool LibraryStore::write(const QVector<LibraryGame>& games)
         obj.insert(QStringLiteral("steamAppId"), game.steamAppId);
         if (!game.platformGameId.isEmpty())
             obj.insert(QStringLiteral("platformGameId"), game.platformGameId);
+        const QString receipt = receipts.value(repairCatalogEntryId(game.id));
+        if (!receipt.isEmpty())
+            obj.insert(QStringLiteral("portableReplacementReceipt"), receipt);
         if (!game.selectedLaunchOptionId.isEmpty())
             obj.insert(QStringLiteral("selectedLaunchOptionId"), game.selectedLaunchOptionId);
         if (!game.launchOptions.isEmpty())
