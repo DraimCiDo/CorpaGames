@@ -107,6 +107,22 @@ identity. Native registration always creates a separate account. Email verificat
 password recovery and migration of an external profile to native credentials are
 planned separately.
 
+## Play time
+
+`POST /v1/me/play-time` accepts a JSON body with one to 64 `intervals`. Each interval
+contains `sessionId`, `ordinal`, a catalog `gameId`, `startedAtMs` in UTC Unix
+milliseconds, and `durationMs` from 1 to 20,000. The API returns HTTP 204 after
+storing the batch for the authenticated account. Repeating the same session and
+ordinal for that account leaves its original interval in place. The API rejects
+a batch containing an unknown catalog ID with HTTP 422.
+
+`GET /v1/me/play-time` returns the union of measured intervals as
+`totalMilliseconds` and the duration in `games` for each canonical catalog game.
+Merging catalog entries groups their previous intervals. Both routes require a
+session with profile access. The launcher currently keeps its measurements on
+the device. Delivery to this API and profile visibility for play time are
+tracked in the platform roadmap.
+
 ## Download completion delivery
 
 The desktop stores completed base-game downloads in `download-events.sqlite`
