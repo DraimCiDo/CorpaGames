@@ -3,6 +3,8 @@ import swagger from '@fastify/swagger';
 import fastify from 'fastify';
 import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import type { CatalogGame, GameReference } from './catalog.js';
+import { registerDownloadEvents } from './download-events.js';
+import type { DownloadEvents } from './download-events.js';
 
 const gameSchema = {
   type: 'object',
@@ -20,17 +22,22 @@ export async function buildApp({
   checkDatabase,
   resolveGame,
   resolveGameById,
+  downloads,
   logger = false,
 }: {
   checkDatabase: () => Promise<void>;
   resolveGame: (reference: GameReference) => Promise<CatalogGame | null>;
   resolveGameById: (gameId: string) => Promise<CatalogGame | null>;
+  downloads?: DownloadEvents;
   logger?: FastifyServerOptions['logger'];
 }) {
   const app = fastify({ logger, genReqId: () => randomUUID() });
 
   await app.register(swagger, {
-    openapi: { info: { title: 'CorpaGames API', version: '0.1.0' } },
+    openapi: {
+      info: { title: 'CorpaGames API', version: '0.1.0' },
+      components: downloads ? { securitySchemes: { downloadBearer: { type: 'http', scheme: 'bearer' } } } : undefined,
+    },
   });
 
   app.addHook('onRequest', async (request, reply) => {
@@ -77,6 +84,8 @@ export async function buildApp({
       response: { 200: gameSchema, 404: statusSchema, 503: statusSchema },
     },
   }, async (request, reply) => sendGameLookup(request, reply, () => resolveGameById(request.params.gameId)));
+
+  if (downloads) registerDownloadEvents(app, downloads);
 
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 

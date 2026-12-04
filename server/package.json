@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "catalog:import": "node --enable-source-maps dist/import-catalog.js",
@@ -15,6 +17,7 @@
   "dependencies": {
     "@fastify/swagger": "^9.9.5",
     "fastify": "^5.12.8",
+    "jose": "^6.2.19",
     "pg": "^8.23.1"
   },
   "devDependencies": {

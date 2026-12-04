@@ -72,6 +72,31 @@ UUID is cached as `platformGameId`. The original `id`, `libraryId` and install
 path remain the keys for local operations. An unavailable API leaves local
 launching and the cached identity available.
 
+## Download completion delivery
+
+The desktop stores completed base-game downloads in `download-events.sqlite`
+under its application data directory. Each row uses the existing download job UUID
+and a UTC completion time. Update, add-on, cancelled and failed jobs are excluded.
+The outbox keeps the completion UUID after acknowledgement so replaying a local
+completion does not enqueue it again. The desktop currently keeps events locally
+while account sign-in and session-bound delivery are implemented.
+
+To enable `POST /v1/download-completions` on the server, configure all three:
+
+| Variable | Value |
+| --- | --- |
+| `DOWNLOADS_OIDC_ISSUER` | HTTPS issuer that supplies the desktop's access token |
+| `DOWNLOADS_OIDC_AUDIENCE` | This API's audience in the access token |
+| `DOWNLOADS_OIDC_JWKS_URL` | HTTPS URL of the issuer's signing keys |
+
+The endpoint accepts RS256 bearer access tokens with `sub`, `exp`, the configured
+issuer and audience, and the `downloads:write` scope. The body contains `events`,
+an array of 1–100 objects with `id` and `occurredAt`. A successful `204` confirms
+the entire batch, including events received on a previous attempt. Retain the
+original IDs on timeout or lost acknowledgement. The server stores completion IDs
+and timestamps for aggregate counts. No issuer, token subjects, titles or local
+paths are written into the completion table.
+
 ## PostgreSQL checks and backups
 
 Set `TEST_DATABASE_URL` to a PostgreSQL test connection and run `npm test`.

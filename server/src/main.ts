@@ -1,6 +1,8 @@
 import { buildApp } from './app.js';
 import { resolveCatalogGame, resolveCatalogGameById } from './catalog.js';
 import { checkDatabase, createPool } from './database.js';
+import { configuredDownloadAuthorizer } from './download-event-auth.js';
+import { recordDownloadCompletions } from './download-events.js';
 
 function readPort(value: string | undefined) {
   const port = Number(value ?? '3000');
@@ -11,12 +13,17 @@ function readPort(value: string | undefined) {
 }
 
 const env = { host: process.env.HOST ?? '127.0.0.1', port: readPort(process.env.PORT) };
+const authorizeDownloads = configuredDownloadAuthorizer(process.env);
 const pool = createPool(process.env.DATABASE_URL);
 const app = await buildApp({
   logger: { redact: ['req.headers.authorization', 'req.headers.cookie'] },
   checkDatabase: () => checkDatabase(pool),
   resolveGame: (reference) => resolveCatalogGame(pool, reference),
   resolveGameById: (gameId) => resolveCatalogGameById(pool, gameId),
+  downloads: authorizeDownloads && {
+    authorize: authorizeDownloads,
+    record: (events) => recordDownloadCompletions(pool, events),
+  },
 });
 
 pool.on('error', () => app.log.error('Idle database connection failed'));
