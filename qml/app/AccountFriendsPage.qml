@@ -23,6 +23,7 @@ Flickable {
         if (!signedIn) {
             profileSearch.clear()
             blockDialog.close()
+            chatDialog.close()
         }
     }
 
@@ -168,6 +169,18 @@ Flickable {
                         }
 
                         MD.Button {
+                            visible: entry.relation === "friend"
+                            text: qsTr("Message")
+                            onClicked: {
+                                root.friends.openChat(entry.modelData.profileId)
+                                if (root.friends.chat.peer === entry.modelData.profileId) {
+                                    chatDialog.peerName = entry.modelData.displayName || entry.modelData.profileId
+                                    chatDialog.open()
+                                }
+                            }
+                        }
+
+                        MD.Button {
                             visible: entry.relation !== "blocked"
                             enabled: !root.friends.busy
                             text: entry.relation === "incoming" ? qsTr("Decline")
@@ -202,6 +215,18 @@ Flickable {
         }
     }
 
+    DirectChatDialog {
+        id: chatDialog
+        chat: root.friends.chat
+        ownerId: root.signedIn ? Core.account.profileId : ""
+        width: Math.min(600, root.width - 32)
+    }
+
+    Component.onDestruction: {
+        if (root.friends)
+            root.friends.chat.close()
+    }
+
     MD.Dialog {
         id: blockDialog
         property string profileId: ""
@@ -211,7 +236,7 @@ Flickable {
 
         MD.Label {
             width: blockDialog.availableWidth
-            text: qsTr("Blocking removes the contact and prevents new requests.")
+            text: qsTr("Blocking removes the contact and prevents new requests and messages.")
             wrapMode: Text.WordWrap
         }
         footer: MD.DialogButtonBox {

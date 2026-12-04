@@ -1,6 +1,7 @@
 #include "platform_friends.h"
 
 #include "platform_account.h"
+#include "platform_chat.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,12 +13,28 @@
 namespace arachnel::core {
 
 PlatformFriends::PlatformFriends(PlatformAccount* account, QObject* parent)
-    : QObject(parent), m_account(account)
+    : QObject(parent), m_account(account), m_chat(new PlatformChat(account, this))
 {
     m_timer.setInterval(15'000);
     connect(&m_timer, &QTimer::timeout, this, &PlatformFriends::refresh);
     connect(account, &PlatformAccount::stateChanged, this, &PlatformFriends::accountChanged);
     accountChanged();
+}
+
+QObject* PlatformFriends::chat() const
+{
+    return m_chat;
+}
+
+void PlatformFriends::openChat(const QString& profileId)
+{
+    for (const auto& entry : m_contacts) {
+        const auto contact = entry.toMap();
+        if (contact.value("profileId").toString() == profileId && contact.value("relation").toString() == QLatin1String("friend")) {
+            m_chat->open(profileId);
+            return;
+        }
+    }
 }
 
 void PlatformFriends::accountChanged()

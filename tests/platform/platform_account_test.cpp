@@ -2,6 +2,7 @@
 #include "job_model.h"
 #include "platform_account.h"
 #include "platform_friends.h"
+#include "platform_chat.h"
 #include "play_time_store.h"
 
 #include <QDateTime>
@@ -19,6 +20,7 @@
 using arachnel::core::DownloadCompletionOutbox;
 using arachnel::core::JobEntry;
 using arachnel::core::PlatformAccount;
+using arachnel::core::PlatformChat;
 using arachnel::core::PlatformFriends;
 using arachnel::core::PlayTimeInterval;
 using arachnel::core::PlayTimeStore;
@@ -77,6 +79,7 @@ private slots:
     void registersAndRetriesUnacknowledgedEvents();
     void publishesOnlyTheCurrentPresenceWhileSignedIn();
     void refreshesFriendsAndClearsThemWhenTheAccountChanges();
+    void synchronizesDirectMessagesAndRetriesWithTheSameId();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -311,6 +314,110 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
     QTRY_VERIFY(friends.loaded());
     QCOMPARE(lists, previousLists + 1);
     QVERIFY(friends.contacts().isEmpty());
+}
+
+void PlatformAccountTest::synchronizesDirectMessagesAndRetriesWithTheSameId()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const QByteArray owner = "a4e56fd2-3f12-49c5-b26e-a4d65099ce40";
+    const QString peer = QStringLiteral("63013ee6-71ed-4368-91a6-42fb59eb35fb");
+    const QByteArray token = "cg_" + QByteArray(43, 'x');
+    const QByteArray session = R"({"expiresIn":120,"profile":{"profileId":")" + owner
+        + R"(","displayName":"Player","visibility":"public"},"accessToken":")" + token + "\"}";
+    const QByteArray path = "/v1/me/friends/" + peer.toLatin1() + "/messages";
+    const auto message = [&](const QString& id, const QString& text) {
+        return QJsonObject{{"id", id}, {"senderId", peer}, {"body", text}};
+    };
+    const auto page = [](const QJsonArray& rows, bool more, const QString& lastRead) {
+        return Response{"200 OK", QJsonDocument(QJsonObject{
+            {"messages", rows}, {"hasMore", more}, {"lastReadId", lastRead},
+        }).toJson(QJsonDocument::Compact)};
+    };
+    QString lastRead = QStringLiteral("0");
+    QList<QJsonObject> submissions;
+    bool sessionAuthenticated = true;
+    bool blocked = false;
+    bool loseHistory = false;
+    int id10Polls = 0;
+    int id12Polls = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", session};
+        if (!line.contains(path))
+            return {"204 No Content", {}};
+
+        sessionAuthenticated &= valueOfHeader(headers, "Authorization") == "Bearer " + token;
+        if (blocked)
+            return {"404 Not Found", "{}"};
+        if (line.startsWith("GET " + path + ' '))
+            return page({message("10", "Latest")}, true, lastRead);
+        if (line.startsWith("GET " + path + "?before=10 "))
+            return page({message("2", "Older")}, false, lastRead);
+        if (line.startsWith("GET " + path + "?after=10 ")) {
+            ++id10Polls;
+            if (loseHistory)
+                return {"503 Service Unavailable", "{}"};
+            return page({message("12", "Missed")}, true, lastRead);
+        }
+        if (line.startsWith("GET " + path + "?after=12 ")) {
+            ++id12Polls;
+            return page({message("13", "Current")}, false, lastRead);
+        }
+        if (line.startsWith("PUT " + path + "/read ")) {
+            lastRead = QJsonDocument::fromJson(body).object().value("through").toString();
+            return {"204 No Content", {}};
+        }
+        if (line.startsWith("POST " + path + ' ')) {
+            submissions.append(QJsonDocument::fromJson(body).object());
+            return submissions.size() == 1 ? Response{"503 Service Unavailable", "{}"} : Response{"200 OK", "{}"};
+        }
+        return page({}, false, lastRead);
+    });
+
+    PlatformAccount account(origin);
+    PlatformChat chat(&account);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    chat.open(peer);
+    QTRY_COMPARE(lastRead, QStringLiteral("10"));
+    QTRY_VERIFY(!chat.busy());
+    QVERIFY(chat.hasOlder());
+    chat.loadOlder();
+    QTRY_COMPARE(chat.messages().size(), 2);
+    QCOMPARE(chat.messages().first().toMap().value("id").toString(), QStringLiteral("2"));
+    QVERIFY(!chat.hasOlder());
+
+    chat.send("  Hello  ");
+    QTRY_VERIFY(!chat.error().isEmpty());
+    QCOMPARE(chat.pendingText(), QStringLiteral("Hello"));
+    QVERIFY(!QUuid(submissions.first().value("clientId").toString()).isNull());
+    loseHistory = true;
+    chat.retry();
+    QTRY_VERIFY(!chat.busy());
+    QCOMPARE(submissions.size(), 2);
+    QCOMPARE(submissions.first(), submissions.last());
+    QVERIFY(chat.pendingText().isEmpty());
+    QCOMPARE(chat.messages().size(), 2);
+
+    loseHistory = false;
+    chat.refresh();
+    QTRY_COMPARE(lastRead, QStringLiteral("13"));
+    QTRY_VERIFY(!chat.busy());
+    QCOMPARE(chat.messages().size(), 4);
+    QCOMPARE(id10Polls, 2);
+    QCOMPARE(id12Polls, 1);
+    QVERIFY(sessionAuthenticated);
+
+    blocked = true;
+    chat.refresh();
+    QTRY_VERIFY(!chat.ready());
+    QVERIFY(chat.messages().isEmpty());
+    QVERIFY(!chat.error().isEmpty());
+    account.signOut();
+    QVERIFY(chat.peer().isEmpty());
+    QVERIFY(chat.pendingText().isEmpty());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

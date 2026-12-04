@@ -11,10 +11,12 @@
 namespace arachnel::core {
 
 class PlatformAccount;
+class PlatformChat;
 
 class PlatformFriends final : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QObject* chat READ chat CONSTANT)
     Q_PROPERTY(QVariantList contacts READ contacts NOTIFY contactsChanged)
     Q_PROPERTY(QVariantMap found READ found NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
@@ -25,6 +27,7 @@ class PlatformFriends final : public QObject
 public:
     explicit PlatformFriends(PlatformAccount* account, QObject* parent = nullptr);
 
+    QObject* chat() const;
     QVariantList contacts() const { return m_contacts; }
     QVariantMap found() const { return m_found; }
     bool busy() const { return !m_request.isNull(); }
@@ -32,6 +35,7 @@ public:
     QString error() const { return m_error; }
     QString notice() const { return m_notice; }
 
+    Q_INVOKABLE void openChat(const QString& profileId);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void lookup(const QString& input);
     Q_INVOKABLE void change(const QString& profileId, const QString& action,
@@ -48,6 +52,7 @@ private:
     void observe(QNetworkReply* reply, Request type);
 
     QPointer<PlatformAccount> m_account;
+    PlatformChat* m_chat;
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_request;
     QTimer m_timer;

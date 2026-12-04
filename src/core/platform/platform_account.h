@@ -10,6 +10,7 @@ namespace arachnel::core {
 
 class DownloadCompletionOutbox;
 class PlayTimeStore;
+class PlatformChat;
 class PlatformFriends;
 
 class PlatformAccount final : public QObject
@@ -50,6 +51,7 @@ signals:
     void presenceGameIdentityNeeded();
 
 private:
+    friend class PlatformChat;
     friend class PlatformFriends;
 
     void authenticate(const QString& route, const QJsonObject& input, bool registration);

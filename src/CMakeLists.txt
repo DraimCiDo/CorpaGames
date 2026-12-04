@@ -25,6 +25,7 @@ set(ARACHNEL_APP_SOURCES
     src/core/jobs/download_completion_outbox.cpp
     src/core/platform/platform_account.cpp
     src/core/social/platform_friends.cpp
+    src/core/social/platform_chat.cpp
     src/core/platform/platform_account.h
     src/core/settings/settings_store.cpp
     src/core/settings/settings_store_persistence.cpp
