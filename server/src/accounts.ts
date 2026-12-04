@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { AccountIdentity } from './oidc.js';
+import { profileActivitySql } from './profile-activity.js';
 import type { PublicActivity } from './profile-activity.js';
 import { playTimeSpan } from './play-time.js';
 
@@ -45,16 +46,7 @@ export async function readPublicProfile(pool: Pool, profileId: string): Promise<
         )) AS part
       ) END AS "playTimeMilliseconds",
       CASE WHEN account.share_launcher_activity THEN (
-        SELECT jsonb_build_object('online', count(*) > 0, 'game', (
-          array_agg(jsonb_build_object('id', game.id, 'title', game.title)
-            ORDER BY presence.updated_at DESC, game.id) FILTER (WHERE game.id IS NOT NULL)
-        )[1])
-        FROM account_sessions AS session
-        JOIN launcher_presence AS presence ON presence.session_hash = session.token_hash
-        LEFT JOIN catalog_games AS original ON original.id = presence.game_id
-        LEFT JOIN catalog_games AS game ON game.id = COALESCE(original.merged_into, original.id)
-        WHERE session.account_id = account.id AND session.expires_at > now()
-          AND presence.updated_at > now() - interval '90 seconds'
+        ${profileActivitySql}
       ) END AS activity
     FROM accounts AS account WHERE account.profile_id = $1 AND account.visibility = 'public'
   `, [profileId]);

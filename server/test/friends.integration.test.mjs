@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import pg from 'pg';
+import { buildApp } from '../dist/app.js';
+import { migrateDatabase } from '../dist/database.js';
+import { createNativeAuthenticator } from '../dist/native-auth.js';
+
+const connectionString = process.env.TEST_DATABASE_URL;
+
+test('account friend requests are directional, safe to retry and revoked by blocking', {
+  skip: !connectionString && 'Set TEST_DATABASE_URL for PostgreSQL integration checks',
+}, async (context) => {
+  const schema = 'test_' + randomUUID().replaceAll('-', '');
+  const admin = new pg.Pool({ connectionString });
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const pool = new pg.Pool({ connectionString, options: '-c search_path=' + schema });
+  const app = await buildApp({
+    checkDatabase: async () => {}, resolveGame: async () => null, resolveGameById: async () => null,
+    nativeAuthPool: pool, accounts: { pool, authenticate: createNativeAuthenticator(pool) },
+  });
+  context.after(async () => {
+    await app.close();
+    await pool.end();
+    await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  });
+  await migrateDatabase(pool);
+  const request = (method, url, payload, token) => app.inject({
+    method, url, payload, headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  const base = '/v1/me/friends';
+  const register = async (displayName) => {
+    const response = await request('POST', '/v1/auth/register', {
+      email: `${displayName}@example.test`, password: 'a-test-password', displayName,
+    });
+    assert.equal(response.statusCode, 201);
+    return response.json();
+  };
+  const alice = await register('Alice');
+  const bob = await register('Bob');
+  const chris = await register('Chris');
+  const id = (user) => user.profile.profileId;
+  const token = (user) => user.accessToken;
+  const act = (sender, recipient, action, relationshipId) =>
+    request('POST', `${base}/${id(recipient)}`, { action, relationshipId }, token(sender));
+  const get = async (user) => {
+    const response = await request('GET', base, undefined, token(user));
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    return response.json().contacts;
+  };
+
+  assert.equal((await request('GET', base)).statusCode, 401);
+  assert.equal((await request('POST', `${base}/${id(bob)}`, { action: 'request' })).statusCode, 401);
+  assert.equal((await act(alice, alice, 'request')).statusCode, 400);
+  const lookup = await request('GET', `${base}/${id(bob).toUpperCase()}`, undefined, token(alice));
+  assert.deepEqual(lookup.json(), { profileId: id(bob), displayName: 'Bob' });
+  assert.equal((await request('PATCH', '/v1/me/profile', { visibility: 'private' }, token(chris))).statusCode, 200);
+  assert.equal((await request('GET', `${base}/${id(chris)}`, undefined, token(alice))).statusCode, 404);
+  assert.equal((await act(alice, chris, 'request')).statusCode, 404);
+
+  const incoming = await Promise.all([act(alice, bob, 'request'), act(bob, alice, 'request')]);
+  assert.deepEqual(incoming.map(({ statusCode }) => statusCode).sort(), [204, 409]);
+  const sender = incoming[0].statusCode === 204 ? alice : bob;
+  const receiver = sender === alice ? bob : alice;
+  const transmitted = await Promise.all(Array.from({ length: 5 }, () => act(sender, receiver, 'request')));
+  assert.ok(transmitted.every(({ statusCode }) => statusCode === 204));
+  const [outbound] = await get(sender);
+  const [inbound] = await get(receiver);
+  assert.equal(outbound.relation, 'outgoing');
+  assert.equal(inbound.relation, 'incoming');
+  assert.equal(outbound.relationshipId, inbound.relationshipId);
+  assert.equal((await act(sender, receiver, 'accept', outbound.relationshipId)).statusCode, 409);
+  assert.equal((await act(chris, sender, 'accept', outbound.relationshipId)).statusCode, 404);
+
+  assert.equal((await act(receiver, sender, 'remove', inbound.relationshipId)).statusCode, 204);
+  assert.deepEqual(await get(sender), []);
+  assert.equal((await act(sender, receiver, 'request')).statusCode, 204);
+  const [newRequest] = await get(receiver);
+  assert.notEqual(newRequest.relationshipId, inbound.relationshipId);
+  assert.equal((await act(receiver, sender, 'remove', inbound.relationshipId)).statusCode, 204);
+  assert.equal((await act(receiver, sender, 'accept', inbound.relationshipId)).statusCode, 404);
+  assert.equal((await act(receiver, sender, 'accept', newRequest.relationshipId)).statusCode, 204);
+  assert.equal((await act(receiver, sender, 'accept', newRequest.relationshipId)).statusCode, 204);
+  assert.equal((await get(sender))[0].relation, 'friend');
+  assert.equal((await get(receiver))[0].relation, 'friend');
+
+  await request('PUT', '/v1/me/activity-visibility', { shareLauncherActivity: true, sharePlayTime: false }, token(sender));
+  assert.equal((await request('PUT', '/v1/me/launcher-presence', { gameId: null }, token(sender))).statusCode, 204);
+  assert.deepEqual((await get(receiver))[0].activity, { online: true, game: null });
+  assert.equal((await get(sender))[0].activity, null);
+
+  assert.equal((await act(sender, receiver, 'block')).statusCode, 204);
+  assert.equal((await get(sender))[0].relation, 'blocked');
+  assert.deepEqual(await get(receiver), []);
+  assert.equal((await request('GET', `${base}/${id(sender)}`, undefined, token(receiver))).statusCode, 404);
+  assert.equal((await act(receiver, sender, 'request')).statusCode, 404);
+  assert.equal((await act(receiver, sender, 'unblock')).statusCode, 204);
+  assert.equal((await act(receiver, sender, 'request')).statusCode, 404);
+  assert.equal((await act(sender, receiver, 'unblock')).statusCode, 204);
+  assert.deepEqual(await get(sender), []);
+  assert.equal((await act(receiver, sender, 'request')).statusCode, 204);
+
+  const secondSession = await request('POST', '/v1/auth/login', {
+    email: `${sender.profile.displayName}@example.test`, password: 'a-test-password',
+  });
+  assert.equal(secondSession.statusCode, 200);
+  assert.equal((await get(secondSession.json()))[0].relation, 'incoming');
+  assert.deepEqual(await get(chris), []);
+});

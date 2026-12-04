@@ -8,22 +8,34 @@ import type { PlayTimeInterval } from './play-time.js';
 import { nativeSessionHash } from './native-auth.js';
 import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibility } from './profile-activity.js';
 import type { ActivityVisibility } from './profile-activity.js';
+import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
+import type { FriendAction } from './friends.js';
 
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
 const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
-const gameId = { type: 'string', format: 'uuid' };
+const uuid = { type: 'string', format: 'uuid' };
+const profileParams = { type: 'object', required: ['profileId'], properties: { profileId: uuid } };
+const activitySchema = {
+  type: 'object', nullable: true, required: ['online', 'game'], properties: {
+    online: { type: 'boolean' },
+    game: { type: 'object', nullable: true, required: ['id', 'title'], properties: { id: uuid, title: { type: 'string' } } },
+  },
+};
 const publicProfileSchema = {
   type: 'object', required: ['profileId', 'displayName'], properties: {
-    ...publicProfileFields,
-    playTimeMilliseconds: { type: 'integer', minimum: 0 },
-    activity: {
-      type: 'object', required: ['online', 'game'], properties: {
-        online: { type: 'boolean' },
-        game: { type: 'object', nullable: true, required: ['id', 'title'], properties: { id: gameId, title: { type: 'string' } } },
-      },
-    },
+    ...publicProfileFields, playTimeMilliseconds: { type: 'integer', minimum: 0 }, activity: activitySchema,
   },
+};
+const friendListSchema = {
+  type: 'object', required: ['contacts'],
+  properties: { contacts: { type: 'array', items: {
+    type: 'object', required: ['profileId', 'displayName', 'relation', 'relationshipId', 'publicProfile', 'activity'],
+    properties: {
+      ...publicProfileFields, relation: { type: 'string', enum: ['friend', 'incoming', 'outgoing', 'blocked'] },
+      relationshipId: { ...uuid, nullable: true }, publicProfile: { type: 'boolean' }, activity: activitySchema,
+    },
+  } } },
 };
 const activityVisibilitySchema = {
   type: 'object', required: ['sharePlayTime', 'shareLauncherActivity'], additionalProperties: false,
@@ -133,7 +145,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       security: ownProfileResponse.security,
       body: {
         type: 'object', required: ['gameId'], additionalProperties: false,
-        properties: { gameId: { ...gameId, nullable: true } },
+        properties: { gameId: { ...uuid, nullable: true } },
       },
     },
   }, async (request, reply) => {
@@ -154,9 +166,50 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     });
   });
 
+  app.get('/v1/me/friends', {
+    schema: { security: ownProfileResponse.security, response: { 200: friendListSchema } },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner && listFriends(pool, owner.profileId);
+  }));
+
+  app.get<{ Params: { profileId: string } }>('/v1/me/friends/:profileId', {
+    schema: {
+      security: ownProfileResponse.security, params: profileParams,
+      response: { 200: { type: 'object', required: ['profileId', 'displayName'], properties: publicProfileFields } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner && findFriendProfile(pool, owner.profileId, request.params.profileId.toLowerCase());
+  }));
+
+  app.post<{ Params: { profileId: string }; Body: { action: FriendAction; relationshipId?: string } }>(
+    '/v1/me/friends/:profileId', {
+      bodyLimit: 256,
+      schema: {
+        security: ownProfileResponse.security, params: profileParams,
+        body: {
+          type: 'object', required: ['action'], additionalProperties: false,
+          properties: { action: { type: 'string', enum: friendActions }, relationshipId: uuid },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      if (!owner) return null;
+      const { action, relationshipId } = request.body;
+      if ((action === 'accept' || action === 'remove') && !relationshipId)
+        return reply.code(400).send({ status: 'relationship_id_required' });
+      const result = await changeFriend(pool, owner.profileId, request.params.profileId.toLowerCase(), action,
+        relationshipId?.toLowerCase());
+      if (result === 'ok') return reply.code(204).send();
+      if (result === 'unavailable') return null;
+      return reply.code(result === 'self' ? 400 : 409).send({ status: result });
+    }),
+  );
+
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
     schema: {
-      params: { type: 'object', required: ['profileId'], properties: { profileId: { type: 'string', format: 'uuid' } } },
+      params: profileParams,
       response: { 200: publicProfileSchema },
     },
   }, async (request, reply) => {
