@@ -18,6 +18,11 @@ bool write(const QString& path, const QByteArray& data)
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
 }
+QString sevenZipExecutable()
+{
+    const QString sevenZip = QStandardPaths::findExecutable("7zz");
+    return sevenZip.isEmpty() ? QStandardPaths::findExecutable("7z") : sevenZip;
+}
 bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
 {
     const auto download = root + "/split-download";
@@ -26,9 +31,7 @@ bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
         || !write(target + "/Old.exe", "previous") || !QDir().mkpath(download))
         return false;
 
-    QString sevenZip = QStandardPaths::findExecutable("7zz");
-    if (sevenZip.isEmpty())
-        sevenZip = QStandardPaths::findExecutable("7z");
+    const QString sevenZip = sevenZipExecutable();
     if (sevenZip.isEmpty())
         return false;
     QProcess pack;
@@ -47,7 +50,7 @@ bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
     if (!detected || !QFile::rename(second, second + ".partial"))
         return false;
     QString error;
-    if (!freetp::installPortableFromDownload(first, target, &error).isEmpty()
+    if (!freetp::installFromArchiveOrPortable(first, target, &error).isEmpty()
         || !QFileInfo::exists(target + "/Old.exe") || !QFile::rename(second + ".partial", second))
         return false;
 
@@ -105,8 +108,23 @@ printf MZ > "$destination/New.exe"
         || !QFile::remove(root + "/standalone/fail-install"))
         return false;
     error.clear();
-    return freetp::installInnoSetup(installer, target, &error, environment) == target
-        && !QFileInfo::exists(target + "/Old.exe") && QFileInfo::exists(target + "/New.exe");
+    if (freetp::installInnoSetup(installer, target, &error, environment) != target
+        || QFileInfo::exists(target + "/Old.exe") || !QFileInfo::exists(target + "/New.exe"))
+        return false;
+
+    const QString packageDirectory = root + "/installer-package";
+    if (!QDir().mkpath(packageDirectory))
+        return false;
+    const QString package = packageDirectory + "/installer.7z";
+    QProcess pack;
+    pack.setWorkingDirectory(QFileInfo(installer).absolutePath());
+    pack.start(sevenZipExecutable(), {"a", package, "setup.exe", "setup-1.bin"});
+    if (!pack.waitForFinished(10000) || pack.exitStatus() != QProcess::NormalExit || pack.exitCode() != 0)
+        return false;
+    const QString archiveTarget = root + "/archive-installed";
+    error.clear();
+    return freetp::installFromArchiveOrPortable(package, archiveTarget, &error, environment) == archiveTarget
+        && QFileInfo::exists(archiveTarget + "/New.exe");
 }
 
 }

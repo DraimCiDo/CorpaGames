@@ -2,6 +2,7 @@
 
 #include "file_utils.h"
 #include "install_heuristics.h"
+#include "installer_runner.h"
 
 #include <QDir>
 #include <QDirIterator>
@@ -103,7 +104,7 @@ bool isExcludedExecutable(const QString& fileName)
         QStringLiteral("unins000.exe"), QStringLiteral("uninstall.exe"),
         QStringLiteral("unitycrashhandler64.exe"), QStringLiteral("easyanticheat"),
         QStringLiteral("redist"), QStringLiteral("directx"), QStringLiteral("vcredist"),
-        QStringLiteral("installscript"), QStringLiteral("setup.exe"),
+        QStringLiteral("installscript"), QStringLiteral("setup"),
     };
     const QString lower = fileName.toLower();
     for (const QString& token : excluded) {
@@ -274,8 +275,8 @@ bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPa
     return true;
 }
 
-QString installPortableFromDownload(const QString& downloadPath, const QString& targetPath,
-                                    QString* errorOut)
+QString installFromArchiveOrPortable(const QString& downloadPath, const QString& targetPath,
+                                     QString* errorOut, const arachnel::core::WindowsRunEnv& env)
 {
     const QFileInfo download(downloadPath);
     const QFileInfo target(QDir::cleanPath(targetPath));
@@ -308,6 +309,16 @@ QString installPortableFromDownload(const QString& downloadPath, const QString& 
         return {};
 
     if (findGameExecutable(stagedGame).isEmpty()) {
+        const QString setup = findSetupExecutable(stagedGame);
+        if (!setup.isEmpty()) {
+            if (!isInnoSetupExecutable(setup)) {
+                if (errorOut)
+                    *errorOut = QCoreApplication::translate("Core", "This installer requires manual installation");
+                return {};
+            }
+            const QString installed = installInnoSetup(setup, targetPath, errorOut, env);
+            return installed.isEmpty() ? QString() : QDir(targetPath).absolutePath();
+        }
         const QString exe = download.isDir() ? findGameExecutable(downloadPath) : QString();
         if (exe.isEmpty()) {
             if (errorOut)

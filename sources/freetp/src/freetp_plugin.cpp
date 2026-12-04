@@ -344,7 +344,7 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
 
         cleanupInnoSideEffects(installPath);
     } else {
-        installPath = installPortableFromDownload(contentRoot, ctx.targetPath, &error);
+        installPath = installFromArchiveOrPortable(contentRoot, ctx.targetPath, &error, runEnv);
         if (installPath.isEmpty()) {
             result.success = false;
             result.error = error.isEmpty() ? QStringLiteral("Ошибка portable-установки") : error;

@@ -10,8 +10,8 @@ QString findGameExecutable(const QString& rootDir);
 
 QString findDownloadContentRoot(const QString& downloadPath);
 
-QString installPortableFromDownload(const QString& downloadPath, const QString& targetPath,
-                                    QString* errorOut);
+QString installFromArchiveOrPortable(const QString& downloadPath, const QString& targetPath,
+                                     QString* errorOut, const arachnel::core::WindowsRunEnv& env = {});
 
 /** Move game files from a misplaced Inno destination (e.g. Steam\\common) into targetPath. */
 bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPath,
