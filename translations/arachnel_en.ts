@@ -858,6 +858,22 @@
         <translation>Installation required</translation>
     </message>
     <message>
+        <source>Install failed: interrupted</source>
+        <translation>Install failed: interrupted</translation>
+    </message>
+    <message>
+        <source>Install failed: download files not found</source>
+        <translation>Install failed: download files not found</translation>
+    </message>
+    <message>
+        <source>Install failed: missing installation directory</source>
+        <translation>Install failed: missing installation directory</translation>
+    </message>
+    <message>
+        <source>Automatic installation is unavailable for %1</source>
+        <translation>Automatic installation is unavailable for %1</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Downloading…</source>
         <translation>Downloading…</translation>

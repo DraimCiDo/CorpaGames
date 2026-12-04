@@ -3,6 +3,7 @@
 #include "http_download_session.h"
 #include "i18n.h"
 #include "job_status.h"
+#include "job_install_artifact.h"
 #include "torrent_session.h"
 
 #include <QCoreApplication>
@@ -66,6 +67,8 @@ void JobOrchestrator::restoreJobs()
             }
             continue;
         }
+        if (recoverInterruptedInstall(job, isoNow()))
+            continue;
         if (job.pluginDownload) {
             // Old bug routed plugin jobs through startTorrent ("Failed to start torrent").
             const bool falseTorrentFail = job.status == QStringLiteral("failed")
@@ -176,11 +179,11 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
                                      const QString& sourceId, const QString& downloadUri,
                                      const QString& saveSubdir, const QString& coverUrl,
                                      const QString& libraryId, const QString& parentEntryId,
-                                     bool httpDownload, const QString& referer)
+                                     bool httpDownload, const QString& referer, const CatalogEntry* release)
 {
     const QString jobId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const QString downloadsRoot = m_settings->resolvedDownloadsRoot(libraryId);
-    const QString savePath = downloadsRoot + QLatin1Char('/') + saveSubdir;
+    const QString savePath = downloadsRoot + QLatin1Char('/') + saveSubdir + QLatin1Char('/') + jobId;
 
     JobEntry job;
     job.id = jobId;
@@ -199,6 +202,11 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
     job.parentEntryId = parentEntryId;
     job.referer = referer;
     job.httpDownload = httpDownload;
+    if (release) {
+        job.expectedVersion = release->version;
+        job.expectedUploadDate = release->uploadDate;
+        job.expectedSteamAppId = release->steamAppId;
+    }
     job.createdAt = isoNow();
     m_jobKinds.insert(jobId, kind);
 
@@ -303,7 +311,6 @@ QString JobOrchestrator::startCatalogDownload(const CatalogEntry& entry, JobKind
 
     const QString prefix =
         kind == JobKind::Update ? QStringLiteral("update") : QStringLiteral("install");
-    const QString saveSubdir = QStringLiteral("%1/%2").arg(prefix, entry.id);
     const QString title = kind == JobKind::Update
                               ? QStringLiteral("Updating %1").arg(entry.title)
                               : QStringLiteral("Downloading %1").arg(entry.title);
@@ -311,18 +318,8 @@ QString JobOrchestrator::startCatalogDownload(const CatalogEntry& entry, JobKind
     const QString libId = libraryId.isEmpty() ? m_settings->defaultLibraryId() : libraryId;
     const bool http = uri.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
                       || uri.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
-    const QString jobId = createJob(title, kind, entry.id, entry.sourceId, uri, saveSubdir, entry.coverUrl, libId,
-                                     {}, http);
-    if (!jobId.isEmpty() && m_jobStore) {
-        if (const auto* stored = m_jobStore->jobById(jobId)) {
-            auto job = *stored;
-            job.expectedVersion = entry.version;
-            job.expectedUploadDate = entry.uploadDate;
-            job.expectedSteamAppId = entry.steamAppId;
-            m_jobStore->upsertJob(job);
-        }
-    }
-    return jobId;
+    return createJob(title, kind, entry.id, entry.sourceId, uri, prefix, entry.coverUrl, libId,
+                     {}, http, {}, &entry);
 }
 
 QString JobOrchestrator::startPluginOwnedDownload(const CatalogEntry& entry, JobKind kind,

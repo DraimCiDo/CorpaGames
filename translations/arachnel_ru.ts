@@ -860,6 +860,22 @@
         <translation>Требуется установка</translation>
     </message>
     <message>
+        <source>Install failed: interrupted</source>
+        <translation>Установка прервана</translation>
+    </message>
+    <message>
+        <source>Install failed: download files not found</source>
+        <translation>Ошибка установки: скачанные файлы не найдены</translation>
+    </message>
+    <message>
+        <source>Install failed: missing installation directory</source>
+        <translation>Ошибка установки: папка с игрой не найдена</translation>
+    </message>
+    <message>
+        <source>Automatic installation is unavailable for %1</source>
+        <translation>Автоматическая установка для %1 недоступна</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Downloading…</source>
         <translation>Загрузка…</translation>

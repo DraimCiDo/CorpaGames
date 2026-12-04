@@ -115,18 +115,11 @@ InstallPlan InstallAnalyzer::pickBestPlan(const QVector<Candidate>& candidates,
         return plan;
 
     plan.analysis = chosen->analysis;
-    if (chosen->plugin) {
-        plan.installerPlugin = chosen->plugin;
-        plan.installerPluginId = chosen->pluginId;
-        plan.needsUserInput = chosen->analysis.confidence < 40;
-    } else {
-        plan.installerPlugin = bestInstallable ? bestInstallable->plugin : nullptr;
-        plan.installerPluginId = bestInstallable ? bestInstallable->pluginId : QString();
-        plan.needsUserInput = true;
-    }
-
-    if (plan.installerPlugin)
+    if (bestInstallable) {
+        plan.installerPlugin = bestInstallable->plugin;
+        plan.installerPluginId = bestInstallable->pluginId;
         plan.needsUserInput = plan.analysis.confidence < 40;
+    }
 
     return plan;
 }

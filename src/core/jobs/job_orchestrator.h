@@ -65,9 +65,10 @@ private:
                       const QString& sourceId, const QString& downloadUri, const QString& saveSubdir,
                       const QString& coverUrl, const QString& libraryId,
                       const QString& parentEntryId = {}, bool httpDownload = false,
-                      const QString& referer = {});
+                      const QString& referer = {}, const CatalogEntry* release = nullptr);
     void startTorrent(const JobEntry& job);
     void startHttp(const JobEntry& job);
+    void completeTransfer(const QString& jobId, const QString& artifactPath);
     void persistJob(const JobEntry& job);
     JobEntry jobFromModelRow(int row) const;
     void updateJobInModel(const JobEntry& job);

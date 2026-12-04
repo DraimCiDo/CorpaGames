@@ -1,4 +1,5 @@
 #include "core_controller_impl.h"
+#include "job_install_artifact.h"
 
 namespace arachnel::core {
 
@@ -10,6 +11,12 @@ bool jobHasInstallableFiles(const JobEntry& job)
     if (job.status == QStringLiteral("completed"))
         return true;
     return job.status == QStringLiteral("failed") && isJobInstallFailed(job.detail);
+}
+
+bool jobHasUnappliedUpdate(const JobEntry& job)
+{
+    return job.kind == JobKind::Update
+        && job.detail != QStringLiteral("Installed") && job.detail != QStringLiteral("Установлено");
 }
 
 } // namespace
@@ -76,7 +83,8 @@ void CoreController::retryInstall(const QString& jobId)
         // Install folder exists but launch is not ready — allow base game reinstall.
     }
 
-    if (job->savePath.isEmpty() || !QDir(job->savePath).exists()) {
+    const QString artifact = downloadInstallArtifact(*job);
+    if (artifact.isEmpty()) {
         showNotice(QCoreApplication::translate("Core", "Download files not found"));
         return;
     }
@@ -87,12 +95,12 @@ void CoreController::retryInstall(const QString& jobId)
         return;
     }
 
-    if (!hasInstallHandlerForPath(job->sourceId, job->savePath)) {
+    if (!hasInstallHandlerForPath(job->sourceId, artifact)) {
         offerManualInstallForJob(*job);
         return;
     }
 
-    startPluginInstall(*entry, job->sourceId, job->savePath, job->kind, job->libraryId, job->id);
+    startPluginInstall(*entry, job->sourceId, artifact, job->kind, job->libraryId, job->id);
 }
 
 bool CoreController::canRetryJobInstall(const QString& jobId) const
@@ -101,16 +109,17 @@ bool CoreController::canRetryJobInstall(const QString& jobId) const
     if (!job || !jobHasInstallableFiles(*job))
         return false;
 
+    if (jobHasUnappliedUpdate(*job))
+        return !downloadInstallArtifact(*job).isEmpty();
+
     if (isJobInstallFailed(job->detail)) {
-        if (job->kind == JobKind::Update)
-            return !job->savePath.isEmpty() && QDir(job->savePath).exists();
         if (!job->parentEntryId.isEmpty()) {
             if (isCatalogAddonInstalled(job->parentEntryId, job->entryId))
                 return false;
             return !resolveAddonArtifactPath(job->parentEntryId, job->entryId).isEmpty();
         }
         if (gameNeedsInstall(job->entryId))
-            return !job->savePath.isEmpty() && QDir(job->savePath).exists();
+            return !downloadInstallArtifact(*job).isEmpty();
         for (const JobEntry& addonJob : m_jobStore.jobs()) {
             if (addonJob.parentEntryId != job->entryId)
                 continue;
@@ -129,7 +138,7 @@ bool CoreController::canRetryJobInstall(const QString& jobId) const
     }
 
     if (gameNeedsInstall(job->entryId))
-        return !job->savePath.isEmpty() && QDir(job->savePath).exists();
+        return !downloadInstallArtifact(*job).isEmpty();
 
     const CatalogEntry* parent = findCatalogEntry(job->entryId);
     if (!parent)
@@ -150,9 +159,9 @@ bool CoreController::canManualInstallJob(const QString& jobId) const
         return false;
     if (!job->parentEntryId.isEmpty())
         return false;
-    if (!gameNeedsInstall(job->entryId))
+    if (!jobHasUnappliedUpdate(*job) && !gameNeedsInstall(job->entryId))
         return false;
-    return !job->savePath.isEmpty() && QDir(job->savePath).exists();
+    return !downloadInstallArtifact(*job).isEmpty();
 }
 
 // Narrower than canManualInstallJob: only when Core cannot install the files itself.
@@ -165,7 +174,7 @@ bool CoreController::jobNeedsManualInstall(const QString& jobId) const
         return false;
     if (isJobInstallFailed(job->detail) || job->status == QStringLiteral("failed"))
         return true;
-    return !hasInstallHandlerForPath(job->sourceId, job->savePath);
+    return !hasInstallHandlerForPath(job->sourceId, downloadInstallArtifact(*job));
 }
 
 void CoreController::openJobDownloadFolder(const QString& jobId)
@@ -238,17 +247,25 @@ void CoreController::offerManualInstallForJob(const JobEntry& job)
 
 void CoreController::confirmManualInstall(const QString& jobId)
 {
-    const JobEntry* job = m_jobStore.jobById(jobId);
-    if (!job)
+    const JobEntry* stored = m_jobStore.jobById(jobId);
+    if (!stored || !canManualInstallJob(jobId))
         return;
-
-    if (job->savePath.isEmpty() || !QDir(job->savePath).exists()) {
+    const JobEntry job = *stored;
+    const QString artifact = downloadInstallArtifact(job);
+    if (artifact.isEmpty()) {
         showNotice(QCoreApplication::translate("Core", "Download files not found"));
         return;
     }
 
-    const QString installFolder = browseInstallFolder(job->savePath);
+    const QFileInfo artifactInfo(artifact);
+    const QString installFolder = browseInstallFolder(artifactInfo.isDir() ? artifact
+                                                                           : artifactInfo.absolutePath());
     if (installFolder.isEmpty())
+        return;
+
+    const JobEntry* current = m_jobStore.jobById(jobId);
+    if (!current || !jobHasInstallableFiles(*current) || current->completedAt != job.completedAt
+        || downloadInstallArtifact(*current) != artifact)
         return;
 
     const QString executable = findGameExecutableInTree(installFolder);
@@ -258,16 +275,16 @@ void CoreController::confirmManualInstall(const QString& jobId)
         return;
     }
 
-    const auto entry = resolveCatalogEntry(job->entryId, job->sourceId, job);
+    const auto entry = resolveCatalogEntry(job.entryId, job.sourceId, &job);
     if (!entry) {
         showNotice(QCoreApplication::translate("Core", "Could not find game to install"));
         return;
     }
 
-    const InstallKind kind = detectInstallKindForEntry(job->sourceId, job->savePath);
-    commitInstalledCatalogGame(*entry, job->sourceId, job->savePath, job->libraryId, installFolder,
+    const InstallKind kind = detectInstallKindForEntry(job.sourceId, artifact);
+    commitInstalledCatalogGame(*entry, job.sourceId, artifact, job.libraryId, installFolder,
                                kind);
-    setGameExecutableOverride(job->entryId, executable);
+    setGameExecutableOverride(job.entryId, executable);
     m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("completed"),
                                    QCoreApplication::translate("Core", "Installed"));
     showNotice(QCoreApplication::translate("Core", "Manual install complete for %1").arg(entry->title));

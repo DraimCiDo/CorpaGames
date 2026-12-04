@@ -15,6 +15,7 @@
 #include <QtConcurrent>
 
 #include "download_completion_outbox.h"
+#include "job_install_artifact.h"
 #include "library_platform_identity.h"
 #include "platform_account.h"
 #include "platform_friends.h"
@@ -742,7 +743,12 @@ void CoreController::initializeServices()
             [this](const QString& jobId, const QString& entryId, const QString& sourceId,
                    const QString& artifactPath, JobKind kind, const QString& libraryId) {
                 const JobEntry* job = m_jobStore.jobById(jobId);
-                if (job && job->pluginDownload) {
+                if (!job || downloadInstallArtifact(*job).isEmpty()) {
+                    m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                                  QStringLiteral("Install failed: download files not found"));
+                    return;
+                }
+                if (job->pluginDownload) {
                     auto entry = resolveCatalogEntry(entryId, sourceId, job);
                     if (!entry) {
                         showNotice(QCoreApplication::translate(
@@ -816,32 +822,8 @@ void CoreController::initializeServices()
                     return;
                 }
 
-                InstallContext probeCtx;
-                probeCtx.sourceId = sourceId;
-                probeCtx.downloadPath = artifactPath;
-                if (m_installAnalyzer
-                    && m_installAnalyzer->resolveDownload(probeCtx).installerPlugin) {
-                    const InstallKind detectedKind =
-                        detectInstallKindForEntry(sourceId, artifactPath);
-                    syncCatalogInstallKind(entryId, detectedKind);
-                    startPluginInstall(*entry, sourceId, artifactPath, kind, libraryId, jobId);
-                    return;
-                }
-
-                const LibraryGame* existing = m_libraryStore.gameById(entryId);
-                const QString installPath =
-                    existing && !existing->installPath.isEmpty() ? existing->installPath
-                                                                 : QString();
-                if (!installPath.isEmpty()) {
-                    commitInstalledCatalogGame(*entry, sourceId, artifactPath, libraryId, installPath,
-                                               entry->installKind);
-                    return;
-                }
-
                 ensureLibraryPlaceholder(*entry, libraryId);
-                m_jobOrchestrator->setJobPhase(
-                    jobId, QStringLiteral("completed"),
-                    QCoreApplication::translate("Core", "Download complete - install manually"));
+                startPluginInstall(*entry, sourceId, artifactPath, kind, libraryId, jobId);
             });
 
     connect(m_jobOrchestrator, &JobOrchestrator::downloadFailed, this,

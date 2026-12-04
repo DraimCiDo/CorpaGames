@@ -33,6 +33,7 @@ add_test(NAME download_completion_outbox COMMAND download_completion_outbox_test
 
 qt_add_executable(http_download_session_test
     http_download_session_test.cpp
+    "${core}/jobs/job_store.cpp"
     "${core}/jobs/http_download_session.cpp"
 )
 target_compile_features(http_download_session_test PRIVATE cxx_std_20)

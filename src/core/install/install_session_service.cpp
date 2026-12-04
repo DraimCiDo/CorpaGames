@@ -11,6 +11,7 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 
 namespace arachnel::core {
 
@@ -66,14 +67,13 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
     const InstallPlan plan = m_installAnalyzer ? m_installAnalyzer->resolveDownload(ctx) : InstallPlan{};
     if (!plan.installerPlugin) {
         if (!jobId.isEmpty()) {
-            if (const JobEntry* job = m_jobStore->jobById(jobId))
-                m_hooks.offerManualInstall(*job);
-        } else {
-            m_hooks.showNotice(
-                QCoreApplication::translate("Core", "Can't install %1 - install a plugin for this source")
-                    .arg(entry.title),
-                true);
+            clearSession(entry.id);
+            m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("completed"),
+                                          QStringLiteral("Installation required"));
         }
+        m_hooks.showNotice(QCoreApplication::translate(
+                               "Core", "Automatic installation is unavailable for %1").arg(entry.title),
+                           true);
         return;
     }
 
@@ -94,15 +94,16 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
         plan.installerPlugin, ctx,
         [this, entry, sourceId, savePath, kind, libId, jobId, detectedKind](const InstallResult& result) {
             m_installingEntries.remove(entry.id);
-            if (!result.success) {
-                const QString detail = result.error.isEmpty()
-                                           ? QStringLiteral("Install failed")
-                                           : QStringLiteral("Install failed: %1").arg(result.error);
+            if (!result.success || !QFileInfo(result.installPath).isDir()) {
+                const QString error = result.success ? QStringLiteral("Missing installation directory")
+                                                     : result.error;
+                const QString detail = error.isEmpty() ? QStringLiteral("Install failed")
+                                                       : QStringLiteral("Install failed: %1").arg(error);
                 if (!jobId.isEmpty())
                     m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"), detail);
                 clearSession(entry.id);
                 m_hooks.showNotice(QCoreApplication::translate("Core", "Install failed for %1: %2")
-                                       .arg(entry.title, result.error),
+                                       .arg(entry.title, error),
                                    true);
                 if (!jobId.isEmpty()) {
                     if (const JobEntry* job = m_jobStore->jobById(jobId))

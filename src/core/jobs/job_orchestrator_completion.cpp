@@ -5,6 +5,7 @@
 #include "torrent_session.h"
 
 #include <QDateTime>
+#include <QFileInfo>
 
 namespace arachnel::core {
 namespace {
@@ -13,27 +14,38 @@ QString isoNow() { return QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 
 void JobOrchestrator::completePluginDownload(const QString& jobId, const QString& installPath)
 {
+    completeTransfer(jobId, installPath);
+}
+
+void JobOrchestrator::completeTransfer(const QString& jobId, const QString& artifactPath)
+{
     const int row = m_jobs->indexOfJob(jobId);
     if (row < 0)
         return;
+
     JobEntry job = jobFromModelRow(row);
     if (isJobTerminal(job.status))
         return;
+    if (job.pluginDownload && !QFileInfo(artifactPath).isDir()) {
+        failPluginDownload(jobId, QStringLiteral("Install failed: missing installation directory"));
+        return;
+    }
+
     job.status = QStringLiteral("completed");
     job.progress = 100;
-    job.detail = QStringLiteral("Installed");
-    job.artifactPath = installPath;
+    job.detail = job.pluginDownload ? QStringLiteral("Installed") : QStringLiteral("Download complete");
+    job.artifactPath = artifactPath;
     job.completedAt = isoNow();
     if (job.transferCompletedAt.isEmpty())
         job.transferCompletedAt = job.completedAt;
     updateJobInModel(job);
     persistJob(job);
     m_jobStore->save();
-    const JobKind kind = m_jobKinds.value(jobId, job.kind);
+
     m_jobKinds.remove(jobId);
     m_pluginSpeed.remove(jobId);
     m_pluginEstimatedTotal.remove(jobId);
-    emit downloadCompleted(jobId, job.entryId, job.sourceId, installPath, kind, job.libraryId);
+    emit downloadCompleted(jobId, job.entryId, job.sourceId, artifactPath, job.kind, job.libraryId);
 }
 
 void JobOrchestrator::failPluginDownload(const QString& jobId, const QString& error)
@@ -66,7 +78,7 @@ QString JobOrchestrator::startAddonDownload(const CatalogEntry& parent,
         }
     }
 
-    const QString saveSubdir = QStringLiteral("addons/%1/%2").arg(parent.id, addon.id);
+    const QString saveSubdir = QStringLiteral("addons");
     const QString title = QStringLiteral("Add-on %1 - %2").arg(parent.title, addon.title);
     const QString libId = m_settings->defaultLibraryId();
 
@@ -332,28 +344,7 @@ void JobOrchestrator::setJobPhase(const QString& jobId, const QString& status,
 
 void JobOrchestrator::onTorrentFinished(const QString& jobId, const QString& savePath)
 {
-    const int row = m_jobs->indexOfJob(jobId);
-    if (row < 0)
-        return;
-
-    JobEntry job = jobFromModelRow(row);
-    if (isJobTerminal(job.status))
-        return;
-    const JobKind kind = m_jobKinds.value(jobId, JobKind::Download);
-
-    job.status = QStringLiteral("completed");
-    job.progress = 100;
-    job.detail = QStringLiteral("Download complete");
-    job.artifactPath = savePath;
-    job.completedAt = isoNow();
-    if (job.transferCompletedAt.isEmpty())
-        job.transferCompletedAt = job.completedAt;
-    updateJobInModel(job);
-    persistJob(job);
-    m_jobStore->save();
-
-    emit downloadCompleted(jobId, job.entryId, job.sourceId, savePath, kind, job.libraryId);
-    m_jobKinds.remove(jobId);
+    completeTransfer(jobId, savePath);
 }
 
 void JobOrchestrator::onTorrentFailed(const QString& jobId, const QString& error)
@@ -402,28 +393,7 @@ void JobOrchestrator::onHttpProgress(const QString& jobId, int progress, qint64 
 
 void JobOrchestrator::onHttpFinished(const QString& jobId, const QString& filePath)
 {
-    const int row = m_jobs->indexOfJob(jobId);
-    if (row < 0)
-        return;
-
-    JobEntry job = jobFromModelRow(row);
-    if (isJobTerminal(job.status))
-        return;
-    const JobKind kind = m_jobKinds.value(jobId, JobKind::Download);
-
-    job.status = QStringLiteral("completed");
-    job.progress = 100;
-    job.detail = QStringLiteral("Download complete");
-    job.artifactPath = filePath;
-    job.completedAt = isoNow();
-    if (job.transferCompletedAt.isEmpty())
-        job.transferCompletedAt = job.completedAt;
-    updateJobInModel(job);
-    persistJob(job);
-    m_jobStore->save();
-
-    emit downloadCompleted(jobId, job.entryId, job.sourceId, filePath, kind, job.libraryId);
-    m_jobKinds.remove(jobId);
+    completeTransfer(jobId, filePath);
 }
 
 void JobOrchestrator::onHttpFailed(const QString& jobId, const QString& error)

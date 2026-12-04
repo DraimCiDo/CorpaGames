@@ -1,10 +1,14 @@
 #include "http_download_session.h"
+#include "job_install_artifact.h"
+#include "job_store.h"
 
 #include <QDir>
 #include <QFile>
 #include <QHostAddress>
 #include <QPointer>
 #include <QSignalSpy>
+#include <QStandardPaths>
+#include <QUuid>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -18,6 +22,7 @@ class HttpDownloadSessionTest : public QObject
 
 private slots:
     void commitsOnlyCompleteResponses();
+    void preservesTheExactArtifactAfterInterruptedInstallation();
 };
 
 void HttpDownloadSessionTest::commitsOnlyCompleteResponses()
@@ -100,6 +105,71 @@ void HttpDownloadSessionTest::commitsOnlyCompleteResponses()
     QTRY_COMPARE(finished.size(), 2);
     QCOMPARE(failed.size(), 3);
     QCOMPARE(readArtifact(), complete);
+}
+
+void HttpDownloadSessionTest::preservesTheExactArtifactAfterInterruptedInstallation()
+{
+    using namespace arachnel::core;
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString requested = directory.filePath(QStringLiteral("Selected ISO.iso"));
+    const QString unrelated = directory.filePath(QStringLiteral("Another release.rar"));
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setApplicationName(QStringLiteral("corpagames-handoff-")
+                                         + QUuid::createUuid().toString(QUuid::Id128));
+    const QString jobData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    for (const QString& name : {requested, unrelated}) {
+        QFile file(name);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write("payload"), 7);
+    }
+
+    JobEntry job;
+    job.httpDownload = true;
+    job.kind = JobKind::Update;
+    job.id = QStringLiteral("existing-job");
+    job.savePath = directory.path();
+    job.artifactPath = requested;
+    job.status = QStringLiteral("installing");
+    job.transferCompletedAt = QStringLiteral("2026-01-01T04:30:00Z");
+    job.expectedVersion = QStringLiteral("4.1");
+    JobStore original;
+    original.setJobs({job});
+    JobStore restored;
+    restored.load();
+    QCOMPARE(restored.jobs().size(), 1);
+    job = restored.jobs().first();
+    QVERIFY(recoverInterruptedInstall(job, QStringLiteral("2026-01-01T04:40:00Z")));
+    QCOMPARE(job.status, QStringLiteral("failed"));
+    QCOMPARE(job.id, QStringLiteral("existing-job"));
+    QCOMPARE(job.transferCompletedAt, QStringLiteral("2026-01-01T04:30:00Z"));
+    QCOMPARE(job.completedAt, QStringLiteral("2026-01-01T04:40:00Z"));
+    QCOMPARE(job.expectedVersion, QStringLiteral("4.1"));
+    QCOMPARE(downloadInstallArtifact(job), requested);
+    QVERIFY(QFile::remove(requested));
+    QVERIFY(QFile::exists(unrelated));
+    QVERIFY(downloadInstallArtifact(job).isEmpty());
+
+    QFile empty(requested);
+    QVERIFY(empty.open(QIODevice::WriteOnly));
+    empty.close();
+    QVERIFY(downloadInstallArtifact(job).isEmpty());
+
+    JobEntry legacy;
+    legacy.savePath = directory.path();
+    QCOMPARE(downloadInstallArtifact(legacy), directory.path());
+    legacy.status = QStringLiteral("installing");
+    QVERIFY(!recoverInterruptedInstall(legacy, {}));
+    JobEntry torrent = job;
+    torrent.httpDownload = false;
+    torrent.status = QStringLiteral("installing");
+    torrent.artifactPath = directory.path();
+    QVERIFY(recoverInterruptedInstall(torrent, job.completedAt));
+    QCOMPARE(downloadInstallArtifact(torrent), directory.path());
+    torrent.pluginDownload = true;
+    torrent.status = QStringLiteral("installing");
+    QVERIFY(!recoverInterruptedInstall(torrent, job.completedAt));
+    QVERIFY(QDir(jobData).removeRecursively());
 }
 
 QTEST_GUILESS_MAIN(HttpDownloadSessionTest)
