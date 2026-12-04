@@ -2859,6 +2859,30 @@
         <source>ISO installer</source>
         <translation>Установщик из ISO</translation>
     </message>
+    <message>
+        <source>Missing first archive volume: %1</source>
+        <translation>Отсутствует первый том архива: %1</translation>
+    </message>
+    <message>
+        <source>Unsupported archive file</source>
+        <translation>Формат архива не поддерживается</translation>
+    </message>
+    <message>
+        <source>Archive file detected</source>
+        <translation>Обнаружен архив</translation>
+    </message>
+    <message>
+        <source>Choose separate download and installation directories</source>
+        <translation>Выберите разные папки для загрузки и установки</translation>
+    </message>
+    <message>
+        <source>Previous installation preserved at %1</source>
+        <translation>Предыдущая установка сохранена в %1</translation>
+    </message>
+    <message>
+        <source>Unsupported file in portable package: %1</source>
+        <translation>Неподдерживаемый файл в portable-пакете: %1</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>

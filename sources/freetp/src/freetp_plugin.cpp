@@ -296,8 +296,11 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
 {
     arachnel::core::InstallResult result;
 
-    const QString contentRoot = findDownloadContentRoot(ctx.downloadPath);
-    if (contentRoot.isEmpty() || !QDir(contentRoot).exists()) {
+    const QFileInfo download(ctx.downloadPath);
+    const bool archive = download.isFile()
+        && !arachnel::core::firstArchiveVolumeName(download.fileName()).isEmpty();
+    const QString contentRoot = archive ? download.absoluteFilePath() : findDownloadContentRoot(ctx.downloadPath);
+    if (contentRoot.isEmpty() || !QFileInfo::exists(contentRoot)) {
         result.success = false;
         result.error = QStringLiteral("Файлы загрузки не найдены");
         return result;
@@ -307,7 +310,7 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
     QString installPath;
     const arachnel::core::WindowsRunEnv runEnv = windowsRunEnvFromInstallContext(ctx);
 
-    if (shouldUseInnoInstaller(contentRoot, ctx)) {
+    if (!archive && shouldUseInnoInstaller(contentRoot, ctx)) {
         const QString setupExe = findSetupExecutable(contentRoot);
         if (setupExe.isEmpty()) {
             result.success = false;

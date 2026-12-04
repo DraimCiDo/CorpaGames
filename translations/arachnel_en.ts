@@ -2857,6 +2857,30 @@
         <source>ISO installer</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Missing first archive volume: %1</source>
+        <translation>Missing first archive volume: %1</translation>
+    </message>
+    <message>
+        <source>Unsupported archive file</source>
+        <translation>Unsupported archive file</translation>
+    </message>
+    <message>
+        <source>Archive file detected</source>
+        <translation>Archive file detected</translation>
+    </message>
+    <message>
+        <source>Choose separate download and installation directories</source>
+        <translation>Choose separate download and installation directories</translation>
+    </message>
+    <message>
+        <source>Previous installation preserved at %1</source>
+        <translation>Previous installation preserved at %1</translation>
+    </message>
+    <message>
+        <source>Unsupported file in portable package: %1</source>
+        <translation>Unsupported file in portable package: %1</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>

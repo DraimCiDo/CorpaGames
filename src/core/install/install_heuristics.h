@@ -7,6 +7,8 @@
 
 namespace arachnel::core {
 
+QString firstArchiveVolumeName(const QString& fileName);
+
 bool isExcludedGameExecutable(const QString& fileName);
 QString findGameExecutableInTree(const QString& rootDir, const QString& gameTitle = {});
 QString findSetupExecutableInTree(const QString& rootDir);

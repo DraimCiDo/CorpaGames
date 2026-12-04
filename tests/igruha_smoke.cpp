@@ -1,10 +1,13 @@
 #include "plugin_interface.h"
 #include "archive_installer.h"
+#include "install_heuristics.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QLibrary>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 using namespace arachnel::core;
 namespace {
@@ -14,6 +17,52 @@ bool write(const QString& path, const QByteArray& data)
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
 }
+bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
+{
+    const auto download = root + "/split-download";
+    const auto target = root + "/split-installed";
+    if (!write(root + "/split-input/Game.exe", QByteArray(65536, 'x'))
+        || !write(target + "/Old.exe", "previous") || !QDir().mkpath(download))
+        return false;
+
+    QString sevenZip = QStandardPaths::findExecutable("7zz");
+    if (sevenZip.isEmpty())
+        sevenZip = QStandardPaths::findExecutable("7z");
+    if (sevenZip.isEmpty())
+        return false;
+    QProcess pack;
+    pack.setWorkingDirectory(root + "/split-input");
+    pack.start(sevenZip, {"a", "-t7z", "-mx=0", "-v16k", download + "/game.7z", "Game.exe"});
+    if (!pack.waitForFinished(10000) || pack.exitStatus() != QProcess::NormalExit || pack.exitCode() != 0)
+        return false;
+
+    const QString first = download + "/game.7z.001";
+    const QString second = download + "/game.7z.002";
+    InstallContext install;
+    install.targetPath = target;
+    install.downloadPath = first;
+    const bool detected = plugin.analyzeDownload(install).canInstall
+        && plugin.analyzeFileNames({"game.7z.001", "game.7z.002"}).methodId == "portable-archive";
+    if (!detected || !QFile::rename(second, second + ".partial"))
+        return false;
+    QString error;
+    if (!freetp::installPortableFromDownload(first, target, &error).isEmpty()
+        || !QFileInfo::exists(target + "/Old.exe") || !QFile::rename(second + ".partial", second))
+        return false;
+
+    install.downloadPath = download;
+    const auto result = plugin.installFromDownload(install);
+    if (!result.success || !QFileInfo::exists(target + "/Game.exe") || QFileInfo::exists(target + "/Old.exe"))
+        return false;
+
+    install.downloadPath = second;
+    install.targetPath = root + "/split-selected";
+    if (!write(download + "/unrelated.rar", "not an archive"))
+        return false;
+    const auto selected = plugin.installFromDownload(install);
+    return selected.success && QFileInfo::exists(install.targetPath + "/Game.exe");
+}
+
 }
 int main(int argc, char** argv)
 {
@@ -43,14 +92,17 @@ int main(int argc, char** argv)
             && p->search("hela").size() == 1;
     }
     const auto download = tmp.path() + "/download";
-    ok = ok && write(download + "/Hela.exe", "MZ-fixture");
+    ok = ok && write(download + "/Hela/Binaries/Hela.exe", "MZ-fixture")
+        && write(download + "/Hela/Content/asset.dat", "fixture asset");
     if (ok) {
         InstallContext ctx;
         ctx.downloadPath = download;
         ctx.targetPath = tmp.path() + "/installed";
         ctx.installKind = InstallKind::PortableArchive;
         const auto result = p->installFromDownload(ctx);
-        ok = result.success && QFileInfo::exists(result.installPath + "/Hela.exe");
+        ok = result.success && QFileInfo::exists(result.installPath + "/Hela/Binaries/Hela.exe")
+            && QFileInfo::exists(result.installPath + "/Hela/Content/asset.dat")
+            && QFileInfo::exists(download + "/Hela/Content/asset.dat");
         LibraryGame game; game.installPath = result.installPath;
         const auto launch = p->launchInfo(game);
         ok = ok && QFileInfo(launch.executable).fileName() == "Hela.exe"
@@ -102,6 +154,15 @@ int main(int argc, char** argv)
         request.sourcePageUrl.clear();
         resolved = p->resolveDownload(request);
         ok = ok && resolved.sourcePageUrl.isEmpty() && resolved.id == request.id;
+    }
+    if (ok) {
+        ok = firstArchiveVolumeName("Game.PART003.RAR") == "Game.PART001.RAR"
+            && firstArchiveVolumeName("Game.part2.rar") == "Game.part1.rar"
+            && firstArchiveVolumeName("Game.r00") == "Game.rar"
+            && firstArchiveVolumeName("Game.zip.002") == "Game.zip.001"
+            && checkMultipartInstall(*p, tmp.path());
+        if (!ok)
+            qWarning("Multipart archive installation or rollback check failed");
     }
     destroy(p);
     return ok ? 0 : 4;

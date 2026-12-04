@@ -4,30 +4,47 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 namespace arachnel::core {
 
 namespace {
 
-QStringList archiveSuffixes()
-{
-    return {QStringLiteral(".zip"), QStringLiteral(".7z"), QStringLiteral(".rar")};
-}
-
 bool pathHasArchive(const QString& rootDir)
 {
     QDirIterator it(rootDir, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) {
-        const QString path = it.next();
-        for (const QString& suffix : archiveSuffixes()) {
-            if (path.endsWith(suffix, Qt::CaseInsensitive))
-                return true;
-        }
+        if (!firstArchiveVolumeName(QFileInfo(it.next()).fileName()).isEmpty())
+            return true;
     }
     return false;
 }
 
 } // namespace
+
+QString firstArchiveVolumeName(const QString& fileName)
+{
+    static const QRegularExpression numbered(
+        QStringLiteral(R"(^(.*\.part)([0-9]+)(\.rar)$|^(.*\.(?:7z|zip)\.)([0-9]{3,})$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto volume = numbered.match(fileName);
+    if (volume.hasMatch()) {
+        if (!volume.captured(1).isEmpty()) {
+            return volume.captured(1)
+                + QStringLiteral("1").rightJustified(volume.capturedLength(2), QLatin1Char('0'))
+                + volume.captured(3);
+        }
+        return volume.captured(4) + QStringLiteral("1").rightJustified(volume.capturedLength(5), QLatin1Char('0'));
+    }
+    static const QRegularExpression legacyRar(QStringLiteral(R"(\.r[0-9]{2}$)"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    if (legacyRar.match(fileName).hasMatch())
+        return fileName.chopped(4) + QStringLiteral(".rar");
+    const QString suffix = QFileInfo(fileName).suffix().toLower();
+    if (suffix == QLatin1String("rar") || suffix == QLatin1String("7z") || suffix == QLatin1String("zip"))
+        return fileName;
+    return {};
+}
 
 bool isExcludedGameExecutable(const QString& fileName)
 {
@@ -227,6 +244,11 @@ QString findDownloadContentRoot(const QString& downloadPath)
 
 InstallAnalysis analyzeDownloadPath(const QString& downloadPath)
 {
+    const QFileInfo download(downloadPath);
+    if (download.isFile() && !firstArchiveVolumeName(download.fileName()).isEmpty()) {
+        return makeInstallAnalysis(InstallKind::PortableArchive, QStringLiteral("portable-archive"),
+                                   80, QStringLiteral("Archive file detected"), true);
+    }
     const QString contentRoot = findDownloadContentRoot(downloadPath);
     if (contentRoot.isEmpty() || !QDir(contentRoot).exists()) {
         return makeInstallAnalysis(InstallKind::PortableArchive, QStringLiteral("unknown"), 0,
@@ -270,10 +292,8 @@ InstallAnalysis analyzeTorrentFileNames(const QStringList& fileNames)
             hasSetup = true;
         if (fileName.endsWith(QStringLiteral(".ftp")))
             hasFtpChunk = true;
-        for (const QString& suffix : archiveSuffixes()) {
-            if (fileName.endsWith(suffix))
-                hasArchive = true;
-        }
+        if (!firstArchiveVolumeName(fileName).isEmpty())
+            hasArchive = true;
     }
 
     if (hasFtpChunk) {
