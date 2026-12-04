@@ -2,6 +2,7 @@
 
 #include "archive_installer.h"
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -11,6 +12,7 @@
 #include <QStandardPaths>
 #include <QDateTime>
 #include <QThread>
+#include <QTemporaryDir>
 
 #if defined(Q_OS_WIN)
 #ifndef NOMINMAX
@@ -126,25 +128,6 @@ bool innoLogIndicatesFinished(const QString& logPath)
     const QByteArray text = file.readAll();
     return text.contains("Log closed.") || text.contains("Deinitializing Setup.")
            || text.contains("Installation process succeeded.");
-}
-
-void clearTargetDirectory(const QString& targetPath, QString* errorOut)
-{
-    QDir targetDir(targetPath);
-    if (!targetDir.exists())
-        return;
-
-    if (targetDir.removeRecursively())
-        return;
-
-    const QString backupPath =
-        targetPath + QStringLiteral(".old-")
-        + QString::number(QDateTime::currentMSecsSinceEpoch());
-    if (QDir().rename(targetPath, backupPath))
-        return;
-
-    if (errorOut)
-        *errorOut = QStringLiteral("Не удалось очистить папку установки");
 }
 
 QString waitForGameExecutable(const QString& targetPath)
@@ -515,19 +498,9 @@ bool isInnoSetupExecutable(const QString& setupPath)
     return header.contains("Inno Setup");
 }
 
-QString installInnoSetup(const QString& setupPath, const QString& targetPath, QString* errorOut,
-                         const arachnel::core::WindowsRunEnv& env)
+static QString installInnoIntoTarget(const QString& setupPath, const QString& targetPath, QString* errorOut,
+                                     const arachnel::core::WindowsRunEnv& env)
 {
-    if (!QFileInfo::exists(setupPath)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Установщик не найден");
-        return {};
-    }
-
-    clearTargetDirectory(targetPath, errorOut);
-    if (errorOut && !errorOut->isEmpty())
-        return {};
-
     if (!QDir().mkpath(targetPath)) {
         if (errorOut)
             *errorOut = QStringLiteral("Не удалось создать папку установки");
@@ -582,6 +555,54 @@ QString installInnoSetup(const QString& setupPath, const QString& targetPath, QS
     }
 
     return QFileInfo(exe).absolutePath();
+}
+
+QString installInnoSetup(const QString& setupPath, const QString& targetPath, QString* errorOut,
+                         const arachnel::core::WindowsRunEnv& env)
+{
+    const QFileInfo setup(setupPath);
+    const QFileInfo target(QDir::cleanPath(targetPath));
+    if (!setup.isFile() || targetPath.isEmpty() || target.fileName().isEmpty()
+        || target.fileName() == QLatin1String(".") || target.fileName() == QLatin1String("..")
+        || target.isSymLink() || (target.exists() && !target.isDir())
+        || !QDir().mkpath(target.absolutePath())) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Could not prepare installation directory");
+        return {};
+    }
+    const QString targetLocation = QDir(QDir(target.absolutePath()).canonicalPath()).filePath(target.fileName());
+    if (setup.canonicalFilePath().startsWith(targetLocation + QLatin1Char('/'), Qt::CaseInsensitive)) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Choose separate download and installation directories");
+        return {};
+    }
+
+    QTemporaryDir backup(target.absolutePath() + QStringLiteral("/.corpagames-inno-XXXXXX"));
+    if (!backup.isValid()) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Could not prepare installation directory");
+        return {};
+    }
+    const QString previous = backup.filePath(QStringLiteral("previous"));
+    const bool replacing = target.exists();
+    if (replacing && !QDir().rename(targetPath, previous)) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Close the game before updating it");
+        return {};
+    }
+
+    const QString installed = installInnoIntoTarget(setup.absoluteFilePath(), target.absoluteFilePath(), errorOut, env);
+    if (!installed.isEmpty())
+        return installed;
+
+    const bool cleared = !QFileInfo::exists(targetPath)
+        || QDir().rename(targetPath, backup.filePath(QStringLiteral("incomplete")));
+    if (replacing && (!cleared || !QDir().rename(previous, targetPath))) {
+        backup.setAutoRemove(false);
+        if (errorOut)
+            *errorOut += QLatin1Char('\n') + QCoreApplication::translate("Core", "Previous installation preserved at %1").arg(previous);
+    }
+    return {};
 }
 
 QString installInnoOverlay(const QString& setupPath, const QString& targetPath, QString* errorOut,

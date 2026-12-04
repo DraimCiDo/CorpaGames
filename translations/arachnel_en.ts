@@ -2881,6 +2881,10 @@
         <source>Unsupported file in portable package: %1</source>
         <translation>Unsupported file in portable package: %1</translation>
     </message>
+    <message>
+        <source>This installer requires manual installation</source>
+        <translation>This installer requires manual installation</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>

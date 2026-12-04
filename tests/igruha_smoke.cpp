@@ -1,6 +1,7 @@
 #include "plugin_interface.h"
 #include "archive_installer.h"
 #include "install_heuristics.h"
+#include "installer_runner.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -65,6 +66,49 @@ bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
     return selected.success && QFileInfo::exists(install.targetPath + "/Game.exe");
 }
 
+bool checkInnoReplacement(const QString& root, const QString& fixture)
+{
+    const QString installer = root + "/standalone/setup.exe";
+    const QString target = root + "/standalone-game";
+    if (!write(root + "/standalone/setup-1.bin", "data")
+        || !write(target + "/Old.exe", "working game")
+        || !write(root + "/standalone/fail-install", "failure mode"))
+        return false;
+    WindowsRunEnv environment;
+#if defined(Q_OS_WIN)
+    if (!QFile::copy(fixture, installer))
+        return false;
+#else
+    Q_UNUSED(fixture);
+    const QString runner = root + "/mock-proton";
+    if (!write(installer, "MZ-Inno Setup") || !write(runner, R"(#!/bin/sh
+set -eu
+[ "$1" = run ]
+[ -f setup-1.bin ]
+shift 2
+for argument in "$@"; do
+    case "$argument" in
+        /DIR=*) destination=${argument#/DIR=} ;;
+    esac
+done
+printf MZ > "$destination/New.exe"
+[ ! -f fail-install ]
+)"))
+        return false;
+    if (!QFile::setPermissions(runner, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner))
+        return false;
+    environment.protonExecutable = runner;
+#endif
+    QString error;
+    if (!freetp::installInnoSetup(installer, target, &error, environment).isEmpty()
+        || !QFileInfo::exists(target + "/Old.exe") || QFileInfo::exists(target + "/New.exe")
+        || !QFile::remove(root + "/standalone/fail-install"))
+        return false;
+    error.clear();
+    return freetp::installInnoSetup(installer, target, &error, environment) == target
+        && !QFileInfo::exists(target + "/Old.exe") && QFileInfo::exists(target + "/New.exe");
+}
+
 }
 int main(int argc, char** argv)
 {
@@ -72,7 +116,8 @@ int main(int argc, char** argv)
     qputenv("XDG_DATA_HOME", tmp.path().toUtf8());
     QCoreApplication app(argc, argv);
     app.setApplicationName("corpagames-igruha-test");
-    if (argc != 3 || !tmp.isValid()) return 1;
+    if (argc < 3 || argc > 4 || !tmp.isValid()) return 1;
+    const QString fixture = argc == 4 ? QString::fromLocal8Bit(argv[3]) : QString();
     QLibrary lib(QString::fromLocal8Bit(argv[1]));
     using Create = ISourcePlugin* (*)(const char*);
     using Destroy = void (*)(ISourcePlugin*);
@@ -87,6 +132,17 @@ int main(int argc, char** argv)
     ok = ok && write(installerRoot + "/setup.exe", "MZ-Inno Setup")
         && write(installerRoot + "/RUNE/fix.dll", "fixture")
         && freetp::findDownloadContentRoot(installerRoot) == installerRoot;
+    if (ok) {
+        InstallContext setup;
+        setup.downloadPath = installerRoot + "/setup.exe";
+        ok = p->analyzeDownload(setup).canInstall && p->analyzeDownload(setup).methodId == "inno-setup"
+            && write(installerRoot + "/other.exe", "MZ-generic");
+        setup.downloadPath = installerRoot + "/other.exe";
+        ok = ok && !p->analyzeDownload(setup).canInstall;
+        ok = ok && checkInnoReplacement(tmp.path(), fixture);
+        if (!ok)
+            qWarning("Standalone installer detection or rollback check failed");
+    }
     if (ok) {
         const auto rows = p->catalog();
         ok = rows.size() == 1 && rows.first().sourceId == "igruha"

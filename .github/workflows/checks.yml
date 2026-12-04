@@ -84,3 +84,15 @@ jobs:
       - run: cmake -S tests/platform -B build-platform -A x64
       - run: cmake --build build-platform --config Release --parallel 2
       - run: ctest --test-dir build-platform -C Release --output-on-failure
+      - name: Locate 7-Zip
+        shell: pwsh
+        run: |
+          $sevenZip = Join-Path $env:ProgramFiles '7-Zip'
+          if (!(Test-Path (Join-Path $sevenZip '7z.exe'))) {
+            choco install 7zip -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $sevenZip | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - run: cmake -S sources/igruha -B build-installation -A x64
+      - run: cmake --build build-installation --config Release --parallel 2
+      - run: ctest --test-dir build-installation -C Release --output-on-failure

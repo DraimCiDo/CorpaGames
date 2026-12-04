@@ -2883,6 +2883,10 @@
         <source>Unsupported file in portable package: %1</source>
         <translation>Неподдерживаемый файл в portable-пакете: %1</translation>
     </message>
+    <message>
+        <source>This installer requires manual installation</source>
+        <translation>Этот установщик требует ручной установки</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>
