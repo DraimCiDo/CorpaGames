@@ -878,6 +878,8 @@ QVector<LibraryController::ScanCandidate> LibraryController::discoverInstallCand
             // Only folders Arachnel itself installed (marker written on commit).
             if (!hasInstallMarker(installPath))
                 continue;
+            if (knownIds.contains(repairCatalogEntryId(installMarkerEntryId(installPath))))
+                continue;
 
             const QString executable = findGameExecutableInTree(installPath);
             if (executable.isEmpty())

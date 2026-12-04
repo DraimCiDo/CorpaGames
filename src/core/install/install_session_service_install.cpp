@@ -19,6 +19,7 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QSet>
 #include <QtConcurrent>
@@ -215,6 +216,7 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
 
     const QString previousVersion = game.version;
     const QString previousUploadDate = game.uploadDate;
+    const QString previousPath = game.installPath;
 
     game.id = catalog.id;
     game.title = catalog.title;
@@ -346,9 +348,6 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
                       << "uploadDate" << previousUploadDate << "->" << game.uploadDate
                       << "steamAppId" << game.steamAppId;
 
-    if (!game.installPath.isEmpty() && QFileInfo::exists(game.installPath))
-        writeInstallMarker(game.installPath, game.id, game.sourceId);
-
     if (!savePath.isEmpty()
         && QDir::cleanPath(savePath).compare(QDir::cleanPath(game.installPath),
                                              Qt::CaseInsensitive)
@@ -357,9 +356,15 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
 
     if (replacementReceipt.isEmpty()) {
         m_libraryStore->upsertGame(game);
-    } else {
-        if (!m_libraryStore->commitPortableReplacement(game, replacementReceipt))
-            return false;
+    } else if (!m_libraryStore->commitPortableReplacement(game, replacementReceipt)) {
+        return false;
+    }
+
+    const bool marked = !game.installPath.isEmpty() && writeInstallMarker(game.installPath, game.id, game.sourceId);
+    if (!replacementReceipt.isEmpty()) {
+        if (marked && !previousPath.isEmpty() && QFileInfo(game.installPath).absoluteFilePath()
+            == externalReplacementPath(previousPath, replacementReceipt))
+            QFile::remove(installMarkerPath(previousPath));
         (void)QtConcurrent::run([installPath, replacementReceipt]() {
             QString error;
             if (!recoverPortableReplacement(installPath, &error, replacementReceipt, replacementReceipt))
