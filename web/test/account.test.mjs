@@ -75,6 +75,34 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.ok(!publicPage.includes(email));
   assert.ok(!publicPage.includes(accessToken));
   assert.ok(!publicPage.includes('Игровое время'));
+  assert.ok(!publicPage.includes('Сейчас играет'));
+
+  const presence = (currentGame) => request('/v1/me/launcher-presence', {
+    method: 'PUT', headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ gameId: currentGame }),
+  });
+  assert.equal((await presence(gameId ?? null)).status, 204);
+  const optedIn = await submit('/account', { sharePlayTime: 'on', shareLauncherActivity: 'on' }, cookie, 2);
+  assert.equal(optedIn.headers.get('location'), '/account?saved=activity');
+  const sharedProfile = await (await request(profilePath)).text();
+  assert.ok(sharedProfile.includes('Игровое время'));
+  assert.ok(sharedProfile.includes(gameId ? 'Сейчас играет' : 'В сети'));
+  if (gameId) {
+    assert.ok(sharedProfile.includes('Example game'));
+    assert.ok(sharedProfile.includes('1 мин'));
+  }
+
+  assert.equal((await presence(null)).status, 204);
+  const afterStop = await (await request(profilePath)).text();
+  assert.ok(afterStop.includes('В сети'));
+  assert.ok(!afterStop.includes('Сейчас играет'));
+
+  const timeOnly = await submit('/account', { sharePlayTime: 'on' }, cookie, 2);
+  assert.equal(timeOnly.headers.get('location'), '/account?saved=activity');
+  const limitedProfile = await (await request(profilePath)).text();
+  assert.ok(limitedProfile.includes('Игровое время'));
+  assert.ok(!limitedProfile.includes('В сети'));
+  assert.ok(!limitedProfile.includes('Не в сети'));
 
   const hidden = await submit('/account', { visibility: 'private' }, cookie);
   assert.equal(hidden.status, 303);

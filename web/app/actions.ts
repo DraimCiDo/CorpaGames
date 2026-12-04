@@ -58,3 +58,17 @@ export async function setVisibility(form: FormData) {
   if (response.status === 401) redirect('/login');
   redirect(response.ok ? '/account?saved=1' : '/account?error=visibility');
 }
+
+export async function setActivityVisibility(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const response = await platform('/v1/me/activity-visibility', {
+    method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sharePlayTime: form.get('sharePlayTime') === 'on',
+      shareLauncherActivity: form.get('shareLauncherActivity') === 'on',
+    }),
+  });
+  if (response.status === 401) redirect('/login');
+  redirect(response.ok ? '/account?saved=activity' : '/account?error=activity');
+}

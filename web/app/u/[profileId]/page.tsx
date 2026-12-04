@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import ShareLink from '../../share-link';
+import { formatPlayDuration } from '../../play-time-format';
+import ActivityRefresh from './activity-refresh';
 import { platform, profileIdPattern, publicProfileUrl } from '../../platform';
 import type { PublicProfile } from '../../platform';
 
@@ -20,6 +22,17 @@ export default async function ProfilePage({ params }: Params) {
   const profile = await response.json() as PublicProfile;
   return <section className="surface account">
     <h1>{profile.displayName || 'Профиль игрока'}</h1>
+    {profile.activity && <>
+      <p className="profile-activity">
+        {profile.activity.game ? <>Сейчас играет <strong>{profile.activity.game.title}</strong></>
+          : profile.activity.online ? 'В сети' : 'Не в сети'}
+      </p>
+      <ActivityRefresh />
+    </>}
+    {typeof profile.playTimeMilliseconds === 'number' && <section className="account-play-time" aria-labelledby="public-play-time">
+      <h2 id="public-play-time">Игровое время</h2>
+      <p>{formatPlayDuration(profile.playTimeMilliseconds)}</p>
+    </section>}
     <ShareLink url={publicProfileUrl(profile.profileId)} />
   </section>;
 }

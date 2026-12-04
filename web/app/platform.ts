@@ -5,8 +5,10 @@ export const sessionCookie = process.env.NODE_ENV === 'production' ? '__Host-cor
 export const profileIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const tokenPattern = /^cg_[A-Za-z0-9_-]{43}$/;
 
-export type PublicProfile = { profileId: string; displayName: string | null };
-export type AccountProfile = PublicProfile & { visibility: 'public' | 'friends' | 'private' };
+type Profile = { profileId: string; displayName: string | null };
+export type PublicActivity = { online: boolean; game: { id: string; title: string } | null };
+export type PublicProfile = Profile & { playTimeMilliseconds?: number; activity?: PublicActivity };
+export type AccountProfile = Profile & { visibility: 'public' | 'friends' | 'private' };
 
 export function publicProfilePath(profileId: string) {
   return `/u/${profileId.toLowerCase()}`;

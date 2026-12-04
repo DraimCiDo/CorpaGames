@@ -19,7 +19,7 @@ p { line-height: 1.55; }
 .auth form, .auth label, .share label { display: grid; gap: .5rem; }
 .auth form { gap: 1rem; }
 label { font-size: .925rem; font-weight: 600; }
-input:not([type=hidden]) { display: block; width: 100%; min-width: 0; min-height: 2.85rem; border: 1px solid #524560; border-radius: .65rem; background: #14121b; color: inherit; padding: .65rem .8rem; }
+input:not([type=hidden]):not([type=checkbox]) { display: block; width: 100%; min-width: 0; min-height: 2.85rem; border: 1px solid #524560; border-radius: .65rem; background: #14121b; color: inherit; padding: .65rem .8rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .primary, .secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 2.8rem; font-weight: 680; padding: .6rem 1rem; border-radius: .65rem; text-decoration: none; cursor: pointer; }
 .primary { color: #1c102c; background: #d4b8ff; border: 1px solid #d4b8ff; }
@@ -44,3 +44,10 @@ input:not([type=hidden]) { display: block; width: 100%; min-width: 0; min-height
 .account-play-time ul { list-style: none; padding: 0; }
 .account-play-time li { display: flex; justify-content: space-between; gap: 1rem; margin-block: .4rem; }
 .account-play-time strong { white-space: nowrap; }
+
+.activity-settings .muted { margin-bottom: .85rem; }
+.activity-settings form { display: grid; justify-items: start; gap: .85rem; }
+.activity-settings label { display: flex; align-items: flex-start; gap: .6rem; }
+.activity-settings input { accent-color: #d4b8ff; inline-size: 1.15rem; block-size: 1.15rem; flex: none; margin: .05rem 0 0; }
+.profile-activity { color: #c6bdcf; }
+.profile-activity strong { color: #f3eff9; overflow-wrap: anywhere; }
