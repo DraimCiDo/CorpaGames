@@ -3230,9 +3230,9 @@
     </message>
 </context>
 <context>
-    <name>FriendsPage</name>
+    <name>LegacyFriendsPage</name>
     <message>
-        <location filename="../qml/app/FriendsPage.qml" line="+32"/>
+        <location filename="../qml/app/LegacyFriendsPage.qml" line="+32"/>
         <location line="+209"/>
         <source>Friends</source>
         <translation>Друзья</translation>
@@ -6327,6 +6327,155 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Could not change profile visibility.</source>
         <translation>Не удалось изменить видимость профиля.</translation>
+    </message>
+</context>
+<context>
+    <name>FriendsPage</name>
+    <message>
+        <source>Account friends</source>
+        <translation>Друзья аккаунта</translation>
+    </message>
+</context>
+<context>
+    <name>AccountFriendsPage</name>
+    <message>
+        <source>Friends</source>
+        <translation>Друзья</translation>
+    </message>
+    <message>
+        <source>Contacts by code</source>
+        <translation>Контакты по коду</translation>
+    </message>
+    <message>
+        <source>Sign in to find friends by their CorpaGames profile ID.</source>
+        <translation>Войдите, чтобы находить друзей по ID профиля CorpaGames.</translation>
+    </message>
+    <message>
+        <source>Open account settings</source>
+        <translation>Настройки аккаунта</translation>
+    </message>
+    <message>
+        <source>Your profile ID</source>
+        <translation>Ваш ID профиля</translation>
+    </message>
+    <message>
+        <source>Friend's profile ID or link</source>
+        <translation>ID или ссылка на профиль друга</translation>
+    </message>
+    <message>
+        <source>Find profile</source>
+        <translation>Найти профиль</translation>
+    </message>
+    <message>
+        <source>Send request</source>
+        <translation>Отправить заявку</translation>
+    </message>
+    <message>
+        <source>No contacts or requests yet.</source>
+        <translation>Контактов и заявок пока нет.</translation>
+    </message>
+    <message>
+        <source>Loading contacts…</source>
+        <translation>Загрузка контактов…</translation>
+    </message>
+    <message>
+        <source>Contacts are temporarily unavailable.</source>
+        <translation>Контакты временно недоступны.</translation>
+    </message>
+    <message>
+        <source>Incoming request</source>
+        <translation>Входящая заявка</translation>
+    </message>
+    <message>
+        <source>Request sent</source>
+        <translation>Заявка отправлена</translation>
+    </message>
+    <message>
+        <source>Blocked</source>
+        <translation>Заблокирован</translation>
+    </message>
+    <message>
+        <source>Friend</source>
+        <translation>Друг</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Playing %1</source>
+        <translation>Играет в %1</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <source>Cancel request</source>
+        <translation>Отменить заявку</translation>
+    </message>
+    <message>
+        <source>Remove friend</source>
+        <translation>Удалить из друзей</translation>
+    </message>
+    <message>
+        <source>Open profile</source>
+        <translation>Открыть профиль</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Разблокировать</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Заблокировать</translation>
+    </message>
+    <message>
+        <source>Block this profile?</source>
+        <translation>Заблокировать этот профиль?</translation>
+    </message>
+    <message>
+        <source>Blocking removes the contact and prevents new requests.</source>
+        <translation>Блокировка удалит контакт и запретит новые заявки.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformFriends</name>
+    <message>
+        <source>Enter another user's profile ID or a profile link from this server.</source>
+        <translation>Введите ID другого пользователя или ссылку на его профиль на этом сервере.</translation>
+    </message>
+    <message>
+        <source>Contacts updated.</source>
+        <translation>Список контактов обновлён.</translation>
+    </message>
+    <message>
+        <source>This profile is unavailable.</source>
+        <translation>Этот профиль недоступен.</translation>
+    </message>
+    <message>
+        <source>This contact or request is unavailable.</source>
+        <translation>Контакт или заявка недоступны.</translation>
+    </message>
+    <message>
+        <source>This user already sent you a request.</source>
+        <translation>Этот пользователь уже отправил вам заявку.</translation>
+    </message>
+    <message>
+        <source>Could not update CorpaGames contacts.</source>
+        <translation>Не удалось обновить контакты CorpaGames.</translation>
     </message>
 </context>
 </TS>

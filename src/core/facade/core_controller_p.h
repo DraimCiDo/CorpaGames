@@ -108,6 +108,7 @@
     SteamlessService* m_steamlessService = nullptr;
     SocialController* m_socialController = nullptr;
     PlatformAccount* m_platformAccount = nullptr;
+    PlatformFriends* m_platformFriends = nullptr;
     AppUpdater* m_appUpdater = nullptr;
     PluginCatalogService* m_pluginCatalog = nullptr;
     bool m_autoUpdatingOfficialPlugins = false;

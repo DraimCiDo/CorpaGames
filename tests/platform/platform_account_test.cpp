@@ -1,6 +1,7 @@
 #include "download_completion_outbox.h"
 #include "job_model.h"
 #include "platform_account.h"
+#include "platform_friends.h"
 #include "play_time_store.h"
 
 #include <QDateTime>
@@ -18,6 +19,7 @@
 using arachnel::core::DownloadCompletionOutbox;
 using arachnel::core::JobEntry;
 using arachnel::core::PlatformAccount;
+using arachnel::core::PlatformFriends;
 using arachnel::core::PlayTimeInterval;
 using arachnel::core::PlayTimeStore;
 
@@ -74,6 +76,7 @@ class PlatformAccountTest : public QObject
 private slots:
     void registersAndRetriesUnacknowledgedEvents();
     void publishesOnlyTheCurrentPresenceWhileSignedIn();
+    void refreshesFriendsAndClearsThemWhenTheAccountChanges();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -219,6 +222,95 @@ void PlatformAccountTest::publishesOnlyTheCurrentPresenceWhileSignedIn()
     QTRY_COMPARE(revoked, 1);
     account.setPresenceGame(first);
     QCOMPARE(presence.size(), publications);
+}
+
+void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const auto firstId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto secondId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto peer = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto relationship = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QByteArray firstToken = "cg_" + QByteArray(43, 'f');
+    const QByteArray secondToken = "cg_" + QByteArray(43, 's');
+    const auto path = QByteArray("/v1/me/friends/") + peer.toLatin1() + " ";
+    const QJsonObject profile{{"profileId", peer}, {"displayName", "Peer"}};
+    QString relation;
+    QList<QJsonObject> commands;
+    int lookups = 0;
+    int lists = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login ")) {
+            const bool second = QJsonDocument::fromJson(body).object().value("email") == "other@example.test";
+            const QJsonObject identity{{"profileId", second ? secondId : firstId}, {"visibility", "public"}};
+            const QJsonObject session{{"expiresIn", 120}, {"profile", identity},
+                                      {"accessToken", QString::fromLatin1(second ? secondToken : firstToken)}};
+            return {"200 OK", QJsonDocument(session).toJson(QJsonDocument::Compact)};
+        }
+
+        const QByteArray auth = valueOfHeader(header, "authorization");
+        if (auth != "Bearer " + firstToken && auth != "Bearer " + secondToken)
+            return {"401 Unauthorized", {}};
+        if (line.startsWith("GET /v1/me/friends ")) {
+            ++lists;
+            QJsonArray rows;
+            if (auth == "Bearer " + firstToken && !relation.isEmpty()) {
+                auto contact = profile;
+                contact.insert("relation", relation);
+                contact.insert("relationshipId", relationship);
+                rows.append(contact);
+            }
+            return {"200 OK", QJsonDocument(QJsonObject{{"contacts", rows}}).toJson(QJsonDocument::Compact)};
+        }
+        if (line.startsWith("GET " + path)) {
+            ++lookups;
+            return {"200 OK", QJsonDocument(profile).toJson(QJsonDocument::Compact)};
+        }
+        if (line.startsWith("POST " + path) && auth == "Bearer " + firstToken) {
+            const auto bodyObject = QJsonDocument::fromJson(body).object();
+            commands.append(bodyObject);
+            relation = bodyObject.value("action") == "request" ? QStringLiteral("outgoing") : QStringLiteral("friend");
+            return {"204 No Content", {}};
+        }
+        return {"204 No Content", {}};
+    });
+
+    PlatformAccount account(origin);
+    PlatformFriends friends(&account);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(friends.loaded());
+    QVERIFY(friends.contacts().isEmpty());
+
+    friends.lookup(QStringLiteral("https://other.example.test/u/") + peer);
+    QVERIFY(!friends.error().isEmpty());
+    QCOMPARE(lookups, 0);
+    friends.lookup(friends.profileUrl(peer).toString());
+    QTRY_COMPARE(friends.found().value("profileId").toString(), peer);
+    QCOMPARE(lookups, 1);
+
+    friends.change(peer, QStringLiteral("request"));
+    QTRY_COMPARE(friends.contacts().size(), 1);
+    QCOMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("outgoing"));
+    QVERIFY(friends.found().isEmpty());
+
+    relation = QStringLiteral("incoming");
+    friends.refresh();
+    QTRY_COMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("incoming"));
+    friends.change(peer, QStringLiteral("accept"), relationship);
+    QTRY_COMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("friend"));
+    QCOMPARE(commands.size(), 2);
+    QCOMPARE(commands.last().value("relationshipId").toString(), relationship);
+
+    account.signOut();
+    QVERIFY(friends.contacts().isEmpty());
+    QVERIFY(!friends.loaded());
+    const int previousLists = lists;
+    account.signIn("other@example.test", "a-test-password");
+    QTRY_VERIFY(friends.loaded());
+    QCOMPARE(lists, previousLists + 1);
+    QVERIFY(friends.contacts().isEmpty());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

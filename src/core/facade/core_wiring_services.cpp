@@ -17,6 +17,7 @@
 #include "download_completion_outbox.h"
 #include "library_platform_identity.h"
 #include "platform_account.h"
+#include "platform_friends.h"
 #include "play_time_store.h"
 #include "social_controller.h"
 
@@ -25,6 +26,11 @@ namespace arachnel::core {
 QObject* CoreController::account() const
 {
     return m_platformAccount;
+}
+
+QObject* CoreController::platformFriends() const
+{
+    return m_platformFriends;
 }
 
 qint64 CoreController::playedMilliseconds(const QString& gameId) const
@@ -532,6 +538,7 @@ void CoreController::initializeServices()
                 emit launchOptionSelectionRequested(gameId, list);
             });
     m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
+    m_platformFriends = new PlatformFriends(m_platformAccount, this);
     m_platformAccount->setPlayTimeStore(m_playTimeStore);
     connect(m_platformAccount, &PlatformAccount::stateChanged, m_launchController,
             [this]() { m_launchController->setPlayTimeProfile(m_platformAccount->profileId()); });

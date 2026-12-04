@@ -52,6 +52,7 @@ class LibraryMaintenanceService;
 class GameUpdateService;
 class LaunchController;
 class PlatformAccount;
+class PlatformFriends;
 class PlayTimeStore;
 class PluginHost;
 class ProtonManager;
@@ -114,6 +115,7 @@ class CoreController : public QObject
     Q_PROPERTY(CatalogDiscoveryService* catalogDiscovery READ catalogDiscovery CONSTANT)
     Q_PROPERTY(QObject* social READ social CONSTANT)
     Q_PROPERTY(QObject* account READ account CONSTANT)
+    Q_PROPERTY(QObject* platformFriends READ platformFriends CONSTANT)
     Q_PROPERTY(QString pendingDeepLinkGameId READ pendingDeepLinkGameId NOTIFY pendingDeepLinkChanged)
 
 public:
@@ -132,6 +134,7 @@ public:
     CatalogDiscoveryService* catalogDiscovery() { return m_catalogDiscovery; }
     QObject* social() { return m_socialController; }
     QObject* account() const;
+    QObject* platformFriends() const;
 
     QString userNotice() const { return m_userNotice; }
     int userNoticeSerial() const { return m_userNoticeSerial; }

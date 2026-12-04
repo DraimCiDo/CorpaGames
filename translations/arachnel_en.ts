@@ -3228,9 +3228,9 @@
     </message>
 </context>
 <context>
-    <name>FriendsPage</name>
+    <name>LegacyFriendsPage</name>
     <message>
-        <location filename="../qml/app/FriendsPage.qml" line="+32"/>
+        <location filename="../qml/app/LegacyFriendsPage.qml" line="+32"/>
         <location line="+209"/>
         <source>Friends</source>
         <translation>Friends</translation>
@@ -6315,6 +6315,155 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Could not change profile visibility.</source>
         <translation>Could not change profile visibility.</translation>
+    </message>
+</context>
+<context>
+    <name>FriendsPage</name>
+    <message>
+        <source>Account friends</source>
+        <translation>Account friends</translation>
+    </message>
+</context>
+<context>
+    <name>AccountFriendsPage</name>
+    <message>
+        <source>Friends</source>
+        <translation>Friends</translation>
+    </message>
+    <message>
+        <source>Contacts by code</source>
+        <translation>Contacts by code</translation>
+    </message>
+    <message>
+        <source>Sign in to find friends by their CorpaGames profile ID.</source>
+        <translation>Sign in to find friends by their CorpaGames profile ID.</translation>
+    </message>
+    <message>
+        <source>Open account settings</source>
+        <translation>Open account settings</translation>
+    </message>
+    <message>
+        <source>Your profile ID</source>
+        <translation>Your profile ID</translation>
+    </message>
+    <message>
+        <source>Friend's profile ID or link</source>
+        <translation>Friend's profile ID or link</translation>
+    </message>
+    <message>
+        <source>Find profile</source>
+        <translation>Find profile</translation>
+    </message>
+    <message>
+        <source>Send request</source>
+        <translation>Send request</translation>
+    </message>
+    <message>
+        <source>No contacts or requests yet.</source>
+        <translation>No contacts or requests yet.</translation>
+    </message>
+    <message>
+        <source>Loading contacts…</source>
+        <translation>Loading contacts…</translation>
+    </message>
+    <message>
+        <source>Contacts are temporarily unavailable.</source>
+        <translation>Contacts are temporarily unavailable.</translation>
+    </message>
+    <message>
+        <source>Incoming request</source>
+        <translation>Incoming request</translation>
+    </message>
+    <message>
+        <source>Request sent</source>
+        <translation>Request sent</translation>
+    </message>
+    <message>
+        <source>Blocked</source>
+        <translation>Blocked</translation>
+    </message>
+    <message>
+        <source>Friend</source>
+        <translation>Friend</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Playing %1</source>
+        <translation>Playing %1</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Accept</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Decline</translation>
+    </message>
+    <message>
+        <source>Cancel request</source>
+        <translation>Cancel request</translation>
+    </message>
+    <message>
+        <source>Remove friend</source>
+        <translation>Remove friend</translation>
+    </message>
+    <message>
+        <source>Open profile</source>
+        <translation>Open profile</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Unblock</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Block this profile?</source>
+        <translation>Block this profile?</translation>
+    </message>
+    <message>
+        <source>Blocking removes the contact and prevents new requests.</source>
+        <translation>Blocking removes the contact and prevents new requests.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformFriends</name>
+    <message>
+        <source>Enter another user's profile ID or a profile link from this server.</source>
+        <translation>Enter another user's profile ID or a profile link from this server.</translation>
+    </message>
+    <message>
+        <source>Contacts updated.</source>
+        <translation>Contacts updated.</translation>
+    </message>
+    <message>
+        <source>This profile is unavailable.</source>
+        <translation>This profile is unavailable.</translation>
+    </message>
+    <message>
+        <source>This contact or request is unavailable.</source>
+        <translation>This contact or request is unavailable.</translation>
+    </message>
+    <message>
+        <source>This user already sent you a request.</source>
+        <translation>This user already sent you a request.</translation>
+    </message>
+    <message>
+        <source>Could not update CorpaGames contacts.</source>
+        <translation>Could not update CorpaGames contacts.</translation>
     </message>
 </context>
 </TS>
