@@ -32,6 +32,7 @@ find_package(Qt6 REQUIRED COMPONENTS
     ShaderTools
     Concurrent
     Multimedia
+    WebSockets
 )
 if(NOT WIN32)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
@@ -195,6 +196,7 @@ target_link_libraries(arachnel_app
         Qt6::Core
         Qt6::Gui
         Qt6::Network
+        Qt6::WebSockets
         Qt6::Sql
         Qt6::Concurrent
         Qt6::Qml

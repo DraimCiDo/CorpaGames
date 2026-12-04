@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(CorpaGamesPlatformChecks LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Sql Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Sql Test WebSockets)
 qt_standard_project_setup()
 enable_testing()
 
@@ -39,7 +39,7 @@ qt_add_executable(platform_account_test
 )
 target_compile_features(platform_account_test PRIVATE cxx_std_20)
 target_include_directories(platform_account_test PRIVATE "${core}/jobs" "${core}/platform" "${core}/library" "${core}/launch" "${core}/social")
-target_link_libraries(platform_account_test PRIVATE Qt6::Core Qt6::Network Qt6::Sql Qt6::Test)
+target_link_libraries(platform_account_test PRIVATE Qt6::Core Qt6::Network Qt6::Sql Qt6::Test Qt6::WebSockets)
 add_test(NAME platform_account COMMAND platform_account_test)
 
 qt_add_executable(play_time_test

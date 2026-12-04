@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { test } from 'node:test';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
@@ -19,7 +20,9 @@ test('direct messages recover by cursor, deduplicate sends and synchronize reads
     checkDatabase: async () => {}, resolveGame: async () => null, resolveGameById: async () => null,
     nativeAuthPool: pool, accounts: { pool, authenticate: createNativeAuthenticator(pool) },
   });
+  const sockets = [];
   context.after(async () => {
+    for (const socket of sockets) socket.terminate();
     await app.close();
     await pool.end();
     await admin.query(`DROP SCHEMA ${schema} CASCADE`);
@@ -68,9 +71,26 @@ test('direct messages recover by cursor, deduplicate sends and synchronize reads
   assert.equal((await history(bob, alice, '?after=0&before=2')).statusCode, 400);
   assert.equal((await history(bob, alice, '?after=99999999999999999999')).statusCode, 400);
 
+  const notifications = '/v1/me/chat-notifications';
+  await assert.rejects(app.injectWS(notifications), /401/);
+  const connect = async (user) => {
+    const socket = await app.injectWS(notifications, { headers: { authorization: 'Bearer ' + token(user) } });
+    sockets.push(socket);
+    return socket;
+  };
+  const receive = (socket) => once(socket, 'message', { signal: AbortSignal.timeout(2500) })
+    .then(([data]) => JSON.parse(data.toString()));
+  const bobSocket = await connect(bob);
+  const firstNotification = receive(bobSocket);
+
   const firstClientId = randomUUID();
   const copies = await Promise.all(Array.from({ length: 5 }, () => send(alice, bob, 'Hello!', firstClientId)));
   assert.deepEqual(copies.map(({ statusCode }) => statusCode).sort(), [200, 200, 200, 200, 201]);
+  assert.deepEqual(await firstNotification, { type: 'chat_changed' });
+  assert.equal((await get(bob))[0].unreadMessages, 1);
+  const disconnected = once(bobSocket, 'close');
+  bobSocket.close();
+  await disconnected;
   const first = copies[0].json();
   assert.ok(copies.every((response) => response.json().id === first.id));
   assert.deepEqual(Object.keys(first).sort(), ['body', 'clientId', 'id', 'senderId', 'sentAt']);
@@ -94,6 +114,8 @@ test('direct messages recover by cursor, deduplicate sends and synchronize reads
   assert.deepEqual((await history(bob, alice, '?after=' + first.id + '&limit=1')).json(), {
     messages: [second], hasMore: true, lastReadId: '0', unread: 2,
   });
+  const reconnected = await connect(bob);
+  assert.equal((await get(bob))[0].unreadMessages, 2);
   assert.deepEqual((await history(bob, alice, '?after=' + second.id)).json(), {
     messages: [third], hasMore: false, lastReadId: '0', unread: 2,
   });
@@ -102,12 +124,21 @@ test('direct messages recover by cursor, deduplicate sends and synchronize reads
     email: 'Bob@example.test', password: 'a-test-password',
   });
   assert.equal(login.statusCode, 200);
+  const readNotification = receive(reconnected);
   assert.equal((await markRead(bob, alice, third.id)).statusCode, 204);
+  assert.deepEqual(await readNotification, { type: 'chat_changed' });
+  assert.equal((await get(login.json()))[0].unreadMessages, 0);
   assert.equal((await markRead(login.json(), alice, first.id)).statusCode, 204);
   assert.deepEqual((await history(login.json(), alice, '?after=' + third.id)).json(), {
     messages: [], hasMore: false, lastReadId: third.id, unread: 0,
   });
   assert.equal((await history(alice, bob)).json().unread, 1);
+
+  const revokedSocket = await connect(login.json());
+  const revokedClose = once(revokedSocket, 'close', { signal: AbortSignal.timeout(2500) });
+  assert.equal((await request('DELETE', '/v1/auth/session', undefined, token(login.json()))).statusCode, 204);
+  assert.equal((await markRead(bob, alice, third.id)).statusCode, 204);
+  assert.equal((await revokedClose)[0], 1008);
 
   const burst = await Promise.all(Array.from({ length: 30 }, () => send(alice, bob, 'Burst')));
   assert.equal(burst.filter(({ statusCode }) => statusCode === 201).length, 28);
@@ -115,6 +146,9 @@ test('direct messages recover by cursor, deduplicate sends and synchronize reads
   assert.equal((await send(alice, bob, 'Hello!', firstClientId)).statusCode, 200);
 
   assert.equal((await act(bob, alice, 'block')).statusCode, 204);
+  assert.equal((await get(bob))[0].unreadMessages, 0);
+  reconnected.send(JSON.stringify({ type: 'send', body: 'unsupported' }));
+  assert.equal((await once(reconnected, 'close', { signal: AbortSignal.timeout(2500) }))[0], 1008);
   assert.equal((await send(alice, bob, 'Hello!', firstClientId)).statusCode, 404);
   assert.equal((await send(bob, alice, 'Blocked')).statusCode, 404);
   assert.equal((await markRead(bob, alice, third.id)).statusCode, 404);

@@ -34,6 +34,7 @@ public:
     QString error() const { return m_error; }
 
     void open(const QString& profileId);
+    void invalidate();
     Q_INVOKABLE void close();
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void loadOlder();
@@ -66,6 +67,7 @@ private:
     QString m_error;
     QString m_readThrough;
     QString m_lastRead;
+    bool m_refreshPending = false;
     bool m_loaded = false;
     bool m_hasOlder = false;
 };

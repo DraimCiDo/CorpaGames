@@ -201,3 +201,11 @@ and become available again if both participants establish a new friendship.
 Message IDs and read markers are decimal strings. The initial read marker and
 catch-up cursor are both `"0"`. A history response includes `lastReadId` and
 the account's total `unread` count for the conversation across all pages.
+
+Signed-in launcher clients can subscribe to `GET /v1/me/chat-notifications`
+with a WebSocket upgrade and the same bearer token. A `{"type":"chat_changed"}`
+frame prompts clients to refresh the friends list and catch up over HTTP with
+their existing cursor. The friends list includes `unreadMessages` per contact.
+Clients also refresh on connection and periodically, covering missed events
+and changes handled by another API instance. The socket accepts no application
+commands. Session validity is checked before notifications and on heartbeat.

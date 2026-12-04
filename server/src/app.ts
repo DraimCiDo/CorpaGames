@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
+import websocket from '@fastify/websocket';
 import fastify from 'fastify';
 import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
 import { registerNativeAuth } from './native-auth-routes.js';
+import { registerChatNotifications } from './chat-notifications.js';
 import { registerAccounts } from './account-routes.js';
 import type { AccountAuthenticator } from './oidc.js';
 import type { CatalogGame, GameReference } from './catalog.js';
@@ -42,6 +44,8 @@ export async function buildApp({
   trustProxy?: FastifyServerOptions['trustProxy'];
 }) {
   const app = fastify({ logger, trustProxy, genReqId: () => randomUUID() });
+
+  if (accounts) await app.register(websocket, { options: { maxPayload: 256 } });
 
   await app.register(swagger, {
     openapi: {
@@ -97,7 +101,10 @@ export async function buildApp({
 
   if (downloads) registerDownloadEvents(app, downloads);
   if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
-  if (accounts) registerAccounts(app, accounts.pool, accounts.authenticate);
+  if (accounts) {
+    const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);
+    registerAccounts(app, accounts.pool, accounts.authenticate, notify);
+  }
 
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 

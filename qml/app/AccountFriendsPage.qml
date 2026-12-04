@@ -170,7 +170,9 @@ Flickable {
 
                         MD.Button {
                             visible: entry.relation === "friend"
-                            text: qsTr("Message")
+                            text: entry.modelData.unreadMessages > 0
+                                ? qsTr("Message (%1)").arg(entry.modelData.unreadMessages)
+                                : qsTr("Message")
                             onClicked: {
                                 root.friends.openChat(entry.modelData.profileId)
                                 if (root.friends.chat.peer === entry.modelData.profileId) {

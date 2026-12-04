@@ -52,6 +52,7 @@ void PlatformChat::close()
     m_request.clear();
     if (request)
         request->abort();
+    m_refreshPending = false;
     m_peer.clear();
     m_messages.clear();
     emit messagesChanged();
@@ -68,10 +69,19 @@ QString PlatformChat::path() const
     return QStringLiteral("/v1/me/friends/") + m_peer + QStringLiteral("/messages");
 }
 
+void PlatformChat::invalidate()
+{
+    if (busy())
+        m_refreshPending = true;
+    else
+        refresh();
+}
+
 void PlatformChat::refresh()
 {
     if (!m_account || m_peer.isEmpty() || busy() || !m_timer.isActive())
         return;
+    m_refreshPending = false;
     if (!m_loaded) {
         fetch(Request::Latest, {});
         return;
@@ -206,6 +216,8 @@ void PlatformChat::observe(QNetworkReply* reply, Request type)
         }
 
         emit changed();
+        if (m_refreshPending)
+            refresh();
     });
     emit changed();
 }

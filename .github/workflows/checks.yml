@@ -14,6 +14,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
+          modules: qtwebsockets
           cache: true
       - name: Python source and installation checks
         run: python3 -m unittest discover -s tests -v
@@ -137,6 +138,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
+          modules: qtwebsockets
           arch: win64_msvc2022_64
           cache: true
       - run: cmake -S tests/platform -B build-platform -A x64

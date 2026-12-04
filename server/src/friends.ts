@@ -11,6 +11,7 @@ type FriendEntry = Contact & {
   relationshipId: string | null;
   publicProfile: boolean;
   activity: PublicActivity | null;
+  unreadMessages: number;
 };
 type Relationship = { id: string; requestedBy: string; accepted: boolean };
 
@@ -26,6 +27,17 @@ export async function listFriends(pool: Pool, owner: string) {
     SELECT account.profile_id AS "profileId",
       CASE WHEN links.relation <> 'blocked' OR account.visibility = 'public' THEN account.display_name END AS "displayName",
       links.id AS "relationshipId", links.relation, account.visibility = 'public' AS "publicProfile",
+      CASE WHEN links.relation = 'friend' THEN (
+        SELECT count(*)::int FROM direct_messages AS message
+        WHERE message.low_profile_id = LEAST(account.profile_id, $1)
+          AND message.high_profile_id = GREATEST(account.profile_id, $1)
+          AND message.sender_id = account.profile_id
+          AND message.id > COALESCE((
+            SELECT last_read_id FROM direct_message_reads AS marker
+            WHERE marker.low_profile_id = message.low_profile_id AND marker.high_profile_id = message.high_profile_id
+              AND marker.reader_id = $1
+          ), 0)
+      ) ELSE 0 END AS "unreadMessages",
       CASE WHEN links.relation = 'friend' AND account.visibility = 'public' AND account.share_launcher_activity THEN
         (${profileActivitySql}) END AS activity
     FROM links JOIN accounts AS account ON account.profile_id = links.peer_id
@@ -64,14 +76,14 @@ export async function changeFriend(pool: Pool, owner: string, peer: string, acti
         return action === 'remove' || action === 'unblock' ? 'ok' : 'unavailable';
 
       if (action === 'unblock') {
-        await client.query('DELETE FROM account_blocks WHERE blocker_id = $1 AND blocked_id = $2', [owner, peer]);
-        return 'ok';
+        const { rowCount } = await client.query('DELETE FROM account_blocks WHERE blocker_id = $1 AND blocked_id = $2', [owner, peer]);
+        return rowCount ? 'changed' : 'ok';
       }
 
       if (action === 'remove') {
-        await client.query('DELETE FROM account_relationships WHERE low_profile_id = $1 AND high_profile_id = $2 AND id = $3',
+        const { rowCount } = await client.query('DELETE FROM account_relationships WHERE low_profile_id = $1 AND high_profile_id = $2 AND id = $3',
           [...pair, relationshipId]);
-        return 'ok';
+        return rowCount ? 'changed' : 'ok';
       }
 
       const { rows: [relationship] } = await client.query<Relationship>(`
@@ -88,16 +100,16 @@ export async function changeFriend(pool: Pool, owner: string, peer: string, acti
         if (!relationship && target.visibility !== 'public') return 'unavailable';
         await client.query('DELETE FROM account_relationships WHERE low_profile_id = $1 AND high_profile_id = $2', pair);
         await client.query('INSERT INTO account_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [owner, peer]);
-        return 'ok';
+        return relationship ? 'changed' : 'ok';
       }
 
       if (blocks.length) return 'unavailable';
       if (action === 'accept') {
         if (!relationship || relationship.id !== relationshipId) return 'unavailable';
         if (relationship.requestedBy === owner) return 'incoming_required';
-        if (!relationship.accepted)
-          await client.query('UPDATE account_relationships SET accepted = true WHERE id = $1', [relationship.id]);
-        return 'ok';
+        if (relationship.accepted) return 'ok';
+        await client.query('UPDATE account_relationships SET accepted = true WHERE id = $1', [relationship.id]);
+        return 'changed';
       }
 
       if (relationship)
@@ -105,7 +117,7 @@ export async function changeFriend(pool: Pool, owner: string, peer: string, acti
       if (target.visibility !== 'public') return 'unavailable';
 
       await client.query('INSERT INTO account_relationships (low_profile_id, high_profile_id, requested_by) VALUES ($1, $2, $3)', [...pair, owner]);
-      return 'ok';
+      return 'changed';
     };
 
     const result = await apply();

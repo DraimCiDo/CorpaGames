@@ -39,9 +39,10 @@ const publicProfileSchema = {
 const friendListSchema = {
   type: 'object', required: ['contacts'],
   properties: { contacts: { type: 'array', items: {
-    type: 'object', required: ['profileId', 'displayName', 'relation', 'relationshipId', 'publicProfile', 'activity'],
+    type: 'object', required: ['profileId', 'displayName', 'relation', 'relationshipId', 'publicProfile', 'activity', 'unreadMessages'],
     properties: {
       ...publicProfileFields, relation: { type: 'string', enum: ['friend', 'incoming', 'outgoing', 'blocked'] },
+      unreadMessages: { type: 'integer', minimum: 0 },
       relationshipId: { ...uuid, nullable: true }, publicProfile: { type: 'boolean' }, activity: activitySchema,
     },
   } } },
@@ -65,7 +66,9 @@ async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup:
   }
 }
 
-export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator) {
+export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator,
+  notifyChat: (...owners: string[]) => void,
+) {
   async function ownProfile(
     request: FastifyRequest, reply: FastifyReply, operation: (identity: AccountIdentity) => Promise<unknown>,
   ) {
@@ -210,7 +213,8 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
         return reply.code(400).send({ status: 'relationship_id_required' });
       const result = await changeFriend(pool, owner.profileId, request.params.profileId.toLowerCase(), action,
         relationshipId?.toLowerCase());
-      if (result === 'ok') return reply.code(204).send();
+      if (result === 'changed') notifyChat(owner.profileId, request.params.profileId.toLowerCase());
+      if (result === 'ok' || result === 'changed') return reply.code(204).send();
       if (result === 'unavailable') return null;
       return reply.code(result === 'self' ? 400 : 409).send({ status: result });
     }),
@@ -260,6 +264,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     if (!result) return null;
     if (result.status === 'client_id_conflict') return reply.code(409).send({ status: result.status });
     if (result.status === 'rate_limited') return reply.header('retry-after', '60').code(429).send({ status: result.status });
+    if (result.status === 'created') notifyChat(owner.profileId, request.params.profileId.toLowerCase());
     return reply.code(result.status === 'created' ? 201 : 200).send(result.message);
   }));
 
@@ -277,7 +282,9 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     if (!owner) return null;
     const result = await markDirectMessagesRead(pool, owner.profileId, request.params.profileId.toLowerCase(), request.body.through);
     if (result === 'unknown_message') return reply.code(422).send({ status: result });
-    return result && reply.code(204).send();
+    if (!result) return null;
+    notifyChat(owner.profileId);
+    return reply.code(204).send();
   }));
 
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {

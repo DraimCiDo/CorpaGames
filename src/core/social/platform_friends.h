@@ -7,6 +7,7 @@
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QWebSocket>
 
 namespace arachnel::core {
 
@@ -49,6 +50,8 @@ signals:
 private:
     enum class Request { List, Lookup, Change };
     void accountChanged();
+    void connectNotifications();
+    void syncChat();
     void observe(QNetworkReply* reply, Request type);
 
     QPointer<PlatformAccount> m_account;
@@ -56,6 +59,8 @@ private:
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_request;
     QTimer m_timer;
+    QWebSocket m_notifications;
+    bool m_refreshPending = false;
     QString m_owner;
     QVariantList m_contacts;
     QVariantMap m_found;

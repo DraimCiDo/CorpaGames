@@ -43,7 +43,7 @@ jobs:
         with:
           version: ${{ env.QT_VERSION }}
           arch: win64_mingw
-          modules: qtshadertools qtmultimedia
+          modules: qtshadertools qtmultimedia qtwebsockets
           tools: tools_mingw1310 tools_opensslv3_x64
           cache: true
           # aqtinstall 3.3.0 cannot resolve Qt 6.11+ Windows layout yet

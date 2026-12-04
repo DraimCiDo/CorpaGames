@@ -16,7 +16,18 @@ PlatformFriends::PlatformFriends(PlatformAccount* account, QObject* parent)
     : QObject(parent), m_account(account), m_chat(new PlatformChat(account, this))
 {
     m_timer.setInterval(15'000);
-    connect(&m_timer, &QTimer::timeout, this, &PlatformFriends::refresh);
+    connect(&m_timer, &QTimer::timeout, this, [this]() {
+        connectNotifications();
+        refresh();
+    });
+    connect(&m_notifications, &QWebSocket::connected, this, &PlatformFriends::syncChat);
+    connect(&m_notifications, &QWebSocket::textMessageReceived, this, [this](const QString& message) {
+        const auto data = QJsonDocument::fromJson(message.toUtf8()).object();
+        if (data.value("type").toString() == QLatin1String("chat_changed"))
+            syncChat();
+    });
+    m_notifications.setMaxAllowedIncomingFrameSize(256);
+    m_notifications.setMaxAllowedIncomingMessageSize(256);
     connect(account, &PlatformAccount::stateChanged, this, &PlatformFriends::accountChanged);
     accountChanged();
 }
@@ -45,6 +56,8 @@ void PlatformFriends::accountChanged()
 
     m_owner = owner;
     m_timer.stop();
+    m_notifications.abort();
+    m_refreshPending = false;
     auto request = m_request;
     m_request.clear();
     if (request)
@@ -61,8 +74,30 @@ void PlatformFriends::accountChanged()
 
     if (!m_owner.isEmpty()) {
         m_timer.start();
+        connectNotifications();
         refresh();
     }
+}
+
+void PlatformFriends::connectNotifications()
+{
+    if (!m_account || m_owner.isEmpty() || m_notifications.state() != QAbstractSocket::UnconnectedState)
+        return;
+
+    auto request = m_account->apiRequest(QStringLiteral("/v1/me/chat-notifications"), false);
+    auto url = request.url();
+    url.setScheme(url.scheme() == QLatin1String("https") ? QStringLiteral("wss") : QStringLiteral("ws"));
+    request.setUrl(url);
+    m_notifications.open(request);
+}
+
+void PlatformFriends::syncChat()
+{
+    m_chat->invalidate();
+    if (busy())
+        m_refreshPending = true;
+    else
+        refresh();
 }
 
 void PlatformFriends::refresh()
@@ -179,8 +214,10 @@ void PlatformFriends::observe(QNetworkReply* reply, Request type)
         }
 
         emit changed();
-        if (type == Request::Change)
+        if (type == Request::Change || m_refreshPending) {
+            m_refreshPending = false;
             refresh();
+        }
     });
     emit changed();
 }
