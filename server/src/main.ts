@@ -22,7 +22,7 @@ if (trustProxy !== '0' && trustProxy !== '1') {
 const pool = createPool(process.env.DATABASE_URL);
 const authenticate = createNativeAuthenticator(pool, configuredOidcAuthenticator(process.env));
 const app = await buildApp({
-  trustProxy: trustProxy === '1' ? 1 : false,
+  trustProxy: trustProxy === '1' ? (_address, hop) => hop === 0 : false,
   logger: { redact: ['req.headers.authorization', 'req.headers.cookie'] },
   checkDatabase: () => checkDatabase(pool),
   resolveGame: (reference) => resolveCatalogGame(pool, reference),
