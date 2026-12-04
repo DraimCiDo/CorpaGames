@@ -124,6 +124,21 @@ queued intervals after sign-in. Only intervals measured while using that account
 and resolved against that server's catalog are uploaded. The website displays
 the server total and per-game times in the owner's account.
 
+## Launcher presence and public activity
+
+The signed-in launcher calls `PUT /v1/me/launcher-presence` with
+`{"gameId":null}` when idle or the resolved catalog UUID while the game process
+is confirmed. It refreshes every 30 seconds. The API accepts native launcher
+sessions and uses server time. Presence expires after 90 seconds without a
+refresh and disappears when its session is revoked. With multiple live
+sessions, the most recently reported playing session determines the game.
+
+Owners can read and save `sharePlayTime` and `shareLauncherActivity` independently
+using `GET` and `PUT /v1/me/activity-visibility`. Both default to false. The
+public profile includes only opted-in fields on profiles with public visibility.
+The public play-time field contains the account total. Per-game totals are
+available through the authenticated account endpoint.
+
 ## Download completion delivery
 
 The desktop stores completed base-game downloads in `download-events.sqlite`
