@@ -1,0 +1,60 @@
+'use server';
+
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { authenticationHeaders, platform, sessionCookie, sessionToken, validSession } from './platform';
+
+async function openSession(form: FormData, registration: boolean) {
+  const route = registration ? '/register' : '/login';
+  const email = String(form.get('email') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  const displayName = String(form.get('displayName') ?? '').trim();
+  if (!email || email.length > 254 || password.length < 12 || password.length > 128 || displayName.length > 64)
+    redirect(`${route}?error=input`);
+
+  const response = await platform(registration ? '/v1/auth/register' : '/v1/auth/login', {
+    method: 'POST',
+    headers: await authenticationHeaders(),
+    body: JSON.stringify({ email, password, ...(registration && displayName ? { displayName } : {}) }),
+  });
+  if (!response.ok) {
+    const errors: Record<number, string> = { 400: 'input', 401: 'credentials', 409: 'registration', 429: 'limit' };
+    redirect(`${route}?error=${errors[response.status] ?? 'service'}`);
+  }
+  const data: unknown = await response.json().catch(() => null);
+  if (!validSession(data)) redirect(`${route}?error=service`);
+  const priorSession = await sessionToken();
+  if (priorSession) await platform('/v1/auth/session', { method: 'DELETE', headers: { authorization: `Bearer ${priorSession}` } });
+  (await cookies()).set(sessionCookie, data.accessToken, {
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: data.expiresIn,
+  });
+  redirect('/account');
+}
+
+export async function login(form: FormData) {
+  await openSession(form, false);
+}
+
+export async function register(form: FormData) {
+  await openSession(form, true);
+}
+
+export async function logout() {
+  const token = await sessionToken();
+  (await cookies()).delete(sessionCookie);
+  if (token) await platform('/v1/auth/session', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
+  redirect('/login');
+}
+
+export async function setVisibility(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const visibility = form.get('visibility');
+  if (visibility !== 'public' && visibility !== 'private') redirect('/account?error=visibility');
+  const response = await platform('/v1/me/profile', {
+    method: 'PATCH', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ visibility }),
+  });
+  if (response.status === 401) redirect('/login');
+  redirect(response.ok ? '/account?saved=1' : '/account?error=visibility');
+}
