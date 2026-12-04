@@ -22,28 +22,59 @@ bool pathHasArchive(const QString& rootDir)
 
 } // namespace
 
-QString firstArchiveVolumeName(const QString& fileName)
+QString ArchiveVolume::family() const
+{
+    if (kind == ArchiveVolumeKind::Single)
+        return prefix;
+    return QString::number(static_cast<int>(kind)) + QLatin1Char(':')
+        + (prefix + suffix).toCaseFolded();
+}
+
+QString ArchiveVolume::nameFor(int index) const
+{
+    if (kind == ArchiveVolumeKind::Single)
+        return prefix;
+    if (kind == ArchiveVolumeKind::LegacyRar) {
+        if (index == 1)
+            return prefix + suffix;
+        return prefix + QStringLiteral(".r")
+            + QString::number(index - 2).rightJustified(2, QLatin1Char('0'));
+    }
+    return prefix + QString::number(index).rightJustified(width, QLatin1Char('0')) + suffix;
+}
+
+ArchiveVolume archiveVolume(const QString& fileName)
 {
     static const QRegularExpression numbered(
         QStringLiteral(R"(^(.*\.part)([0-9]+)(\.rar)$|^(.*\.(?:7z|zip)\.)([0-9]{3,})$)"),
         QRegularExpression::CaseInsensitiveOption);
     const auto volume = numbered.match(fileName);
     if (volume.hasMatch()) {
-        if (!volume.captured(1).isEmpty()) {
-            return volume.captured(1)
-                + QStringLiteral("1").rightJustified(volume.capturedLength(2), QLatin1Char('0'))
-                + volume.captured(3);
-        }
-        return volume.captured(4) + QStringLiteral("1").rightJustified(volume.capturedLength(5), QLatin1Char('0'));
+        const int group = volume.capturedStart(1) >= 0 ? 1 : 4;
+        return {ArchiveVolumeKind::Numbered, volume.captured(group),
+                group == 1 ? volume.captured(3) : QString(),
+                volume.captured(group + 1).toInt(), volume.capturedLength(group + 1)};
     }
-    static const QRegularExpression legacyRar(QStringLiteral(R"(\.r[0-9]{2}$)"),
+
+    static const QRegularExpression legacyRar(QStringLiteral(R"(^(.*)\.r([0-9]{2})$)"),
                                               QRegularExpression::CaseInsensitiveOption);
-    if (legacyRar.match(fileName).hasMatch())
-        return fileName.chopped(4) + QStringLiteral(".rar");
-    const QString suffix = QFileInfo(fileName).suffix().toLower();
-    if (suffix == QLatin1String("rar") || suffix == QLatin1String("7z") || suffix == QLatin1String("zip"))
-        return fileName;
+    const auto legacy = legacyRar.match(fileName);
+    if (legacy.hasMatch())
+        return {ArchiveVolumeKind::LegacyRar, legacy.captured(1), QStringLiteral(".rar"),
+                legacy.captured(2).toInt() + 2, 0};
+
+    const QString suffix = QFileInfo(fileName).suffix();
+    if (suffix.compare(QLatin1String("rar"), Qt::CaseInsensitive) == 0)
+        return {ArchiveVolumeKind::LegacyRar, fileName.chopped(4), fileName.right(4), 1, 0};
+    if (suffix.compare(QLatin1String("7z"), Qt::CaseInsensitive) == 0
+        || suffix.compare(QLatin1String("zip"), Qt::CaseInsensitive) == 0)
+        return {ArchiveVolumeKind::Single, fileName, {}, 1, 0};
     return {};
+}
+
+QString firstArchiveVolumeName(const QString& fileName)
+{
+    return archiveVolume(fileName).nameFor(1);
 }
 
 bool isExcludedGameExecutable(const QString& fileName)

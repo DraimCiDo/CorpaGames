@@ -2880,6 +2880,24 @@
         <translation>Отсутствует первый том архива: %1</translation>
     </message>
     <message>
+        <source>Missing archive volume: %1</source>
+        <translation>Отсутствует том архива: %1</translation>
+    </message>
+    <message>
+        <source>Invalid archive volume: %1</source>
+        <translation>Некорректный том архива: %1</translation>
+    </message>
+    <message>
+        <source>Install 7-Zip to verify archive: %1</source>
+        <translation>Установите 7-Zip для проверки архива: %1</translation>
+    </message>
+    <message>
+        <source>Archive verification failed: %1
+%2</source>
+        <translation>Не удалось проверить архив: %1
+%2</translation>
+    </message>
+    <message>
         <source>Unsupported archive file</source>
         <translation>Формат архива не поддерживается</translation>
     </message>

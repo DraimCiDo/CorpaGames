@@ -2878,6 +2878,24 @@
         <translation>Missing first archive volume: %1</translation>
     </message>
     <message>
+        <source>Missing archive volume: %1</source>
+        <translation>Missing archive volume: %1</translation>
+    </message>
+    <message>
+        <source>Invalid archive volume: %1</source>
+        <translation>Invalid archive volume: %1</translation>
+    </message>
+    <message>
+        <source>Install 7-Zip to verify archive: %1</source>
+        <translation>Install 7-Zip to verify archive: %1</translation>
+    </message>
+    <message>
+        <source>Archive verification failed: %1
+%2</source>
+        <translation>Archive verification failed: %1
+%2</translation>
+    </message>
+    <message>
         <source>Unsupported archive file</source>
         <translation>Unsupported archive file</translation>
     </message>

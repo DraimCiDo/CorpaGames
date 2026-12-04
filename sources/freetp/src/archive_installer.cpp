@@ -7,11 +7,15 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QMap>
 #include <QProcess>
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QSet>
+
+#include <algorithm>
+#include <utility>
 
 namespace freetp {
 
@@ -61,21 +65,83 @@ QString find7zExecutable()
     return {};
 }
 
-QString archiveEntryPath(const QFileInfo& volume, QString* errorOut)
+struct ArchiveMember {
+    QFileInfo file;
+    arachnel::core::ArchiveVolume volume;
+};
+
+bool checkArchiveVolumes(QList<ArchiveMember>& members, QString* errorOut)
 {
-    const QString start = arachnel::core::firstArchiveVolumeName(volume.fileName());
-    const QString path = volume.dir().absoluteFilePath(start);
-    if (QFileInfo(path).isFile())
-        return path;
-    const auto siblings = volume.dir().entryList(QDir::Files);
-    for (const QString& sibling : siblings) {
-        if (sibling.compare(start, Qt::CaseInsensitive) == 0)
-            return volume.dir().absoluteFilePath(sibling);
+    std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
+        return a.volume.number < b.volume.number;
+    });
+    const auto& first = members.front().volume;
+    for (qsizetype i = 0; i < members.size(); ++i) {
+        const auto& member = members.at(i);
+        const int expected = static_cast<int>(i + 1);
+        const QString expectedName = first.nameFor(expected);
+        if (member.volume.number > expected) {
+            if (errorOut)
+                *errorOut = expected == 1
+                    ? QCoreApplication::translate("Core", "Missing first archive volume: %1").arg(expectedName)
+                    : QCoreApplication::translate("Core", "Missing archive volume: %1").arg(expectedName);
+            return false;
+        }
+        if (member.volume.number != expected || member.file.fileName().compare(expectedName, Qt::CaseInsensitive) != 0
+            || member.file.isSymbolicLink() || !member.file.isFile() || member.file.size() <= 0) {
+            if (errorOut)
+                *errorOut = QCoreApplication::translate("Core", "Invalid archive volume: %1").arg(member.file.fileName());
+            return false;
+        }
     }
-    if (errorOut) {
-        *errorOut = QCoreApplication::translate("Core", "Missing first archive volume: %1").arg(start);
+    return true;
+}
+
+QList<QList<ArchiveMember>> collectArchiveVolumes(const QFileInfo& download)
+{
+    QMap<QPair<QString, QString>, QList<ArchiveMember>> groups;
+    const auto collect = [&groups](const QFileInfo& info, const QString& selectedFamily) {
+        auto volume = arachnel::core::archiveVolume(info.fileName());
+        if (volume.prefix.isEmpty())
+            return;
+        const QString family = volume.family();
+        if (selectedFamily.isEmpty() || selectedFamily == family)
+            groups[{info.absolutePath(), family}].append({info, std::move(volume)});
+    };
+    if (download.isFile()) {
+        const auto selected = arachnel::core::archiveVolume(download.fileName());
+        if (selected.prefix.isEmpty())
+            return {};
+        const QString family = selected.family();
+        for (const auto& file : download.dir().entryInfoList(QDir::Files | QDir::Hidden))
+            collect(file, family);
+    } else {
+        QDirIterator files(download.absoluteFilePath(), QDir::Files, QDirIterator::Subdirectories);
+        while (files.hasNext()) {
+            files.next();
+            collect(files.fileInfo(), {});
+        }
     }
-    return {};
+    return groups.values();
+}
+
+bool testArchive(const QString& sevenZip, const QString& archive, QString* errorOut)
+{
+    if (sevenZip.isEmpty()) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Install 7-Zip to verify archive: %1").arg(archive);
+        return false;
+    }
+    QProcess process;
+    process.setProgram(sevenZip);
+    process.setArguments({QStringLiteral("t"), QStringLiteral("--"), archive});
+    QString detail;
+    if (runProcess(process, 3600000, &detail))
+        return true;
+    if (errorOut)
+        *errorOut = QCoreApplication::translate("Core", "Archive verification failed: %1\n%2")
+            .arg(QFileInfo(archive).fileName(), detail);
+    return false;
 }
 
 bool extractWith7z(const QString& sevenZip, const QString& archive, const QString& destDir,
@@ -183,35 +249,27 @@ namespace {
 
 bool extractDownloadArchives(const QFileInfo& download, const QString& destDir, QString* errorOut)
 {
-    QSet<QString> entries;
-    if (download.isFile()) {
-        if (arachnel::core::firstArchiveVolumeName(download.fileName()).isEmpty()) {
-            if (errorOut)
-                *errorOut = QCoreApplication::translate("Core", "Unsupported archive file");
-            return false;
-        }
-        const QString archive = archiveEntryPath(download, errorOut);
-        if (archive.isEmpty())
-            return false;
-        entries.insert(archive);
-    } else {
-        QDirIterator files(download.absoluteFilePath(), QDir::Files, QDirIterator::Subdirectories);
-        while (files.hasNext()) {
-            const QFileInfo file(files.next());
-            if (arachnel::core::firstArchiveVolumeName(file.fileName()).isEmpty())
-                continue;
-            const QString archive = archiveEntryPath(file, errorOut);
-            if (archive.isEmpty())
-                return false;
-            entries.insert(archive);
-        }
+    auto groups = collectArchiveVolumes(download);
+    if (groups.isEmpty() && download.isFile()) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Unsupported archive file");
+        return false;
     }
-    if (entries.isEmpty())
-        return true;
 
-    QStringList archives(entries.begin(), entries.end());
-    archives.sort();
     const QString sevenZip = find7zExecutable();
+    QStringList archives;
+    for (auto& members : groups) {
+        if (!checkArchiveVolumes(members, errorOut))
+            return false;
+        const auto& first = members.front();
+        const QString archive = first.file.absoluteFilePath();
+        if (first.volume.kind != arachnel::core::ArchiveVolumeKind::Single
+            && !testArchive(sevenZip, archive, errorOut))
+            return false;
+        archives.append(archive);
+    }
+
+    archives.sort();
     for (const QString& archive : archives) {
         bool ok = false;
         if (!sevenZip.isEmpty())

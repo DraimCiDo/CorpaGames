@@ -51,7 +51,36 @@ bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
         return false;
     QString error;
     if (!freetp::installFromArchiveOrPortable(first, target, &error).isEmpty()
-        || !QFileInfo::exists(target + "/Old.exe") || !QFile::rename(second + ".partial", second))
+        || !error.contains("game.7z.002") || !QFileInfo::exists(target + "/Old.exe")
+        || !QFile::rename(second + ".partial", second))
+        return false;
+
+    QProcess overlay;
+    overlay.setWorkingDirectory(root + "/split-input");
+    const QString addon = download + "/addon.7z";
+    overlay.start(sevenZip, {"a", addon, "Game.exe"});
+    if (!overlay.waitForFinished(10000) || overlay.exitStatus() != QProcess::NormalExit || overlay.exitCode() != 0)
+        return false;
+    const QStringList volumes = QDir(download).entryList({"game.7z.*"}, QDir::Files, QDir::Name);
+    if (volumes.size() < 3)
+        return false;
+    const QString last = QDir(download).filePath(volumes.last());
+    if (!QFile::rename(last, last + ".partial"))
+        return false;
+    error.clear();
+    if (freetp::installAddonOverlay(download, target, &error)
+        || !error.contains("Archive verification failed") || QFileInfo::exists(target + "/Game.exe")
+        || !QFileInfo::exists(target + "/Old.exe") || !QFile::rename(last + ".partial", last)
+        || !QFile::remove(addon))
+        return false;
+
+    if (!QFile::rename(second, second + ".original")
+        || !write(second, QByteArray(QFileInfo(second + ".original").size(), 'y')))
+        return false;
+    error.clear();
+    if (!freetp::installFromArchiveOrPortable(second, target, &error).isEmpty()
+        || !error.contains("Archive verification failed") || !QFileInfo::exists(target + "/Old.exe")
+        || !QFile::remove(second) || !QFile::rename(second + ".original", second))
         return false;
 
     install.downloadPath = download;

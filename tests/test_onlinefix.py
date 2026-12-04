@@ -52,6 +52,7 @@ class InstallerTests(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 installer.validate_listing('Path = a\n' + extra)
         installer.validate_listing('Path = Game/game.exe\nSize = 12\nAttributes = A -rw-r--r--')
+        installer.validate_listing('Path = Game/game.exe\nSymbolic Link = \nHard Link = \nVolume Index = 0')
 
     def test_multipart(self):
         for path, first in (
@@ -72,6 +73,21 @@ class InstallerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'first archive volume'):
                 installer.install(download, target)
             self.assertEqual((target / 'game.exe').read_bytes(), b'old')
+
+    def test_incomplete_or_ambiguous_volume_sets(self):
+        cases = (
+            (('Game.part01.rar', 'Game.part03.rar'), r'Missing archive volume: Game\.part02\.rar'),
+            (('Game.rar', 'Game.r01'), r'Missing archive volume: Game\.r00'),
+            (('Game.part1.rar', 'Game.part01.rar'), r'Invalid archive volume:'),
+            (('Game.7z.001', 'Game.7z.002'), r'Invalid archive volume: Game\.7z\.002'),
+        )
+        for names, message in cases:
+            with self.subTest(names=names), tempfile.TemporaryDirectory() as temp:
+                download = Path(temp)
+                for name in names:
+                    (download / name).write_bytes(b'' if name == 'Game.7z.002' else b'volume')
+                with self.assertRaisesRegex(ValueError, message):
+                    installer.archive_entries(download)
 
     def test_failed_install_keeps_existing_game(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -110,19 +126,32 @@ class InstallerTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('7z') or shutil.which('7zz'), '7-Zip required')
     def test_install_from_second_archive_volume(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            download = root / 'download'
-            download.mkdir()
-            payload = b'MZ' + b'x' * 65536
-            (root / 'game.exe').write_bytes(payload)
-            program = shutil.which('7zz') or shutil.which('7z')
-            subprocess.run([program, 'a', '-p' + installer.PASSWORD, '-mx=0', '-v16k',
-                            str(download / 'Game.7z'), str(root / 'game.exe')],
-                           check=True, stdout=subprocess.DEVNULL)
-            (download / 'unrelated.rar').write_bytes(b'not an archive')
-            target = installer.install(download / 'Game.7z.002', root / 'installed')
-            self.assertEqual((target / 'game.exe').read_bytes(), payload)
+        for extension in ('7z', 'zip'):
+            with self.subTest(extension=extension), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                download, target = root / 'download', root / 'installed'
+                download.mkdir()
+                target.mkdir()
+                old = target / 'game.exe'
+                old.write_bytes(b'old')
+                payload = b'MZ' + b'x' * 65536
+                (root / 'game.exe').write_bytes(payload)
+                program = shutil.which('7zz') or shutil.which('7z')
+                package = download / ('Game.' + extension)
+                subprocess.run([program, 'a', '-p' + installer.PASSWORD, '-mx=0', '-v16k',
+                                str(package), str(root / 'game.exe')],
+                               check=True, stdout=subprocess.DEVNULL)
+                (download / 'unrelated.rar').write_bytes(b'not an archive')
+                volumes = sorted(download.glob(package.name + '.*'))
+                self.assertGreaterEqual(len(volumes), 3)
+                last = volumes[-1].read_bytes()
+                volumes[-1].unlink()
+                with self.assertRaises(ValueError):
+                    installer.install(volumes[1], target)
+                self.assertEqual(old.read_bytes(), b'old')
+                volumes[-1].write_bytes(last)
+                installer.install(volumes[1], target)
+                self.assertEqual(old.read_bytes(), payload)
 
 if __name__ == '__main__':
     unittest.main()

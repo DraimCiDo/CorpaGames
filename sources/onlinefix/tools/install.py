@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from typing import NamedTuple
 import uuid
 
 PASSWORD = 'online-fix.me'
@@ -40,43 +41,81 @@ def validate_listing(listing):
         if not name or PurePosixPath(normal).is_absolute() or PureWindowsPath(name).drive or '..' in PurePosixPath(normal).parts:
             raise ValueError('Unsafe archive path: ' + name)
         attributes = fields.get('Attributes', '')
-        if 'Symbolic Link' in fields or 'Hard Link' in fields or re.search(r'(?:^|\s)l[rwx-]{9}', attributes):
+        if fields.get('Symbolic Link') or fields.get('Hard Link') or re.search(r'(?:^|\s)l[rwx-]{9}', attributes):
             raise ValueError('Archive links are not supported: ' + name)
 
 
-def first_volume_name(path):
-    name = path.name
+class ArchiveVolume(NamedTuple):
+    kind: str
+    prefix: str
+    suffix: str
+    number: int
+    width: int = 0
+
+    @property
+    def family(self):
+        if self.kind == 'single':
+            return self.kind, self.prefix, self.suffix
+        return self.kind, self.prefix.casefold(), self.suffix.casefold()
+
+    def name_for(self, index):
+        if self.kind == 'single':
+            return self.prefix
+        if self.kind == 'legacy-rar':
+            return self.prefix + (self.suffix if index == 1 else f'.r{index - 2:02d}')
+        return self.prefix + str(index).zfill(self.width) + self.suffix
+
+
+def archive_volume(name):
     part = re.fullmatch(r'(.+\.part)([0-9]+)(\.rar)', name, re.IGNORECASE)
     if part:
         prefix, number, extension = part.groups()
-        return prefix + '1'.zfill(len(number)) + extension
+        return ArchiveVolume('numbered', prefix, extension, int(number), len(number))
     part = re.fullmatch(r'(.+\.(?:7z|zip)\.)([0-9]{3,})', name, re.IGNORECASE)
     if part:
         prefix, number = part.groups()
-        return prefix + '1'.zfill(len(number))
-    if re.search(r'\.r[0-9]{2}$', name, re.IGNORECASE):
-        return name[:-4] + '.rar'
-    return name if path.suffix.lower() in ('.rar', '.zip', '.7z') else None
+        return ArchiveVolume('numbered', prefix, '', int(number), len(number))
+    legacy = re.fullmatch(r'(.+)\.r([0-9]{2})', name, re.IGNORECASE)
+    if legacy:
+        return ArchiveVolume('legacy-rar', legacy[1], '.rar', int(legacy[2]) + 2)
+    if name.lower().endswith('.rar'):
+        return ArchiveVolume('legacy-rar', name[:-4], name[-4:], 1)
+    if name.lower().endswith(('.zip', '.7z')):
+        return ArchiveVolume('single', name, '', 1)
+    return None
+
+
+def first_volume_name(path):
+    volume = archive_volume(path.name)
+    return volume.name_for(1) if volume else None
 
 
 def archive_entries(source):
-    candidates = [source] if source.is_file() else source.rglob('*')
-    entries = set()
+    selected = archive_volume(source.name) if source.is_file() else None
+    if source.is_file() and not selected:
+        return []
+    candidates = source.parent.iterdir() if selected else source.rglob('*')
+    groups = {}
     for path in candidates:
-        if not path.is_file() or any('fix repair' in part.lower() for part in path.relative_to(source.parent).parts):
+        if path.is_dir() or any('fix repair' in part.lower() for part in path.relative_to(source.parent).parts):
             continue
-        start = first_volume_name(path)
-        if start is None:
+        volume = archive_volume(path.name)
+        if volume is None or (selected and selected.family != volume.family):
             continue
-        entry = path.with_name(start)
-        if not entry.is_file():
-            matches = [p for p in path.parent.iterdir() if p.name.casefold() == start.casefold() and p.is_file()]
-            if len(matches) != 1:
-                raise ValueError('Missing or ambiguous first archive volume: ' + start)
-            entry = matches[0]
-        if entry.is_symlink():
-            raise ValueError('Symbolic links are not supported: ' + str(entry))
-        entries.add(entry)
+        groups.setdefault((path.parent, volume.family), []).append((volume, path))
+    entries = []
+    for members in groups.values():
+        members.sort(key=lambda member: member[0].number)
+        first, entry = members[0]
+        for expected, (volume, path) in enumerate(members, 1):
+            name = first.name_for(expected)
+            if volume.number > expected:
+                message = 'Missing first archive volume: ' if expected == 1 else 'Missing archive volume: '
+                raise ValueError(message + name)
+            if (volume.number != expected or path.name.casefold() != name.casefold()
+                    or path.is_symlink() or not path.is_file() or path.stat().st_size == 0):
+                raise ValueError('Invalid archive volume: ' + path.name)
+        entries.append(entry)
     return sorted(entries)
 
 
@@ -118,6 +157,9 @@ def install(source, target):
             for archive in archives:
                 listing = run_7z(program, ['l', '-slt', '-ba', '-p' + PASSWORD, '--', str(archive)])
                 validate_listing(listing)
+                if archive_volume(archive.name).kind != 'single':
+                    run_7z(program, ['t', '-p' + PASSWORD, '--', str(archive)])
+            for archive in archives:
                 run_7z(program, ['x', '-y', '-p' + PASSWORD, '-o' + str(stage), '--', str(archive)])
         elif source.is_dir():
             shutil.copytree(source, stage, dirs_exist_ok=True)
