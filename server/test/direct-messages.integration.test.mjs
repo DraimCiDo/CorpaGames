@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import pg from 'pg';
+import { buildApp } from '../dist/app.js';
+import { migrateDatabase } from '../dist/database.js';
+import { createNativeAuthenticator } from '../dist/native-auth.js';
+
+const connectionString = process.env.TEST_DATABASE_URL;
+
+test('direct messages recover by cursor, deduplicate sends and synchronize reads between devices', {
+  skip: !connectionString && 'Set TEST_DATABASE_URL for PostgreSQL integration checks',
+}, async (context) => {
+  const schema = 'test_' + randomUUID().replaceAll('-', '');
+  const admin = new pg.Pool({ connectionString });
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const pool = new pg.Pool({ connectionString, options: '-c search_path=' + schema });
+  const app = await buildApp({
+    checkDatabase: async () => {}, resolveGame: async () => null, resolveGameById: async () => null,
+    nativeAuthPool: pool, accounts: { pool, authenticate: createNativeAuthenticator(pool) },
+  });
+  context.after(async () => {
+    await app.close();
+    await pool.end();
+    await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  });
+  await migrateDatabase(pool);
+  const request = (method, url, payload, token) => app.inject({
+    method, url, payload, headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  const base = '/v1/me/friends';
+  const register = async (displayName) => {
+    const response = await request('POST', '/v1/auth/register', {
+      email: `${displayName}@example.test`, password: 'a-test-password', displayName,
+    });
+    assert.equal(response.statusCode, 201);
+    return response.json();
+  };
+  const alice = await register('Alice');
+  const bob = await register('Bob');
+  const chris = await register('Chris');
+  const id = (user) => user.profile.profileId;
+  const token = (user) => user.accessToken;
+  const act = (sender, recipient, action, relationshipId) =>
+    request('POST', `${base}/${id(recipient)}`, { action, relationshipId }, token(sender));
+  const get = async (user) => {
+    const response = await request('GET', base, undefined, token(user));
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    return response.json().contacts;
+  };
+
+  const chat = (peer) => `${base}/${id(peer)}/messages`;
+  const send = (sender, peer, body, clientId = randomUUID()) =>
+    request('POST', chat(peer), { body, clientId }, token(sender));
+  const history = (reader, peer, query = '') => request('GET', chat(peer) + query, undefined, token(reader));
+  const markRead = (reader, peer, through) =>
+    request('PUT', chat(peer) + '/read', { through }, token(reader));
+
+  assert.equal((await request('GET', chat(bob))).statusCode, 401);
+  assert.equal((await send(alice, bob, 'Before acceptance')).statusCode, 404);
+  assert.equal((await act(alice, bob, 'request')).statusCode, 204);
+  assert.equal((await history(bob, alice)).statusCode, 404);
+  assert.equal((await act(bob, alice, 'accept', (await get(bob))[0].relationshipId)).statusCode, 204);
+  assert.equal((await send(alice, bob, '  ')).statusCode, 400);
+  assert.equal((await send(alice, bob, 'x'.repeat(2001))).statusCode, 400);
+  assert.equal((await history(bob, alice, '?after=0&before=2')).statusCode, 400);
+  assert.equal((await history(bob, alice, '?after=99999999999999999999')).statusCode, 400);
+
+  const firstClientId = randomUUID();
+  const copies = await Promise.all(Array.from({ length: 5 }, () => send(alice, bob, 'Hello!', firstClientId)));
+  assert.deepEqual(copies.map(({ statusCode }) => statusCode).sort(), [200, 200, 200, 200, 201]);
+  const first = copies[0].json();
+  assert.ok(copies.every((response) => response.json().id === first.id));
+  assert.deepEqual(Object.keys(first).sort(), ['body', 'clientId', 'id', 'senderId', 'sentAt']);
+  assert.equal((await send(alice, bob, 'Different text', firstClientId)).statusCode, 409);
+  const secondResponse = await send(bob, alice, 'Hi Alice!');
+  assert.equal(secondResponse.statusCode, 201);
+  const second = secondResponse.json();
+  const thirdResponse = await send(alice, bob, 'Next message');
+  assert.equal(thirdResponse.statusCode, 201);
+  const third = thirdResponse.json();
+
+  assert.equal((await history(chris, alice)).statusCode, 404);
+  assert.equal((await markRead(chris, alice, third.id)).statusCode, 404);
+  assert.equal((await markRead(bob, alice, '0')).statusCode, 422);
+  assert.deepEqual((await history(bob, alice, '?limit=2')).json(), {
+    messages: [second, third], hasMore: true, lastReadId: '0', unread: 2,
+  });
+  assert.deepEqual((await history(bob, alice, '?before=' + second.id)).json(), {
+    messages: [first], hasMore: false, lastReadId: '0', unread: 2,
+  });
+  assert.deepEqual((await history(bob, alice, '?after=' + first.id + '&limit=1')).json(), {
+    messages: [second], hasMore: true, lastReadId: '0', unread: 2,
+  });
+  assert.deepEqual((await history(bob, alice, '?after=' + second.id)).json(), {
+    messages: [third], hasMore: false, lastReadId: '0', unread: 2,
+  });
+
+  const login = await request('POST', '/v1/auth/login', {
+    email: 'Bob@example.test', password: 'a-test-password',
+  });
+  assert.equal(login.statusCode, 200);
+  assert.equal((await markRead(bob, alice, third.id)).statusCode, 204);
+  assert.equal((await markRead(login.json(), alice, first.id)).statusCode, 204);
+  assert.deepEqual((await history(login.json(), alice, '?after=' + third.id)).json(), {
+    messages: [], hasMore: false, lastReadId: third.id, unread: 0,
+  });
+  assert.equal((await history(alice, bob)).json().unread, 1);
+
+  const burst = await Promise.all(Array.from({ length: 30 }, () => send(alice, bob, 'Burst')));
+  assert.equal(burst.filter(({ statusCode }) => statusCode === 201).length, 28);
+  assert.equal(burst.filter(({ statusCode }) => statusCode === 429).length, 2);
+  assert.equal((await send(alice, bob, 'Hello!', firstClientId)).statusCode, 200);
+
+  assert.equal((await act(bob, alice, 'block')).statusCode, 204);
+  assert.equal((await send(alice, bob, 'Hello!', firstClientId)).statusCode, 404);
+  assert.equal((await send(bob, alice, 'Blocked')).statusCode, 404);
+  assert.equal((await markRead(bob, alice, third.id)).statusCode, 404);
+  assert.equal((await history(alice, bob)).statusCode, 404);
+  assert.equal((await act(bob, alice, 'unblock')).statusCode, 204);
+  assert.equal((await history(bob, alice)).statusCode, 404);
+});

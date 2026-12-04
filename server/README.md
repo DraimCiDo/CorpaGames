@@ -184,3 +184,20 @@ docker compose exec -T postgres pg_dump -U corpagames -Fc corpagames > corpagame
 docker compose exec -T postgres createdb -U corpagames corpagames_restore
 docker compose exec -T postgres pg_restore -U corpagames -d corpagames_restore --exit-on-error < corpagames-test.dump
 ```
+
+## Direct messages
+
+The authenticated routes below use the peer's public profile UUID. Both
+participants must have an accepted friendship, and either participant's block
+denies access. History and read markers are retained when a friendship ends
+and become available again if both participants establish a new friendship.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /v1/me/friends/:profileId/messages` | Returns the latest page by default. Use `before` with the oldest loaded ID for older history, or `after` with the latest known ID to catch up. Results are ordered oldest first. `limit` defaults to 50 and may be up to 100. Continue in the same direction while `hasMore` is true. |
+| `POST /v1/me/friends/:profileId/messages` | Takes `{ clientId, body }` with a client-generated UUID and up to 2,000 characters of text. Returns 201 for a new message or 200 for a retry with the same recipient and trimmed text. Reusing an ID for a different message returns 409. Each sender can create 30 messages per minute across conversations. |
+| `PUT /v1/me/friends/:profileId/messages/read` | Takes `{ through }` with a message ID from the conversation. Returns 204 and advances the account's read marker only if the supplied ID is newer. |
+
+Message IDs and read markers are decimal strings. The initial read marker and
+catch-up cursor are both `"0"`. A history response includes `lastReadId` and
+the account's total `unread` count for the conversation across all pages.

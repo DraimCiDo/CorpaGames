@@ -11,11 +11,20 @@ import type { ActivityVisibility } from './profile-activity.js';
 import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
 import type { FriendAction } from './friends.js';
 
+import { markDirectMessagesRead, readDirectMessages, sendDirectMessage } from './direct-messages.js';
+import type { MessageDraft, MessagePage } from './direct-messages.js';
+
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
 const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
 const uuid = { type: 'string', format: 'uuid' };
 const profileParams = { type: 'object', required: ['profileId'], properties: { profileId: uuid } };
+const messageCursor = { type: 'string', pattern: '^(0|[1-9][0-9]{0,17})$' };
+const messageBody = { type: 'string', minLength: 1, maxLength: 2000 };
+const messageSchema = {
+  type: 'object', required: ['id', 'senderId', 'clientId', 'body', 'sentAt'],
+  properties: { id: messageCursor, senderId: uuid, clientId: uuid, body: messageBody, sentAt: { type: 'string', format: 'date-time' } },
+};
 const activitySchema = {
   type: 'object', nullable: true, required: ['online', 'game'], properties: {
     online: { type: 'boolean' },
@@ -206,6 +215,70 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       return reply.code(result === 'self' ? 400 : 409).send({ status: result });
     }),
   );
+
+  const chatPath = '/v1/me/friends/:profileId/messages';
+  const chatSchema = { security: ownProfileResponse.security, params: profileParams };
+
+  app.get<{ Params: { profileId: string }; Querystring: MessagePage }>(chatPath, {
+    schema: {
+      ...chatSchema,
+      querystring: {
+        type: 'object', not: { required: ['before', 'after'] },
+        properties: { before: messageCursor, after: messageCursor, limit: { type: 'integer', minimum: 1, maximum: 100 } },
+      },
+      response: { 200: {
+        type: 'object', required: ['messages', 'hasMore', 'lastReadId', 'unread'],
+        properties: {
+          messages: { type: 'array', items: messageSchema }, hasMore: { type: 'boolean' },
+          lastReadId: messageCursor, unread: { type: 'integer', minimum: 0 },
+        },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner && readDirectMessages(pool, owner.profileId, request.params.profileId.toLowerCase(), request.query);
+  }));
+
+  app.post<{ Params: { profileId: string }; Body: MessageDraft }>(chatPath, {
+    bodyLimit: 16_384,
+    schema: {
+      ...chatSchema,
+      body: {
+        type: 'object', required: ['clientId', 'body'], additionalProperties: false,
+        properties: { clientId: uuid, body: messageBody },
+      },
+      response: { 200: messageSchema, 201: messageSchema },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    const body = request.body.body.trim();
+    if (!body || /[\u0000\p{Cs}]/u.test(body)) return reply.code(400).send({ status: 'invalid_message' });
+    const result = await sendDirectMessage(pool, owner.profileId, request.params.profileId.toLowerCase(), {
+      body, clientId: request.body.clientId.toLowerCase(),
+    });
+    if (!result) return null;
+    if (result.status === 'client_id_conflict') return reply.code(409).send({ status: result.status });
+    if (result.status === 'rate_limited') return reply.header('retry-after', '60').code(429).send({ status: result.status });
+    return reply.code(result.status === 'created' ? 201 : 200).send(result.message);
+  }));
+
+  app.put<{ Params: { profileId: string }; Body: { through: string } }>(chatPath + '/read', {
+    bodyLimit: 256,
+    schema: {
+      ...chatSchema,
+      body: {
+        type: 'object', required: ['through'], additionalProperties: false,
+        properties: { through: messageCursor },
+      },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    const result = await markDirectMessagesRead(pool, owner.profileId, request.params.profileId.toLowerCase(), request.body.through);
+    if (result === 'unknown_message') return reply.code(422).send({ status: result });
+    return result && reply.code(204).send();
+  }));
 
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
     schema: {
