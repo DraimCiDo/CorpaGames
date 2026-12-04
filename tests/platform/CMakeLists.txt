@@ -31,6 +31,15 @@ target_include_directories(download_completion_outbox_test PRIVATE "${core}/jobs
 target_link_libraries(download_completion_outbox_test PRIVATE Qt6::Core Qt6::Sql Qt6::Test)
 add_test(NAME download_completion_outbox COMMAND download_completion_outbox_test)
 
+qt_add_executable(http_download_session_test
+    http_download_session_test.cpp
+    "${core}/jobs/http_download_session.cpp"
+)
+target_compile_features(http_download_session_test PRIVATE cxx_std_20)
+target_include_directories(http_download_session_test PRIVATE "${core}/jobs")
+target_link_libraries(http_download_session_test PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+add_test(NAME http_download_session COMMAND http_download_session_test)
+
 qt_add_executable(platform_account_test
     platform_account_test.cpp
     "${core}/platform/platform_account.cpp"

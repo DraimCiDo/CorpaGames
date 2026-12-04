@@ -202,8 +202,9 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
     job.createdAt = isoNow();
     m_jobKinds.insert(jobId, kind);
 
-    m_jobs->addJob(job);
     m_jobStore->upsertJob(job);
+    m_jobStore->save();
+    m_jobs->addJob(job);
     if (httpDownload)
         startHttp(job);
     else
@@ -368,8 +369,9 @@ QString JobOrchestrator::startPluginOwnedDownload(const CatalogEntry& entry, Job
         job.totalBytes = estimatedTotal;
     }
     m_jobKinds.insert(jobId, kind);
-    m_jobs->addJob(job);
     m_jobStore->upsertJob(job);
+    m_jobStore->save();
+    m_jobs->addJob(job);
     return jobId;
 }
 
