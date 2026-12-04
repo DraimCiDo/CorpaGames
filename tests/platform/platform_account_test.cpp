@@ -73,6 +73,7 @@ class PlatformAccountTest : public QObject
 
 private slots:
     void registersAndRetriesUnacknowledgedEvents();
+    void publishesOnlyTheCurrentPresenceWhileSignedIn();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -170,6 +171,54 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
     account.signIn("player@example.test", "a-test-password");
     QTRY_VERIFY(account.signedIn());
     QCOMPARE(account.profileId(), profileId);
+}
+
+void PlatformAccountTest::publishesOnlyTheCurrentPresenceWhileSignedIn()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const QByteArray token = "cg_" + QByteArray(43, 'p');
+    const QByteArray session = R"({"expiresIn":120,"profile":{"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","visibility":"public"},"accessToken":")" + token + "\"}";
+    QList<QJsonValue> presence;
+    int revoked = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", session};
+        if (valueOfHeader(header, "authorization") == "Bearer " + token) {
+            if (line.startsWith("PUT /v1/me/launcher-presence ")) {
+                presence.append(QJsonDocument::fromJson(body).object().value("gameId"));
+                return {"204 No Content", {}};
+            }
+            if (line.startsWith("DELETE /v1/auth/session ")) {
+                ++revoked;
+                return {"204 No Content", {}};
+            }
+        }
+        return {"404 Not Found", {}};
+    });
+
+    PlatformAccount account(origin);
+    account.setPresenceGame(QStringLiteral("wrong catalog identity"));
+    QVERIFY(presence.isEmpty());
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_COMPARE(presence.size(), 1);
+    QVERIFY(presence.first().isNull());
+
+    const QString first = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString second = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    account.setPresenceGame(first);
+    account.setPresenceGame(second);
+    QTRY_COMPARE(presence.last().toString(), second);
+    QCOMPARE(presence.first().isNull(), true);
+
+    account.setPresenceGame({});
+    QTRY_VERIFY(presence.last().isNull());
+    const qsizetype publications = presence.size();
+    account.signOut();
+    QTRY_COMPARE(revoked, 1);
+    account.setPresenceGame(first);
+    QCOMPARE(presence.size(), publications);
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

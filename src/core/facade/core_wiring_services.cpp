@@ -541,6 +541,18 @@ void CoreController::initializeServices()
                 [this, platformIdentity]() { platformIdentity->refresh(m_launchController->runningGameId()); });
         connect(m_platformAccount, &PlatformAccount::playTimeIdentityNeeded,
                 platformIdentity, &LibraryPlatformIdentity::refresh);
+        connect(m_launchController, &LaunchController::confirmedPlayGameChanged, platformIdentity,
+                [this, platformIdentity]() {
+                    m_platformAccount->setPresenceGame({});
+                    platformIdentity->refresh(m_launchController->confirmedPlayGameId());
+                });
+        connect(m_platformAccount, &PlatformAccount::presenceGameIdentityNeeded, platformIdentity,
+                [this, platformIdentity]() { platformIdentity->refresh(m_launchController->confirmedPlayGameId()); });
+        connect(platformIdentity, &LibraryPlatformIdentity::identityResolved, m_platformAccount,
+                [this](const QString& id, const QString& canonical) {
+                    if (m_launchController->confirmedPlayGameId() == id)
+                        m_platformAccount->setPresenceGame(canonical);
+                });
         if (m_playTimeStore)
             connect(platformIdentity, &LibraryPlatformIdentity::identityResolved,
                     m_playTimeStore, &PlayTimeStore::bindGame);

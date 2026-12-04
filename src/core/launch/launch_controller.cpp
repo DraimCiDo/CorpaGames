@@ -606,17 +606,29 @@ void LaunchController::finishPlayTime()
 {
     m_playTime.finish(m_hooks.recordPlayTime);
     m_playClock.invalidate();
+    setConfirmedPlayGameId({});
+}
+
+void LaunchController::setConfirmedPlayGameId(const QString& gameId)
+{
+    if (m_confirmedPlayGameId == gameId)
+        return;
+
+    m_confirmedPlayGameId = gameId;
+    emit confirmedPlayGameChanged();
 }
 
 bool LaunchController::observePlayTime()
 {
-    if (!m_hooks.recordPlayTime || !m_playClock.isValid())
+    if (!m_playClock.isValid())
         return false;
 
     const bool running = playProcessAlive(m_processId, m_playExecutable, m_playToken,
                                           m_playUsesProton, m_playLaunchedAtMs);
-    m_playTime.observe(running, m_playClock.elapsed(), QDateTime::currentMSecsSinceEpoch(),
-                       m_hooks.recordPlayTime);
+    if (m_hooks.recordPlayTime)
+        m_playTime.observe(running, m_playClock.elapsed(), QDateTime::currentMSecsSinceEpoch(),
+                           m_hooks.recordPlayTime);
+    setConfirmedPlayGameId(running ? m_gameId : QString());
     return running;
 }
 

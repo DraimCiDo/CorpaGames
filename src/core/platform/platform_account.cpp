@@ -33,6 +33,8 @@ PlatformAccount::PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox, 
     m_uploadTimer.setInterval(15000);
     connect(&m_uploadTimer, &QTimer::timeout, this, &PlatformAccount::uploadDownloadCompletions);
     connect(&m_uploadTimer, &QTimer::timeout, this, &PlatformAccount::uploadPlayTime);
+    m_presenceTimer.setInterval(30'000);
+    connect(&m_presenceTimer, &QTimer::timeout, this, &PlatformAccount::publishPresence);
     m_tokenTimer.setSingleShot(true);
     connect(&m_tokenTimer, &QTimer::timeout, this, [this]() { reset(tr("The CorpaGames session expired. Sign in again.")); });
 }
@@ -111,6 +113,10 @@ void PlatformAccount::startSession(const QByteArray& response)
     m_downloadUploadsAllowed = true;
     m_tokenTimer.start(expires * 1000);
     emit stateChanged();
+    if (signedIn()) {
+        m_presenceTimer.start();
+        publishPresence();
+    }
     if ((m_outbox || m_playTime) && signedIn()) {
         m_uploadTimer.start();
         uploadDownloadCompletions();
@@ -215,6 +221,50 @@ void PlatformAccount::uploadPlayTime()
     });
 }
 
+void PlatformAccount::setPresenceGame(const QString& gameId)
+{
+    const QUuid id(gameId);
+    const QString canonical = id.isNull() ? QString() : id.toString(QUuid::WithoutBraces);
+    if (m_presenceGameId == canonical)
+        return;
+
+    m_presenceGameId = canonical;
+    publishPresence();
+}
+
+void PlatformAccount::publishPresence()
+{
+    if (!signedIn() || m_presenceReply)
+        return;
+
+    const QString gameId = m_presenceGameId;
+    const QJsonObject presence{{QStringLiteral("gameId"),
+                                gameId.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(gameId)}};
+    auto* reply = m_network.put(apiRequest(QStringLiteral("/v1/me/launcher-presence")),
+                                QJsonDocument(presence).toJson(QJsonDocument::Compact));
+    m_presenceReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, gameId]() {
+        reply->deleteLater();
+        if (m_presenceReply != reply)
+            return;
+
+        m_presenceReply.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401) {
+            reset(tr("The CorpaGames session expired. Sign in again."));
+            return;
+        }
+        if (status == 422 && m_presenceGameId == gameId) {
+            m_presenceGameId.clear();
+            return;
+        }
+        if (m_presenceGameId != gameId)
+            publishPresence();
+    });
+    if (gameId.isEmpty())
+        emit presenceGameIdentityNeeded();
+}
+
 void PlatformAccount::setPublicProfile(bool isPublic)
 {
     if (!signedIn() || busy() || m_publicProfile == isPublic)
@@ -263,6 +313,7 @@ void PlatformAccount::signOut()
 void PlatformAccount::reset(const QString& failure)
 {
     m_uploadTimer.stop();
+    m_presenceTimer.stop();
     m_tokenTimer.stop();
     auto upload = m_uploadReply;
     m_uploadReply.clear();
@@ -272,6 +323,10 @@ void PlatformAccount::reset(const QString& failure)
     m_playTimeReply.clear();
     if (playTime)
         playTime->abort();
+    auto presence = m_presenceReply;
+    m_presenceReply.clear();
+    if (presence)
+        presence->abort();
     auto reply = m_request;
     m_request.clear();
     if (reply)

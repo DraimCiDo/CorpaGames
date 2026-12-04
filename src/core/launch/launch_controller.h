@@ -36,6 +36,7 @@ public:
                      QObject* parent = nullptr);
     bool gameRunning() const { return !m_gameId.isEmpty(); }
     QString runningGameId() const { return m_gameId; }
+    QString confirmedPlayGameId() const { return m_confirmedPlayGameId; }
     QString runningGameTitle() const { return m_gameTitle; }
     QString runningGameCoverUrl() const { return m_gameCoverUrl; }
 
@@ -55,6 +56,7 @@ public:
 
 signals:
     void runningGameChanged();
+    void confirmedPlayGameChanged();
     /** Emitted when a tracked session ends. elapsedMs is wall time since markRunning.
      *  suppressQuickExitLog: OF auto-retry or the user closed the game - don't pop the log. */
     void launchSessionEnded(const QString& gameId, qint64 elapsedMs, bool suppressQuickExitLog);
@@ -69,6 +71,7 @@ private:
                      int exitCode = -1);
     void pollRunningGame();
     bool observePlayTime();
+    void setConfirmedPlayGameId(const QString& gameId);
     void handleOnlineFixLaunchFailure(const QString& gameId, const QString& reason);
     void terminateTrackedLaunch();
     void logLine(const QString& line);
@@ -90,6 +93,7 @@ private:
     QElapsedTimer m_playClock;
     QByteArray m_playToken;
     QString m_playExecutable;
+    QString m_confirmedPlayGameId;
     QString m_playProfileId;
     qint64 m_playLaunchedAtMs = 0;
     bool m_playUsesProton = false;

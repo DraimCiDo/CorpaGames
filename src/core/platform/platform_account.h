@@ -27,6 +27,7 @@ public:
     explicit PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox = nullptr, QObject* parent = nullptr);
 
     void setPlayTimeStore(PlayTimeStore* store) { m_playTime = store; }
+    void setPresenceGame(const QString& gameId);
 
     bool configured() const { return m_configured; }
     bool busy() const { return m_busy; }
@@ -45,6 +46,7 @@ public:
 signals:
     void stateChanged();
     void playTimeIdentityNeeded(const QString& gameId);
+    void presenceGameIdentityNeeded();
 
 private:
     void authenticate(const QString& route, const QJsonObject& input, bool registration);
@@ -52,6 +54,7 @@ private:
     QNetworkRequest apiRequest(const QString& path, bool json = true) const;
     void uploadDownloadCompletions();
     void uploadPlayTime();
+    void publishPresence();
     void reset(const QString& failure = {});
 
     QUrl m_apiUrl;
@@ -65,10 +68,13 @@ private:
     QString m_profileId;
     QString m_displayName;
     QByteArray m_accessToken;
+    QString m_presenceGameId;
     QPointer<QNetworkReply> m_request;
     QPointer<QNetworkReply> m_uploadReply;
     QPointer<QNetworkReply> m_playTimeReply;
+    QPointer<QNetworkReply> m_presenceReply;
     QTimer m_uploadTimer;
+    QTimer m_presenceTimer;
     QTimer m_tokenTimer;
     QNetworkAccessManager m_network;
 };
