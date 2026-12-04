@@ -9,12 +9,14 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QLibrary>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QUuid>
 using namespace arachnel::core;
 namespace {
@@ -293,6 +295,53 @@ printf MZ > "$destination/New.exe"
         && QFileInfo::exists(archiveTarget + "/New.exe");
 }
 
+#if defined(Q_OS_LINUX)
+bool waitForFile(const QString& path)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!QFileInfo::exists(path) && timer.elapsed() < 5000)
+        QThread::msleep(25);
+    return QFileInfo::exists(path);
+}
+
+bool checkInterruptedInnoReplacement(const QString& root)
+{
+    const QString target = root + "/interrupted-inno";
+    const QString installer = root + "/interrupted-package/setup.exe";
+    const QString runner = root + "/interrupted-proton";
+    if (!write(target + "/Old.exe", "previous") || !write(installer, "MZ-Inno Setup")
+        || !write(runner, R"(#!/bin/sh
+set -eu
+for argument in "$@"; do
+    case "$argument" in /DIR=*) destination=${argument#/DIR=} ;; esac
+done
+printf partial > "$destination/partial.dat"
+for attempt in $(seq 1 50); do
+    if [ -f "$destination/finish" ]; then
+        printf MZ > "$destination/New.exe"
+        exit 0
+    fi
+    sleep 0.1
+done
+exit 1
+)") || !QFile::setPermissions(runner, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner))
+        return false;
+    const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+    const QString alternate = externalReplacementPath(target, receipt);
+    QProcess launcher;
+    launcher.start(QCoreApplication::applicationFilePath(),
+                   {"--inno-worker", installer, target, runner, receipt});
+    const bool started = launcher.waitForStarted(5000) && waitForFile(alternate + "/partial.dat");
+    launcher.kill();
+    if (!started || !launcher.waitForFinished(5000) || !write(alternate + "/finish", "continue"))
+        return false;
+    return waitForFile(alternate + "/New.exe")
+        && patchFileMatches(target + "/Old.exe", QCryptographicHash::hash("previous", QCryptographicHash::Sha256))
+        && !QFileInfo::exists(target + "/New.exe") && !QFileInfo::exists(portableReplacementPath(target));
+}
+#endif
+
 }
 int main(int argc, char** argv)
 {
@@ -300,6 +349,14 @@ int main(int argc, char** argv)
     qputenv("XDG_DATA_HOME", tmp.path().toUtf8());
     QCoreApplication app(argc, argv);
     app.setApplicationName("corpagames-igruha-test");
+#if defined(Q_OS_LINUX)
+    if (argc == 6 && app.arguments().at(1) == "--inno-worker") {
+        const auto args = app.arguments();
+        WindowsRunEnv environment;
+        environment.protonExecutable = args.at(4);
+        return freetp::installInnoSetup(args.at(2), args.at(3), nullptr, environment, args.at(5)).isEmpty();
+    }
+#endif
     if (argc < 3 || argc > 4 || !tmp.isValid()) return 1;
     const QString fixture = argc == 4 ? QString::fromLocal8Bit(argv[3]) : QString();
     QLibrary lib(QString::fromLocal8Bit(argv[1]));
@@ -320,6 +377,12 @@ int main(int argc, char** argv)
         qWarning("Catalog patch check failed");
         ok = false;
     }
+#if defined(Q_OS_LINUX)
+    if (ok && !checkInterruptedInnoReplacement(tmp.path())) {
+        qWarning("Interrupted Inno replacement check failed");
+        ok = false;
+    }
+#endif
     const auto installerRoot = tmp.path() + "/installer-image";
     ok = ok && write(installerRoot + "/setup.exe", "MZ-Inno Setup")
         && write(installerRoot + "/RUNE/fix.dll", "fixture")
