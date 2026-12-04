@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% 2%, #252039, transparent 52%); }
 a { color: #d7c3ff; text-underline-offset: .2em; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 .wrap { width: min(100% - 2rem, 64rem); margin-inline: auto; }
 .bar { border-bottom: 1px solid #332c41; }
 nav { min-height: 4.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
@@ -19,7 +19,7 @@ p { line-height: 1.55; }
 .auth form, .auth label, .share label { display: grid; gap: .5rem; }
 .auth form { gap: 1rem; }
 label { font-size: .925rem; font-weight: 600; }
-input:not([type=hidden]):not([type=checkbox]) { display: block; width: 100%; min-width: 0; min-height: 2.85rem; border: 1px solid #524560; border-radius: .65rem; background: #14121b; color: inherit; padding: .65rem .8rem; }
+input:not([type=hidden]):not([type=checkbox]), .account-actions select { display: block; width: 100%; min-width: 0; min-height: 2.85rem; border: 1px solid #524560; border-radius: .65rem; background: #14121b; color: inherit; padding: .65rem .8rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .primary, .secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 2.8rem; font-weight: 680; padding: .6rem 1rem; border-radius: .65rem; text-decoration: none; cursor: pointer; }
 .primary { color: #1c102c; background: #d4b8ff; border: 1px solid #d4b8ff; }
@@ -33,7 +33,9 @@ input:not([type=hidden]):not([type=checkbox]) { display: block; width: 100%; min
 .share { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .6rem; margin-block: 1.25rem; }
 .share-status { grid-column: 1 / -1; color: #c6bdcf; }
 .share-status:empty { display: none; }
-.account-actions { margin-top: 1.5rem; }
+.account-actions { align-items: flex-end; margin-top: 1.5rem; }
+.account-actions form:first-child { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.account-actions select { margin-top: .5rem; }
 @media (max-width: 28rem) { .share { grid-template-columns: minmax(0, 1fr); } .share button { justify-self: start; } }
 
 .nav-actions { display: flex; align-items: center; gap: clamp(.55rem, 3vw, 1rem); }

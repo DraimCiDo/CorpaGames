@@ -130,9 +130,11 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
                 playBatches.append(body);
                 return {playBatches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
             }
-            if (line.startsWith("PATCH /v1/me/profile ")
-                && QJsonDocument::fromJson(body).object().value("visibility").toString() == "private") {
-                return {"200 OK", R"({"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","displayName":"Player","visibility":"private"})"};
+            if (line.startsWith("PATCH /v1/me/profile ")) {
+                auto profile = QJsonDocument::fromJson(body).object();
+                profile.insert("profileId", profileId);
+                profile.insert("displayName", "Player");
+                return {"200 OK", QJsonDocument(profile).toJson(QJsonDocument::Compact)};
             }
             if (line.startsWith("DELETE /v1/auth/session ") && valueOfHeader(header, "content-type").isEmpty()) {
                 ++revocations;
@@ -152,8 +154,13 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
     QCOMPARE(account.profileId(), profileId);
     QVERIFY(account.publicProfile());
     QCOMPARE(account.publicProfileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
+    account.setProfileVisibility(QStringLiteral("friends"));
+    QTRY_COMPARE(account.profileVisibility(), QStringLiteral("friends"));
+    QVERIFY(!account.publicProfile());
+    QCOMPARE(account.profileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
     account.setPublicProfile(false);
-    QTRY_VERIFY(!account.publicProfile());
+    QTRY_COMPARE(account.profileVisibility(), QStringLiteral("private"));
+    QVERIFY(account.profileUrl().isEmpty());
     QVERIFY(account.publicProfileUrl().isEmpty());
     QCOMPARE(QJsonDocument::fromJson(registration).object().value("displayName").toString(), QStringLiteral("Player"));
     QTRY_COMPARE(batches.size(), 1);

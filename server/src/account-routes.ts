@@ -42,11 +42,12 @@ const publicProfileSchema = {
 const friendListSchema = {
   type: 'object', required: ['contacts'],
   properties: { contacts: { type: 'array', items: {
-    type: 'object', required: ['profileId', 'displayName', 'relation', 'relationshipId', 'publicProfile', 'activity', 'unreadMessages'],
+    type: 'object', required: ['profileId', 'displayName', 'relation', 'relationshipId', 'publicProfile', 'canViewProfile', 'activity', 'unreadMessages'],
     properties: {
       ...publicProfileFields, relation: { type: 'string', enum: ['friend', 'incoming', 'outgoing', 'blocked'] },
       unreadMessages: { type: 'integer', minimum: 0 },
-      relationshipId: { ...uuid, nullable: true }, publicProfile: { type: 'boolean' }, activity: activitySchema,
+      relationshipId: { ...uuid, nullable: true }, publicProfile: { type: 'boolean' },
+      canViewProfile: { type: 'boolean' }, activity: activitySchema,
     },
   } } },
 };
@@ -316,10 +317,15 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
     schema: {
       params: profileParams,
+      security: [{}, { platformBearer: [] }],
       response: { 200: publicProfileSchema },
     },
   }, async (request, reply) => {
-    reply.header('cache-control', 'no-store');
-    return sendProfile(request, reply, () => readPublicProfile(pool, request.params.profileId));
+    reply.header('cache-control', 'no-store').header('vary', 'Authorization');
+    return sendProfile(request, reply, async () => {
+      const header = request.headers.authorization;
+      const identity = header ? await authenticate(header) : null;
+      return readPublicProfile(pool, request.params.profileId, identity?.scopes.includes('profile') ? identity : undefined);
+    });
   });
 }

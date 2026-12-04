@@ -91,7 +91,7 @@ visibility through the authenticated profile API.
 | `DELETE /v1/auth/session` | Revokes the supplied native bearer session |
 | `GET /v1/me` | Reads the authenticated account's profile |
 | `PATCH /v1/me/profile` | Sets `displayName` and/or `visibility` (`private`, `friends`, `public`) for the authenticated account |
-| `GET /v1/profiles/{profileId}` | Reads only `profileId` and `displayName` when the profile is public |
+| `GET /v1/profiles/{profileId}` | Reads a visible profile and any opted-in activity and play-time fields |
 
 Passwords use salted scrypt. The server stores hashes of session tokens. Native
 sessions expire after 24 hours, and the launcher keeps its token in memory.
@@ -99,9 +99,11 @@ Signing out revokes the token when the API is reachable. Remaining sessions
 expire server-side. Local game installations and unfinished download events
 survive sign-out.
 
-The `friends` visibility keeps a profile hidden from public lookup until the
-friends service can check membership. Existing profiles keep their IDs and
-visibility. Previously configured `OIDC_*` or `DOWNLOADS_OIDC_*` verifiers can
+Profiles with `friends` visibility require a valid profile-scoped bearer token
+for the owner or an accepted friend. Removing or blocking a friend ends that
+access. Anonymous visitors and pending requests cannot read a friends-only
+profile. Private profile pages return 404. Existing profiles keep their IDs
+and visibility. Previously configured `OIDC_*` or `DOWNLOADS_OIDC_*` verifiers can
 still serve existing integrations, including `PUT /v1/me` for a verified external
 identity. Native registration always creates a separate account. Email verification,
 password recovery and migration of an external profile to native credentials are
@@ -135,8 +137,8 @@ sessions, the most recently reported playing session determines the game.
 
 Owners can read and save `sharePlayTime` and `shareLauncherActivity` independently
 using `GET` and `PUT /v1/me/activity-visibility`. Both default to false. The
-public profile includes only opted-in fields on profiles with public visibility.
-The public play-time field contains the account total. Per-game totals are
+profile page includes opted-in fields for viewers who can open the profile.
+The shared play-time field contains the account total. Per-game totals are
 available through the authenticated account endpoint.
 
 ## Account friends

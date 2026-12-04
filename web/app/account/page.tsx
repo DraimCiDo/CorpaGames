@@ -14,20 +14,30 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (!account.profile) return <section className="surface"><h1>Аккаунт</h1><p role="alert">Сервер аккаунтов временно недоступен.</p></section>;
   const profile = account.profile;
   const { error, saved } = await searchParams;
-  const visible = profile.visibility === 'public';
+  const visibilityDescription = {
+    public: 'Профиль доступен всем по ссылке.',
+    friends: 'Профиль доступен вам и друзьям, которые вошли в аккаунт.',
+    private: 'Страница профиля скрыта.',
+  };
   return <section className="surface account">
     <h1>{profile.displayName || 'Ваш профиль'}</h1>
-    <p className="muted">{visible ? 'Профиль открыт и доступен по ссылке.' : 'Профиль скрыт для посетителей по ссылке.'}</p>
-    {visible && <>
+    <p className="muted">{visibilityDescription[profile.visibility]}</p>
+    {profile.visibility !== 'private' && <>
       <ShareLink url={publicProfileUrl(profile.profileId)} />
-      <Link href={publicProfilePath(profile.profileId)}>Открыть публичный профиль</Link>
+      <Link href={publicProfilePath(profile.profileId)}>Открыть профиль</Link>
     </>}
     {error === 'visibility' && <p className="feedback error" role="alert">Не удалось изменить видимость.</p>}
     {saved === '1' && <p className="feedback" role="status">Видимость обновлена.</p>}
     <div className="actions account-actions">
       <form action={setVisibility}>
-        <input type="hidden" name="visibility" value={visible ? 'private' : 'public'} />
-        <button className="secondary" type="submit">{visible ? 'Скрыть профиль' : 'Открыть профиль'}</button>
+        <label>Видимость профиля{' '}
+          <select name="visibility" defaultValue={profile.visibility}>
+            <option value="public">Для всех</option>
+            <option value="friends">Для друзей</option>
+            <option value="private">Скрыт</option>
+          </select>
+        </label>
+        <button className="secondary" type="submit">Сохранить</button>
       </form>
       <form action={logout}><button className="secondary" type="submit">Выйти</button></form>
     </div>

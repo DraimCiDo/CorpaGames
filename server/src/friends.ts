@@ -10,6 +10,7 @@ type FriendEntry = Contact & {
   relation: Relation;
   relationshipId: string | null;
   publicProfile: boolean;
+  canViewProfile: boolean;
   activity: PublicActivity | null;
   unreadMessages: number;
 };
@@ -27,6 +28,7 @@ export async function listFriends(pool: Pool, owner: string) {
     SELECT account.profile_id AS "profileId",
       CASE WHEN links.relation <> 'blocked' OR account.visibility = 'public' THEN account.display_name END AS "displayName",
       links.id AS "relationshipId", links.relation, account.visibility = 'public' AS "publicProfile",
+      (account.visibility = 'public' OR (links.relation = 'friend' AND account.visibility = 'friends')) AS "canViewProfile",
       CASE WHEN links.relation = 'friend' THEN (
         SELECT count(*)::int FROM direct_messages AS message
         WHERE message.low_profile_id = LEAST(account.profile_id, $1)
@@ -38,7 +40,7 @@ export async function listFriends(pool: Pool, owner: string) {
               AND marker.reader_id = $1
           ), 0)
       ) ELSE 0 END AS "unreadMessages",
-      CASE WHEN links.relation = 'friend' AND account.visibility = 'public' AND account.share_launcher_activity THEN
+      CASE WHEN links.relation = 'friend' AND account.visibility IN ('public', 'friends') AND account.share_launcher_activity THEN
         (${profileActivitySql}) END AS activity
     FROM links JOIN accounts AS account ON account.profile_id = links.peer_id
     ORDER BY links.relation, account.display_name NULLS LAST, account.profile_id

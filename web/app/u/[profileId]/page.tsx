@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import ShareLink from '../../share-link';
 import { formatPlayDuration } from '../../play-time-format';
 import ActivityRefresh from './activity-refresh';
-import { platform, profileIdPattern, publicProfileUrl } from '../../platform';
+import { platform, profileIdPattern, publicProfileUrl, sessionToken } from '../../platform';
 import type { PublicProfile } from '../../platform';
 
 type Params = { params: Promise<{ profileId: string }> };
@@ -16,7 +16,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function ProfilePage({ params }: Params) {
   const { profileId } = await params;
   if (!profileIdPattern.test(profileId)) notFound();
-  const response = await platform(`/v1/profiles/${profileId}`);
+  const token = await sessionToken();
+  const response = await platform(`/v1/profiles/${profileId}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined);
   if (response.status === 404) notFound();
   if (!response.ok) return <section className="surface"><h1>Профиль</h1><p role="alert">Сервер профилей временно недоступен.</p></section>;
   const profile = await response.json() as PublicProfile;

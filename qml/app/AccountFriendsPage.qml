@@ -192,7 +192,7 @@ Flickable {
                         }
 
                         MD.Button {
-                            visible: entry.modelData.publicProfile && entry.relation !== "blocked"
+                            visible: (entry.modelData.canViewProfile ?? entry.modelData.publicProfile) && entry.relation !== "blocked"
                             text: qsTr("Open profile")
                             mdState.type: MD.Enum.BtText
                             onClicked: Qt.openUrlExternally(root.friends.profileUrl(entry.modelData.profileId))

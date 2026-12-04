@@ -50,7 +50,7 @@ export async function setVisibility(form: FormData) {
   const token = await sessionToken();
   if (!token) redirect('/login');
   const visibility = form.get('visibility');
-  if (visibility !== 'public' && visibility !== 'private') redirect('/account?error=visibility');
+  if (visibility !== 'public' && visibility !== 'friends' && visibility !== 'private') redirect('/account?error=visibility');
   const response = await platform('/v1/me/profile', {
     method: 'PATCH', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ visibility }),

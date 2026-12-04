@@ -59,21 +59,39 @@ Flickable {
                 }
             }
 
-            SettingsSwitchRow {
+            SettingsRow {
                 visible: !!root.account && root.account.signedIn
-                enabled: !!root.account && !root.account.busy
-                title: qsTr("Public profile")
-                checked: !!root.account && root.account.publicProfile
-                onToggled: checked => root.account.setPublicProfile(checked)
+                title: qsTr("Profile visibility")
+                below: Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+
+                    Repeater {
+                        model: [
+                            { value: "public", label: qsTr("Everyone") },
+                            { value: "friends", label: qsTr("Friends only") },
+                            { value: "private", label: qsTr("Hidden") }
+                        ]
+
+                        MD.Button {
+                            required property var modelData
+                            text: modelData.label
+                            enabled: !!root.account && !root.account.busy
+                            mdState.type: root.account && root.account.profileVisibility === modelData.value
+                                ? MD.Enum.BtFilledTonal : MD.Enum.BtText
+                            onClicked: root.account.setProfileVisibility(modelData.value)
+                        }
+                    }
+                }
             }
 
             SettingsRow {
-                visible: !!root.account && root.account.signedIn && root.account.publicProfile
-                title: qsTr("Public profile link")
-                subtitle: visible ? root.account.publicProfileUrl.toString() : ""
+                visible: !!root.account && root.account.signedIn && root.account.profileVisibility !== "private"
+                title: qsTr("Profile link")
+                subtitle: visible ? root.account.profileUrl.toString() : ""
                 MD.Button {
                     text: qsTr("Open on website")
-                    onClicked: Qt.openUrlExternally(root.account.publicProfileUrl)
+                    onClicked: Qt.openUrlExternally(root.account.profileUrl)
                 }
             }
 

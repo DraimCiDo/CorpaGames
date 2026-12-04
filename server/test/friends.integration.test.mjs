@@ -91,8 +91,39 @@ test('account friend requests are directional, safe to retry and revoked by bloc
   assert.deepEqual((await get(receiver))[0].activity, { online: true, game: null });
   assert.equal((await get(sender))[0].activity, null);
 
+  const profilePath = '/v1/profiles/' + id(sender);
+  const profileFor = (viewer) => request('GET', profilePath, undefined, viewer && token(viewer));
+  const setVisibility = (visibility) =>
+    request('PATCH', '/v1/me/profile', { visibility }, token(sender));
+
+  assert.equal((await setVisibility('friends')).statusCode, 200);
+  assert.equal((await profileFor()).statusCode, 404);
+  assert.equal((await profileFor(chris)).statusCode, 404);
+  assert.equal((await profileFor(sender)).statusCode, 200);
+  const connectedProfile = await profileFor(receiver);
+  assert.equal(connectedProfile.statusCode, 200);
+  assert.equal(connectedProfile.headers['cache-control'], 'no-store');
+  assert.equal(connectedProfile.headers.vary, 'Authorization');
+  assert.deepEqual(connectedProfile.json().activity, { online: true, game: null });
+  assert.equal(connectedProfile.json().playTimeMilliseconds, undefined);
+  const [friendOnly] = await get(receiver);
+  assert.equal(friendOnly.publicProfile, false);
+  assert.equal(friendOnly.canViewProfile, true);
+  assert.deepEqual(friendOnly.activity, { online: true, game: null });
+
+  assert.equal((await request('PUT', '/v1/me/activity-visibility', {
+    shareLauncherActivity: false, sharePlayTime: true,
+  }, token(sender))).statusCode, 200);
+  assert.equal((await profileFor(receiver)).json().playTimeMilliseconds, 0);
+  assert.equal((await profileFor(receiver)).json().activity, undefined);
+  assert.equal((await setVisibility('private')).statusCode, 200);
+  assert.equal((await profileFor(receiver)).statusCode, 404);
+  assert.equal((await get(receiver))[0].canViewProfile, false);
+  assert.equal((await setVisibility('friends')).statusCode, 200);
+
   assert.equal((await act(sender, receiver, 'block')).statusCode, 204);
   assert.equal((await get(sender))[0].relation, 'blocked');
+  assert.equal((await profileFor(receiver)).statusCode, 404);
   assert.deepEqual(await get(receiver), []);
   assert.equal((await request('GET', `${base}/${id(sender)}`, undefined, token(receiver))).statusCode, 404);
   assert.equal((await act(receiver, sender, 'request')).statusCode, 404);
@@ -100,7 +131,12 @@ test('account friend requests are directional, safe to retry and revoked by bloc
   assert.equal((await act(receiver, sender, 'request')).statusCode, 404);
   assert.equal((await act(sender, receiver, 'unblock')).statusCode, 204);
   assert.deepEqual(await get(sender), []);
+  assert.equal((await profileFor(receiver)).statusCode, 404);
+  assert.equal((await setVisibility('public')).statusCode, 200);
   assert.equal((await act(receiver, sender, 'request')).statusCode, 204);
+  assert.equal((await setVisibility('friends')).statusCode, 200);
+  assert.equal((await profileFor(receiver)).statusCode, 404);
+  assert.equal((await get(receiver))[0].canViewProfile, false);
 
   const secondSession = await request('POST', '/v1/auth/login', {
     email: `${sender.profile.displayName}@example.test`, password: 'a-test-password',

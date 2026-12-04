@@ -104,6 +104,36 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.ok(!limitedProfile.includes('В сети'));
   assert.ok(!limitedProfile.includes('Не в сети'));
 
+  const otherRegistration = await request('/v1/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'friend-' + email, password, displayName: 'Friend account' }),
+  });
+  assert.equal(otherRegistration.status, 201);
+  const friend = await otherRegistration.json();
+  const friendCookie = '__Host-corpagames=' + friend.accessToken;
+  const relationshipAction = (token, peer, action, relationshipId) =>
+    request('/v1/me/friends/' + peer, {
+      method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ action, relationshipId }),
+    });
+  assert.equal((await relationshipAction(friend.accessToken, profile.profileId, 'request')).status, 204);
+
+  const friendsOnly = await submit('/account', { visibility: 'friends' }, cookie);
+  assert.equal(friendsOnly.headers.get('location'), '/account?saved=1');
+  assert.equal((await request(profilePath)).status, 404);
+  assert.equal((await request(profilePath, { headers: { cookie: friendCookie } })).status, 404);
+  assert.equal((await request(profilePath, { headers: { cookie } })).status, 200);
+  const contacts = await request('/v1/me/friends', { headers: { authorization: 'Bearer ' + accessToken } });
+  const [incoming] = (await contacts.json()).contacts;
+  assert.equal((await relationshipAction(accessToken, friend.profile.profileId, 'accept', incoming.relationshipId)).status, 204);
+  const forFriend = await request(profilePath, { headers: { cookie: friendCookie } });
+  assert.equal(forFriend.status, 200);
+  assert.match(forFriend.headers.get('cache-control'), /private|no-store/i);
+  assert.ok((await forFriend.text()).includes('Игровое время'));
+  assert.equal((await request(profilePath)).status, 404);
+  assert.equal((await relationshipAction(accessToken, friend.profile.profileId, 'remove', incoming.relationshipId)).status, 204);
+  assert.equal((await request(profilePath, { headers: { cookie: friendCookie } })).status, 404);
+
   const hidden = await submit('/account', { visibility: 'private' }, cookie);
   assert.equal(hidden.status, 303);
   assert.equal((await request(profilePath)).status, 404);

@@ -21,6 +21,8 @@ class PlatformAccount final : public QObject
     Q_PROPERTY(bool signedIn READ signedIn NOTIFY stateChanged)
     Q_PROPERTY(QString profileId READ profileId NOTIFY stateChanged)
     Q_PROPERTY(QString displayName READ displayName NOTIFY stateChanged)
+    Q_PROPERTY(QString profileVisibility READ profileVisibility NOTIFY stateChanged)
+    Q_PROPERTY(QUrl profileUrl READ profileUrl NOTIFY stateChanged)
     Q_PROPERTY(bool publicProfile READ publicProfile NOTIFY stateChanged)
     Q_PROPERTY(QUrl publicProfileUrl READ publicProfileUrl NOTIFY stateChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
@@ -36,7 +38,9 @@ public:
     bool signedIn() const { return !m_profileId.isEmpty(); }
     QString profileId() const { return m_profileId; }
     QString displayName() const { return m_displayName; }
-    bool publicProfile() const { return m_publicProfile; }
+    QString profileVisibility() const { return m_profileVisibility; }
+    QUrl profileUrl() const;
+    bool publicProfile() const { return m_profileVisibility == QLatin1String("public"); }
     QUrl publicProfileUrl() const;
     QString error() const { return m_error; }
 
@@ -44,6 +48,7 @@ public:
     Q_INVOKABLE void registerAccount(const QString& email, const QString& password, const QString& displayName);
     Q_INVOKABLE void signOut();
     Q_INVOKABLE void setPublicProfile(bool isPublic);
+    Q_INVOKABLE void setProfileVisibility(const QString& visibility);
 
 signals:
     void stateChanged();
@@ -68,7 +73,7 @@ private:
     bool m_configured;
     bool m_busy = false;
     bool m_downloadUploadsAllowed = true;
-    bool m_publicProfile = false;
+    QString m_profileVisibility = QStringLiteral("private");
     QString m_error;
     QString m_profileId;
     QString m_displayName;

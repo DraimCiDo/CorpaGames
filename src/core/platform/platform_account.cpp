@@ -41,7 +41,12 @@ PlatformAccount::PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox, 
 
 QUrl PlatformAccount::publicProfileUrl() const
 {
-    if (!signedIn() || !publicProfile())
+    return publicProfile() ? profileUrl() : QUrl();
+}
+
+QUrl PlatformAccount::profileUrl() const
+{
+    if (!signedIn() || m_profileVisibility == QLatin1String("private"))
         return {};
     QUrl url = m_apiUrl;
     url.setPath(QStringLiteral("/u/") + m_profileId);
@@ -108,7 +113,9 @@ void PlatformAccount::startSession(const QByteArray& response)
     m_accessToken = token.toLatin1();
     m_profileId = id.toString(QUuid::WithoutBraces);
     m_displayName = profile.value(QStringLiteral("displayName")).toString();
-    m_publicProfile = profile.value(QStringLiteral("visibility")).toString() == QLatin1String("public");
+    const auto visibility = profile.value(QStringLiteral("visibility")).toString();
+    m_profileVisibility = visibility == QLatin1String("public") || visibility == QLatin1String("friends")
+        ? visibility : QStringLiteral("private");
     m_busy = false;
     m_downloadUploadsAllowed = true;
     m_tokenTimer.start(expires * 1000);
@@ -267,9 +274,17 @@ void PlatformAccount::publishPresence()
 
 void PlatformAccount::setPublicProfile(bool isPublic)
 {
-    if (!signedIn() || busy() || m_publicProfile == isPublic)
+    setProfileVisibility(isPublic ? QStringLiteral("public") : QStringLiteral("private"));
+}
+
+void PlatformAccount::setProfileVisibility(const QString& visibility)
+{
+    if (!signedIn() || busy() || m_profileVisibility == visibility)
         return;
-    const QJsonObject patch{{"visibility", isPublic ? QStringLiteral("public") : QStringLiteral("private")}};
+    if (visibility != QLatin1String("public") && visibility != QLatin1String("friends") && visibility != QLatin1String("private"))
+        return;
+
+    const QJsonObject patch{{"visibility", visibility}};
     m_busy = true;
     m_error.clear();
     auto* reply = m_network.sendCustomRequest(apiRequest(QStringLiteral("/v1/me/profile")), "PATCH",
@@ -288,8 +303,8 @@ void PlatformAccount::setPublicProfile(bool isPublic)
         if (status == 200 && reply->error() == QNetworkReply::NoError && reply->bytesAvailable() <= 65536) {
             const auto profile = QJsonDocument::fromJson(reply->readAll()).object();
             const auto visibility = profile.value(QStringLiteral("visibility")).toString();
-            if (visibility == QLatin1String("public") || visibility == QLatin1String("private"))
-                m_publicProfile = visibility == QLatin1String("public");
+            if (visibility == QLatin1String("public") || visibility == QLatin1String("friends") || visibility == QLatin1String("private"))
+                m_profileVisibility = visibility;
             else
                 m_error = tr("Could not change profile visibility.");
         } else {
@@ -333,7 +348,7 @@ void PlatformAccount::reset(const QString& failure)
         reply->abort();
     m_accessToken.clear();
     m_profileId.clear();
-    m_publicProfile = false;
+    m_profileVisibility = QStringLiteral("private");
     m_displayName.clear();
     m_busy = false;
     m_error = failure;
