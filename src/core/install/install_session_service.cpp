@@ -81,7 +81,6 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
 
     m_installingEntries.insert(entry.id);
     const InstallKind detectedKind = plan.analysis.kind;
-    m_hooks.syncCatalogInstallKind(entry.id, detectedKind);
     ctx.installKind = detectedKind;
     ctx.installMode = kind == JobKind::Update ? QStringLiteral("update") : QStringLiteral("install");
     QString receipt;
@@ -91,12 +90,27 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
         ctx.installMode = portableUpdateMode(receipt);
     }
     if (!jobId.isEmpty()) {
-        if (m_installSessions.contains(entry.id))
+        const JobEntry* job = m_jobStore->jobById(jobId);
+        const bool saveAttempt = !receipt.isEmpty() || (job && !job->portableReplacementReceipt.isEmpty());
+        if (saveAttempt && !m_jobOrchestrator->beginInstallAttempt(jobId, receipt)) {
+            const QString error = QCoreApplication::translate("Core", "Could not save the installation task");
+            m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                           QStringLiteral("Install failed: %1").arg(error));
+            m_installingEntries.remove(entry.id);
+            clearSession(entry.id);
+            m_hooks.showNotice(QCoreApplication::translate("Core", "Install failed for %1: %2")
+                                   .arg(entry.title, error),
+                               true);
+            return;
+        }
+        if (m_installSessions.contains(entry.id)) {
             syncInstallSessionPhase(entry.id);
-        else
+        } else if (!saveAttempt) {
             m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("installing"),
                                            QStringLiteral("Installing…"));
+        }
     }
+    m_hooks.syncCatalogInstallKind(entry.id, detectedKind);
 
     m_pluginHost->runInstallAsync(
         plan.installerPlugin, ctx,

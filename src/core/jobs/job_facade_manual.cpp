@@ -13,9 +13,9 @@ bool jobHasInstallableFiles(const JobEntry& job)
     return job.status == QStringLiteral("failed") && isJobInstallFailed(job.detail);
 }
 
-bool jobHasUnappliedUpdate(const JobEntry& job)
+bool jobHasUnappliedReplacement(const JobEntry& job)
 {
-    return job.kind == JobKind::Update
+    return (job.kind == JobKind::Update || !job.portableReplacementReceipt.isEmpty())
         && job.detail != QStringLiteral("Installed") && job.detail != QStringLiteral("Установлено");
 }
 
@@ -41,7 +41,7 @@ void CoreController::retryInstall(const QString& jobId)
         return;
     }
 
-    if (job->kind != JobKind::Update && !gameNeedsInstall(job->entryId)) {
+    if (!jobHasUnappliedReplacement(*job) && !gameNeedsInstall(job->entryId)) {
         for (const JobEntry& addonJob : m_jobStore.jobs()) {
             if (addonJob.parentEntryId != job->entryId)
                 continue;
@@ -109,7 +109,7 @@ bool CoreController::canRetryJobInstall(const QString& jobId) const
     if (!job || !jobHasInstallableFiles(*job))
         return false;
 
-    if (jobHasUnappliedUpdate(*job))
+    if (jobHasUnappliedReplacement(*job))
         return !downloadInstallArtifact(*job).isEmpty();
 
     if (isJobInstallFailed(job->detail)) {
@@ -159,7 +159,7 @@ bool CoreController::canManualInstallJob(const QString& jobId) const
         return false;
     if (!job->parentEntryId.isEmpty())
         return false;
-    if (!jobHasUnappliedUpdate(*job) && !gameNeedsInstall(job->entryId))
+    if (!jobHasUnappliedReplacement(*job) && !gameNeedsInstall(job->entryId))
         return false;
     return !downloadInstallArtifact(*job).isEmpty();
 }

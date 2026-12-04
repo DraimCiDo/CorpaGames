@@ -205,7 +205,7 @@ void CoreController::initializeServices()
                 qWarning("Could not record completed download for synchronization");
         });
     }
-    m_jobOrchestrator->restoreJobs();
+    m_jobOrchestrator->restoreJobs(m_libraryStore);
     resumePluginOwnedDownloads();
     connect(&m_jobs, &JobModel::jobsChanged, this, &CoreController::syncInstallKindProbeSuspension);
     syncInstallKindProbeSuspension();

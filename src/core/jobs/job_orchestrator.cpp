@@ -4,6 +4,7 @@
 #include "i18n.h"
 #include "job_status.h"
 #include "job_install_artifact.h"
+#include "library_store.h"
 #include "torrent_session.h"
 
 #include <QCoreApplication>
@@ -54,7 +55,7 @@ JobOrchestrator::JobOrchestrator(SettingsStore* settings, JobStore* jobStore,
     m_pruneTimer.start();
 }
 
-void JobOrchestrator::restoreJobs()
+void JobOrchestrator::restoreJobs(const LibraryStore& library)
 {
     QVector<JobEntry> jobs = m_jobStore->jobs();
     for (auto& job : jobs) {
@@ -67,7 +68,13 @@ void JobOrchestrator::restoreJobs()
             }
             continue;
         }
-        if (recoverInterruptedInstall(job, isoNow()))
+        QString installedReceipt;
+        if (!job.portableReplacementReceipt.isEmpty()) {
+            const LibraryGame* game = library.gameById(job.entryId);
+            if (game && !game->isLocalImport() && QFileInfo(game->installPath).isDir())
+                installedReceipt = library.portableReplacementReceipt(game->id);
+        }
+        if (recoverInterruptedInstall(job, isoNow(), installedReceipt))
             continue;
         if (job.pluginDownload) {
             // Old bug routed plugin jobs through startTorrent ("Failed to start torrent").
@@ -296,6 +303,7 @@ JobEntry JobOrchestrator::jobFromModelRow(int row) const
             job.expectedVersion = stored->expectedVersion;
             job.expectedUploadDate = stored->expectedUploadDate;
             job.expectedSteamAppId = stored->expectedSteamAppId;
+            job.portableReplacementReceipt = stored->portableReplacementReceipt;
         }
     }
     return job;

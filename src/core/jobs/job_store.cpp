@@ -53,6 +53,7 @@ JobEntry jobFromJson(const QJsonObject& obj)
     job.createdAt = obj.value(QStringLiteral("createdAt")).toString();
     job.completedAt = obj.value(QStringLiteral("completedAt")).toString();
     job.transferCompletedAt = obj.value(QStringLiteral("transferCompletedAt")).toString();
+    job.portableReplacementReceipt = obj.value(QStringLiteral("portableReplacementReceipt")).toString();
     return job;
 }
 
@@ -90,6 +91,8 @@ QJsonObject jobToJson(const JobEntry& job)
     obj.insert(QStringLiteral("completedAt"), job.completedAt);
     if (!job.transferCompletedAt.isEmpty())
         obj.insert(QStringLiteral("transferCompletedAt"), job.transferCompletedAt);
+    if (!job.portableReplacementReceipt.isEmpty())
+        obj.insert(QStringLiteral("portableReplacementReceipt"), job.portableReplacementReceipt);
     return obj;
 }
 
@@ -129,6 +132,20 @@ void JobStore::upsertJob(const JobEntry& job)
     emit jobsChanged();
 }
 
+bool JobStore::commitInstallAttempt(const JobEntry& job)
+{
+    const auto existing = std::find_if(m_jobs.begin(), m_jobs.end(),
+                                       [&](const JobEntry& item) { return item.id == job.id; });
+    if (existing == m_jobs.end())
+        return false;
+    const JobEntry previous = *existing;
+    *existing = job;
+    if (save())
+        return true;
+    *existing = previous;
+    return false;
+}
+
 void JobStore::removeJob(const QString& id)
 {
     const auto it = std::find_if(m_jobs.begin(), m_jobs.end(),
@@ -165,18 +182,15 @@ void JobStore::load()
     emit jobsChanged();
 }
 
-void JobStore::save()
+bool JobStore::save()
 {
     QJsonArray array;
     for (const auto& job : m_jobs)
         array.append(jobToJson(job));
 
     QSaveFile file(jobsFilePath());
-    if (!file.open(QIODevice::WriteOnly))
-        return;
     const QByteArray data = QJsonDocument(array).toJson(QJsonDocument::Indented);
-    if (file.write(data) == data.size())
-        file.commit();
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
 } // namespace arachnel::core

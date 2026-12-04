@@ -354,6 +354,22 @@ void JobOrchestrator::setJobPhase(const QString& jobId, const QString& status,
     persistJob(job);
 }
 
+bool JobOrchestrator::beginInstallAttempt(const QString& jobId, const QString& receipt)
+{
+    const int row = m_jobs->indexOfJob(jobId);
+    if (row < 0)
+        return false;
+    JobEntry job = jobFromModelRow(row);
+    job.status = QStringLiteral("installing");
+    job.detail = QStringLiteral("Installing…");
+    job.completedAt.clear();
+    job.portableReplacementReceipt = receipt;
+    if (!m_jobStore->commitInstallAttempt(job))
+        return false;
+    updateJobInModel(job);
+    return true;
+}
+
 void JobOrchestrator::onTorrentFinished(const QString& jobId, const QString& savePath)
 {
     completeTransfer(jobId, savePath);

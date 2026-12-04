@@ -37,6 +37,7 @@ struct JobEntry {
     QString createdAt;
     QString completedAt;
     QString transferCompletedAt;
+    QString portableReplacementReceipt;
 };
 
 class JobModel : public QAbstractListModel

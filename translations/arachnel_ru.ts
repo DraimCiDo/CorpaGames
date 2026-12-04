@@ -2878,6 +2878,10 @@
         <translation>Не удалось сохранить библиотеку игр</translation>
     </message>
     <message>
+        <source>Could not save the installation task</source>
+        <translation>Не удалось сохранить задачу установки</translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location line="+8"/>
         <source>ISO installer</source>

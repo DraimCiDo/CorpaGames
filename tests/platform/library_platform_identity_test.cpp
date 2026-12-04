@@ -2,6 +2,8 @@
 #include "library_store.h"
 #include "library_collections.h"
 #include "install_replacement.h"
+#include "job_install_artifact.h"
+#include "job_store.h"
 #include "library_maintenance_service.h"
 
 #include <QDir>
@@ -55,6 +57,29 @@ void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVe
     const QString staging = directory.filePath(QStringLiteral("staging"));
     const QString newExe = QDir(game.installPath).filePath(QStringLiteral("New.exe"));
     const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+    const QString completedAt = QStringLiteral("2026-01-01T04:40:00Z");
+    const QString artifactPath = directory.filePath(QStringLiteral("game.zip"));
+    QFile artifact(artifactPath);
+    QVERIFY(artifact.open(QIODevice::WriteOnly));
+    QCOMPARE(artifact.write("package"), 7);
+    artifact.close();
+    JobStore queue;
+    JobEntry job;
+    job.id = QStringLiteral("update-job");
+    job.entryId = game.id;
+    job.kind = JobKind::Update;
+    job.status = QStringLiteral("completed");
+    job.artifactPath = artifactPath;
+    queue.setJobs({job});
+    job.status = QStringLiteral("installing");
+    job.portableReplacementReceipt = receipt;
+    QVERIFY(queue.commitInstallAttempt(job));
+    JobStore restoredQueue;
+    restoredQueue.load();
+    QCOMPARE(restoredQueue.jobs().size(), 1);
+    const JobEntry installingJob = restoredQueue.jobs().first();
+    QCOMPARE(installingJob.portableReplacementReceipt, receipt);
+
     const auto publish = [&]() {
         if (!QDir().mkpath(staging))
             return false;
@@ -73,6 +98,10 @@ void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVe
     QCOMPARE(beforeCommit.gameById(game.id)->version, QStringLiteral("1"));
     QVERIFY(oldExe.exists());
     QVERIFY(!QFileInfo::exists(newExe));
+    JobEntry interruptedJob = installingJob;
+    QVERIFY(recoverInterruptedInstall(interruptedJob, completedAt, beforeCommit.portableReplacementReceipt(game.id)));
+    QCOMPARE(interruptedJob.status, QStringLiteral("failed"));
+    QCOMPARE(downloadInstallArtifact(interruptedJob), artifactPath);
 
     QVERIFY(publish());
     game.version = QStringLiteral("2");
@@ -94,6 +123,31 @@ void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVe
     QVERIFY(QFileInfo::exists(newExe));
     QVERIFY(!oldExe.exists());
     QVERIFY(!QFileInfo::exists(portableReplacementPath(game.installPath)));
+
+    JobEntry finishedJob = installingJob;
+    QVERIFY(recoverInterruptedInstall(finishedJob, completedAt, afterCommit.portableReplacementReceipt(game.id)));
+    QCOMPARE(finishedJob.status, QStringLiteral("completed"));
+    QCOMPARE(finishedJob.detail, QStringLiteral("Installed"));
+    QCOMPARE(finishedJob.progress, 100);
+    QCOMPARE(finishedJob.completedAt, completedAt);
+    QVERIFY(!recoverInterruptedInstall(finishedJob, completedAt, receipt));
+
+    // Retrying the same job creates a different attempt even for the same version.
+    job.portableReplacementReceipt = QUuid::createUuid().toString(QUuid::Id128);
+    QVERIFY(queue.commitInstallAttempt(job));
+    restoredQueue.load();
+    JobEntry retried = restoredQueue.jobs().first();
+    QCOMPARE(retried.portableReplacementReceipt, job.portableReplacementReceipt);
+    QVERIFY(recoverInterruptedInstall(retried, completedAt, receipt));
+    QCOMPARE(retried.status, QStringLiteral("failed"));
+    QCOMPARE(downloadInstallArtifact(retried), artifactPath);
+
+    const QString queuePath = QDir(dataDir).filePath(QStringLiteral("jobs.json"));
+    QVERIFY(QFile::remove(queuePath));
+    QVERIFY(QDir().mkdir(queuePath));
+    job.portableReplacementReceipt.clear();
+    QVERIFY(!queue.commitInstallAttempt(job));
+    QCOMPARE(queue.jobById(job.id)->portableReplacementReceipt, retried.portableReplacementReceipt);
     QVERIFY(QDir(dataDir).removeRecursively());
 }
 
