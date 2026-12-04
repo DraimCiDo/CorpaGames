@@ -44,9 +44,11 @@ const server = createServer((request, response) => {
     if (path === '/status/style.css') {
       response.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' }).end(css);
     } else if (path === '/status/data.json') {
-      response.writeHead(200, { 'Content-Type': 'application/json' }).end(snapshot().json);
+      const { json } = snapshot();
+      response.writeHead(200, { 'Content-Type': 'application/json' }).end(json);
     } else if (path === '/status' || path === '/status/') {
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(snapshot().html);
+      const { html } = snapshot();
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
     } else {
       response.writeHead(404).end();
     }
