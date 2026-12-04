@@ -15,7 +15,9 @@ public:
 
     bool addJob(const QString& jobId, const QString& url, const QString& referer,
                 const QString& saveDirectory);
-    void cancel(const QString& jobId);
+    bool pause(const QString& jobId);
+    void cancel(const QString& jobId, const QString& saveDirectory = {});
+    bool hasPartial(const QString& jobId, const QString& url, const QString& saveDirectory) const;
     void shutdown();
 
 signals:
@@ -24,6 +26,9 @@ signals:
     void httpFailed(const QString& jobId, const QString& error);
 
 private:
+    bool start(const QString& jobId, const QString& url, const QString& referer,
+               const QString& saveDirectory, bool allowResume);
+    bool stop(const QString& jobId, bool discard);
     struct Impl;
     Impl* m_impl = nullptr;
 };

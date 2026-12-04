@@ -121,8 +121,7 @@ void JobOrchestrator::cancelJob(const QString& jobId)
     if (job.pluginDownload) {
         // CoreController/PluginHost cancel the plugin work; mark job here.
     } else if (job.httpDownload) {
-        if (isJobRunning(job.status) || job.status == QStringLiteral("starting"))
-            m_http->cancel(jobId);
+        m_http->cancel(jobId, job.savePath);
     } else if (isJobRunning(job.status) || job.status == QStringLiteral("starting")) {
         m_torrent->cancel(jobId, true);
     } else {
@@ -145,11 +144,23 @@ void JobOrchestrator::toggleJobPause(const QString& jobId)
         return;
 
     JobEntry job = jobFromModelRow(row);
-    if (isJobTerminal(job.status) || job.httpDownload)
+    if (isJobTerminal(job.status) || job.pluginDownload)
         return;
-    // Plugin-owned pause is driven by CoreController -> PluginHost; this path is torrents only.
-    if (job.pluginDownload)
+
+    if (job.httpDownload) {
+        const bool resuming = isJobPaused(job.status);
+        if (!resuming && !m_http->pause(jobId))
+            return;
+        job.status = resuming ? QStringLiteral("starting") : QStringLiteral("paused");
+        job.detail = resuming ? QStringLiteral("Resuming…") : QStringLiteral("Paused");
+        m_pluginSpeed.remove(jobId);
+        updateJobInModel(job);
+        persistJob(job);
+        m_jobStore->save();
+        if (resuming)
+            startHttp(job);
         return;
+    }
 
     if (job.status == QStringLiteral("paused")) {
         m_torrent->setPaused(jobId, false);
@@ -197,19 +208,13 @@ void JobOrchestrator::removeJob(const QString& jobId)
         return;
 
     JobEntry job = jobFromModelRow(row);
-    if (!isJobTerminal(job.status)) {
-        if (job.pluginDownload) {
-            // cancelled via cancelJob path when user cancels first
-        } else if (job.httpDownload) {
-            if (isJobRunning(job.status) || job.status == QStringLiteral("starting"))
-                m_http->cancel(jobId);
-        } else if (isJobRunning(job.status) || job.status == QStringLiteral("starting")) {
+    if (job.httpDownload) {
+        m_http->cancel(jobId, job.savePath);
+    } else if (!job.pluginDownload) {
+        if (!isJobTerminal(job.status) && (isJobRunning(job.status) || job.status == QStringLiteral("starting")))
             m_torrent->cancel(jobId, false);
-        } else {
+        else
             m_torrent->removeResumeFile(jobId);
-        }
-    } else if (!job.httpDownload && !job.pluginDownload) {
-        m_torrent->removeResumeFile(jobId);
     }
 
     m_jobs->removeJob(jobId);
@@ -288,10 +293,13 @@ void JobOrchestrator::clearFinishedJobs()
     remaining.reserve(m_jobs->rowCount());
     for (int i = 0; i < m_jobs->rowCount(); ++i) {
         const JobEntry job = jobFromModelRow(i);
-        if (isJobTerminal(job.status))
+        if (isJobTerminal(job.status)) {
+            if (job.httpDownload)
+                m_http->cancel(job.id, job.savePath);
             m_jobKinds.remove(job.id);
-        else
+        } else {
             remaining.append(job);
+        }
     }
     m_jobs->setJobs(remaining);
     m_jobStore->setJobs(remaining);
@@ -312,6 +320,9 @@ void JobOrchestrator::pruneFinishedJobs()
             continue;
         // Do not expire jobs that still offer install/folder actions (#77).
         if (m_keepFinishedJob && m_keepFinishedJob(job))
+            continue;
+        if (job.httpDownload && job.status == QStringLiteral("failed")
+            && m_http->hasPartial(job.id, job.magnetUri, job.savePath))
             continue;
 
         QDateTime done = QDateTime::fromString(job.completedAt, Qt::ISODate);

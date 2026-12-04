@@ -97,12 +97,14 @@ void JobOrchestrator::restoreJobs()
         if (isJobTerminal(job.status) || job.pluginDownload)
             continue;
         const bool wasPaused = isJobPaused(job.status);
-        if (job.httpDownload)
-            startHttp(job);
-        else
+        if (job.httpDownload) {
+            if (!wasPaused)
+                startHttp(job);
+        } else {
             startTorrent(job);
-        if (!job.httpDownload && wasPaused)
-            m_torrent->setPaused(job.id, true);
+            if (wasPaused)
+                m_torrent->setPaused(job.id, true);
+        }
     }
 
     pruneFinishedJobs();

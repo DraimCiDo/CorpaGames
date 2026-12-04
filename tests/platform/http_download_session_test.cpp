@@ -22,6 +22,9 @@ class HttpDownloadSessionTest : public QObject
 
 private slots:
     void commitsOnlyCompleteResponses();
+    void resumesWithValidatedRanges_data();
+    void resumesWithValidatedRanges();
+    void cancelDiscardsPausedData();
     void preservesTheExactArtifactAfterInterruptedInstallation();
 };
 
@@ -105,6 +108,172 @@ void HttpDownloadSessionTest::commitsOnlyCompleteResponses()
     QTRY_COMPARE(finished.size(), 2);
     QCOMPARE(failed.size(), 3);
     QCOMPARE(readArtifact(), complete);
+}
+
+void HttpDownloadSessionTest::resumesWithValidatedRanges_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::addColumn<bool>("pause");
+    QTest::newRow("network failure and restart") << QStringLiteral("append") << false;
+    QTest::newRow("multiple interruptions") << QStringLiteral("append-twice") << false;
+    QTest::newRow("pause and restart") << QStringLiteral("append") << true;
+    QTest::newRow("server sends a replacement") << QStringLiteral("replace") << true;
+    QTest::newRow("wrong range offset") << QStringLiteral("wrong-offset") << true;
+    QTest::newRow("changed validator on partial response") << QStringLiteral("wrong-etag") << true;
+    QTest::newRow("range no longer satisfiable") << QStringLiteral("unsatisfiable") << true;
+    QTest::newRow("weak validator") << QStringLiteral("weak") << true;
+    QTest::newRow("no validator") << QStringLiteral("no-etag") << true;
+}
+
+void HttpDownloadSessionTest::resumesWithValidatedRanges()
+{
+    QFETCH(QString, mode);
+    QFETCH(bool, pause);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto url = QStringLiteral("http://127.0.0.1:%1/download").arg(server.serverPort());
+    const QString id = QStringLiteral("release");
+    const QString artifact = directory.filePath(QStringLiteral("game.iso"));
+    const QByteArray original = "partDONE";
+    const QByteArray replacement = "replacement";
+    QList<QByteArray> requests;
+
+    {
+        QFile existing(artifact);
+        QVERIFY(existing.open(QIODevice::WriteOnly));
+        QCOMPARE(existing.write("old-file"), 8);
+    }
+
+    auto readArtifact = [&]() {
+        QFile file(artifact);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    connect(&server, &QTcpServer::newConnection, &server, [&]() {
+        auto* socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        connect(socket, &QTcpSocket::readyRead, socket, [&, socket]() {
+            if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n"))
+                return;
+            requests.append(socket->readAll().toLower());
+            QByteArray status = "200 OK";
+            QByteArray headers = "Content-Disposition: attachment; filename=game.iso\r\n";
+            QByteArray body = replacement;
+            qint64 length = body.size();
+            if (requests.size() == 1) {
+                if (mode == "weak")
+                    headers += "ETag: W/\"first\"\r\n";
+                else if (mode != "no-etag")
+                    headers += "ETag: \"first\"\r\n";
+                body = original.first(4);
+                length = original.size();
+            } else if (requests.size() == 2 && mode == "unsatisfiable") {
+                status = "416 Range Not Satisfiable";
+                headers += "Content-Range: bytes */8\r\n";
+                body.clear();
+                length = 0;
+            } else if (mode == "append-twice") {
+                status = "206 Partial Content";
+                headers += "ETag: \"first\"\r\n";
+                if (requests.size() == 2) {
+                    headers += "Content-Range: bytes 4-7/8\r\n";
+                    body = original.sliced(4, 2);
+                    length = 4;
+                } else {
+                    headers += "Content-Range: bytes 6-7/8\r\n";
+                    body = original.sliced(6);
+                    length = body.size();
+                }
+            } else if (requests.size() == 2 && (mode == "append" || mode == "wrong-offset" || mode == "wrong-etag")) {
+                status = "206 Partial Content";
+                headers += mode == "wrong-etag" ? "ETag: \"second\"\r\n" : "ETag: \"first\"\r\n";
+                headers += mode == "wrong-offset" ? "Content-Range: bytes 0-3/8\r\n" : "Content-Range: bytes 4-7/8\r\n";
+                body = mode == "append" ? original.sliced(4) : QByteArray("BAD!");
+                length = body.size();
+            } else {
+                headers += "ETag: \"second\"\r\n";
+            }
+            socket->write("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(length) + "\r\n" + headers + "\r\n" + body);
+            if (requests.size() != 1 || !pause)
+                socket->disconnectFromHost();
+        });
+    });
+
+    {
+        HttpDownloadSession first;
+        QSignalSpy progress(&first, &HttpDownloadSession::httpProgress);
+        QSignalSpy failed(&first, &HttpDownloadSession::httpFailed);
+        QVERIFY(first.addJob(id, url, {}, directory.path()));
+        if (pause) {
+            QTRY_VERIFY(!progress.isEmpty());
+            QVERIFY(first.pause(id));
+            QVERIFY(failed.isEmpty());
+        } else {
+            QTRY_COMPARE(failed.size(), 1);
+        }
+        QCOMPARE(readArtifact(), QByteArray("old-file"));
+    }
+
+    HttpDownloadSession restarted;
+    const bool mayResume = mode != "weak" && mode != "no-etag";
+    QCOMPARE(restarted.hasPartial(id, url, directory.path()), mayResume);
+    QVERIFY(!restarted.hasPartial(id, url + "?changed=1", directory.path()));
+    QSignalSpy finished(&restarted, &HttpDownloadSession::httpFinished);
+    QSignalSpy failed(&restarted, &HttpDownloadSession::httpFailed);
+    QVERIFY(restarted.addJob(id, url, {}, directory.path()));
+    if (mode == "append-twice") {
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(finished.isEmpty());
+        QCOMPARE(readArtifact(), QByteArray("old-file"));
+        QVERIFY(restarted.hasPartial(id, url, directory.path()));
+        failed.clear();
+        QVERIFY(restarted.addJob(id, url, {}, directory.path()));
+    }
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(failed.isEmpty());
+    QCOMPARE(finished.first().at(1).toString(), artifact);
+    QCOMPARE(readArtifact(), mode.startsWith("append") ? original : replacement);
+    QCOMPARE(requests.at(1).contains("\r\nrange: bytes=4-\r\n"), mayResume);
+    QCOMPARE(requests.at(1).contains("\r\nif-range: \"first\"\r\n"), mayResume);
+    const bool fallback = mode == "wrong-offset" || mode == "wrong-etag" || mode == "unsatisfiable";
+    QCOMPARE(requests.size(), fallback || mode == "append-twice" ? 3 : 2);
+    if (fallback)
+        QVERIFY(!requests.at(2).contains("\r\nrange:"));
+    if (mode == "append-twice")
+        QVERIFY(requests.at(2).contains("\r\nrange: bytes=6-\r\n"));
+    QVERIFY(!restarted.hasPartial(id, url, directory.path()));
+}
+
+void HttpDownloadSessionTest::cancelDiscardsPausedData()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto url = QStringLiteral("http://127.0.0.1:%1/game.zip").arg(server.serverPort());
+    connect(&server, &QTcpServer::newConnection, &server, [&]() {
+        auto* socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        connect(socket, &QTcpSocket::readyRead, socket, [socket]() {
+            if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n"))
+                return;
+            socket->readAll();
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: 60\r\nETag: \"first\"\r\n\r\npartial");
+        });
+    });
+    HttpDownloadSession session;
+    QSignalSpy progress(&session, &HttpDownloadSession::httpProgress);
+    QSignalSpy failed(&session, &HttpDownloadSession::httpFailed);
+    QVERIFY(session.addJob("paused", url, {}, directory.path()));
+    QTRY_VERIFY(!progress.isEmpty());
+    QVERIFY(session.pause("paused"));
+    QVERIFY(session.hasPartial("paused", url, directory.path()));
+    session.cancel("paused", directory.path());
+    QVERIFY(!session.hasPartial("paused", url, directory.path()));
+    QVERIFY(!QFileInfo::exists(directory.filePath("game.zip")));
+    QVERIFY(failed.isEmpty());
 }
 
 void HttpDownloadSessionTest::preservesTheExactArtifactAfterInterruptedInstallation()
