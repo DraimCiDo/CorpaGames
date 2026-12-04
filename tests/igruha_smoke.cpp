@@ -1,6 +1,7 @@
 #include "plugin_interface.h"
 #include "archive_installer.h"
 #include "install_heuristics.h"
+#include "install_replacement.h"
 #include "installer_runner.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -18,6 +19,59 @@ bool write(const QString& path, const QByteArray& data)
     QFile file(path);
     return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
 }
+bool checkPortableRecovery(const QString& root)
+{
+    const QString target = root + "/recovery-game";
+    if (!write(target + "/Old.exe", "MZ-old") || !write(target + "/save.dat", "save"))
+        return false;
+    const QString backup = portableReplacementPath(target);
+    const QString previous = backup + "/previous";
+    const QString state = backup + "/state";
+
+    // Simulate exit just after moving the old installation aside.
+    if (!write(state, "pending") || !QDir().rename(target, previous)
+        || !recoverPortableReplacement(target) || !QFileInfo::exists(target + "/save.dat")
+        || QFileInfo::exists(backup))
+        return false;
+
+    // Simulate exit after publishing the new folder, before committing.
+    if (!write(state, "pending") || !QDir().rename(target, previous)
+        || !write(target + "/New.exe", "MZ-new") || !recoverPortableReplacement(target)
+        || !QFileInfo::exists(target + "/Old.exe") || QFileInfo::exists(target + "/New.exe"))
+        return false;
+
+    // Simulate exit while rolling back, after setting aside the uncommitted folder.
+    if (!write(state, "pending") || !QDir().rename(target, previous)
+        || !write(backup + "/discarded/New.exe", "MZ-new") || !recoverPortableReplacement(target)
+        || !QFileInfo::exists(target + "/Old.exe") || QFileInfo::exists(backup))
+        return false;
+
+    // An interruption during committed cleanup keeps the new executable.
+    if (!write(state, "committed") || !QDir().rename(target, previous)
+        || !write(target + "/New.exe", "MZ-new") || !recoverPortableReplacement(target)
+        || !QFileInfo::exists(target + "/New.exe") || QFileInfo::exists(backup))
+        return false;
+
+    // A publish failure must roll back synchronously.
+    if (publishPortableReplacement(root + "/missing-stage", target)
+        || !QFileInfo::exists(target + "/New.exe") || QFileInfo::exists(backup))
+        return false;
+
+    // If a committed installation goes missing, its partly deleted backup is unsafe to restore.
+    const QString missingTarget = root + "/missing-game";
+    const QString partialBackup = portableReplacementPath(missingTarget);
+    if (!write(partialBackup + "/state", "committed")
+        || !write(partialBackup + "/previous/data", "partial")
+        || recoverPortableReplacement(missingTarget) || QFileInfo::exists(missingTarget)
+        || !QFileInfo::exists(partialBackup + "/previous/data"))
+        return false;
+
+    // Unknown journal state must preserve both candidates for recovery.
+    return write(state, "unknown") && QDir().rename(target, previous)
+        && write(target + "/Candidate.exe", "MZ-second") && !recoverPortableReplacement(target)
+        && QFileInfo::exists(previous + "/New.exe") && QFileInfo::exists(target + "/Candidate.exe");
+}
+
 QString sevenZipExecutable()
 {
     const QString sevenZip = QStandardPaths::findExecutable("7zz");
@@ -175,6 +229,10 @@ int main(int argc, char** argv)
     if (!write(root + "/games-arachnel.json", R"({"entries":[{"id":"igruha-17934","title":"Hela: of Mice & Magic","installKind":1,"version":"","uploadDate":"2026-12-01T17:39:40+02:00","sourcePageUrl":"https://itorrents-igruha.org/17934-hela.html","uris":[]}]})")) return 3;
     auto* p = create(root.toUtf8().constData());
     bool ok = p && p->id() == "igruha" && p->capabilities().contains("resolve_download");
+    if (ok && !checkPortableRecovery(tmp.path())) {
+        qWarning("Portable replacement recovery check failed");
+        ok = false;
+    }
     const auto installerRoot = tmp.path() + "/installer-image";
     ok = ok && write(installerRoot + "/setup.exe", "MZ-Inno Setup")
         && write(installerRoot + "/RUNE/fix.dll", "fixture")

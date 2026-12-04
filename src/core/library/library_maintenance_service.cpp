@@ -1,9 +1,11 @@
 #include "library_maintenance_service.h"
 
 #include "catalog_types.h"
+#include "install_replacement.h"
 #include "job_store.h"
 #include "library_store.h"
 
+#include <QDebug>
 #include <QFileInfo>
 #include <QSet>
 
@@ -54,7 +56,14 @@ void LibraryMaintenanceService::pruneBrokenLibraryEntries()
 {
     bool changed = false;
     for (const LibraryGame& game : m_library->games()) {
-        if (!game.isLocalImport() && !game.installPath.isEmpty() && !QFileInfo::exists(game.installPath)) {
+        if (game.isLocalImport() || game.installPath.isEmpty())
+            continue;
+        QString error;
+        if (!recoverPortableReplacement(game.installPath, &error)) {
+            qWarning().noquote() << error;
+            continue;
+        }
+        if (!QFileInfo::exists(game.installPath)) {
             m_library->removeGame(game.id);
             changed = true;
         }

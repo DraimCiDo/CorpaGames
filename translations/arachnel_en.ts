@@ -2868,6 +2868,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Could not recover the previous installation at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location line="+8"/>
         <source>ISO installer</source>

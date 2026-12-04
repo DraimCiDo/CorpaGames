@@ -2,6 +2,7 @@
 
 #include "file_utils.h"
 #include "install_heuristics.h"
+#include "install_replacement.h"
 #include "installer_runner.h"
 
 #include <QDir>
@@ -401,23 +402,8 @@ QString installFromArchiveOrPortable(const QString& downloadPath, const QString&
         }
     }
 
-    const QString previous = stage.filePath(QStringLiteral("previous"));
-    const bool replacing = target.exists();
-    if (replacing && !QDir().rename(targetPath, previous)) {
-        if (errorOut)
-            *errorOut = QCoreApplication::translate("Core", "Close the game before updating it");
+    if (!arachnel::core::publishPortableReplacement(stagedGame, targetPath, errorOut))
         return {};
-    }
-    if (!QDir().rename(stagedGame, targetPath)) {
-        if (replacing && !QDir().rename(previous, targetPath)) {
-            stage.setAutoRemove(false);
-            if (errorOut)
-                *errorOut = QCoreApplication::translate("Core", "Previous installation preserved at %1").arg(previous);
-        } else if (errorOut) {
-            *errorOut = QCoreApplication::translate("Core", "Could not replace the game installation");
-        }
-        return {};
-    }
     return QDir(targetPath).absolutePath();
 }
 
