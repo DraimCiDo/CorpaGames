@@ -34,6 +34,7 @@ credentials and endpoint for your own deployment outside this local stack.
 | `GET /health/live` | Reports that the HTTP process is responding |
 | `GET /health/ready` | Returns HTTP 200 when PostgreSQL accepts queries and has the expected schema, HTTP 503 otherwise |
 | `GET /v1/catalog/references/{namespace}/{externalId}` | Resolves a curated reference to the canonical game ID and title. Pass `editionKey` for a specific edition |
+| `GET /v1/catalog/games/{gameId}` | Resolves a canonical UUID, including redirects from merged cards |
 | `GET /openapi.json` | Serves the current HTTP contract |
 
 Responses include `X-Request-Id` for lookup in the server logs.
@@ -59,7 +60,10 @@ edition when the source reference alone is ambiguous.
 ```
 
 Keep the UUID when repeating an import. A reference already linked to a different
-game rolls back the batch and requires a curator decision.
+game rolls back the batch and requires a curator decision. After confirming that
+two cards represent the same game, use `npm run catalog:merge -- SOURCE_ID TARGET_ID`.
+Every source reference moves to the target, and old IDs continue to resolve to it.
+Import future changes against the target ID.
 
 ## PostgreSQL checks and backups
 

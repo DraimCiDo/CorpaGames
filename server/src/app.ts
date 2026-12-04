@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import fastify from 'fastify';
-import type { FastifyServerOptions } from 'fastify';
+import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import type { CatalogGame, GameReference } from './catalog.js';
+
+const gameSchema = {
+  type: 'object',
+  required: ['id', 'title'],
+  properties: { id: { type: 'string', format: 'uuid' }, title: { type: 'string' } },
+};
 
 const statusSchema = {
   type: 'object',
@@ -13,10 +19,12 @@ const statusSchema = {
 export async function buildApp({
   checkDatabase,
   resolveGame,
+  resolveGameById,
   logger = false,
 }: {
   checkDatabase: () => Promise<void>;
   resolveGame: (reference: GameReference) => Promise<CatalogGame | null>;
+  resolveGameById: (gameId: string) => Promise<CatalogGame | null>;
   logger?: FastifyServerOptions['logger'];
 }) {
   const app = fastify({ logger, genReqId: () => randomUUID() });
@@ -57,27 +65,30 @@ export async function buildApp({
         },
       },
       querystring: { type: 'object', properties: { editionKey: { type: 'string', maxLength: 100 } } },
-      response: {
-        200: {
-          type: 'object',
-          required: ['id', 'title'],
-          properties: { id: { type: 'string', format: 'uuid' }, title: { type: 'string' } },
-        },
-        404: statusSchema,
-        503: statusSchema,
-      },
+      response: { 200: gameSchema, 404: statusSchema, 503: statusSchema },
     },
   }, async (request, reply) => {
-    try {
-      const game = await resolveGame({ ...request.params, ...request.query });
-      return game ?? reply.code(404).send({ status: 'not_found' });
-    } catch (error) {
-      request.log.error({ error: error instanceof Error ? error.name : 'Unknown' }, 'Catalog lookup failed');
-      return reply.code(503).send({ status: 'unavailable' });
-    }
+    return sendGameLookup(request, reply, () => resolveGame({ ...request.params, ...request.query }));
   });
+
+  app.get<{ Params: { gameId: string } }>('/v1/catalog/games/:gameId', {
+    schema: {
+      params: { type: 'object', required: ['gameId'], properties: { gameId: { type: 'string', format: 'uuid' } } },
+      response: { 200: gameSchema, 404: statusSchema, 503: statusSchema },
+    },
+  }, async (request, reply) => sendGameLookup(request, reply, () => resolveGameById(request.params.gameId)));
 
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
   return app;
+}
+
+async function sendGameLookup(request: FastifyRequest, reply: FastifyReply, lookup: () => Promise<CatalogGame | null>) {
+  try {
+    const game = await lookup();
+    return game ?? reply.code(404).send({ status: 'not_found' });
+  } catch (error) {
+    request.log.error({ error: error instanceof Error ? error.name : 'Unknown' }, 'Catalog lookup failed');
+    return reply.code(503).send({ status: 'unavailable' });
+  }
 }

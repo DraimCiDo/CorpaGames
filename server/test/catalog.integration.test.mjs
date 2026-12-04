@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
-import { applyCatalogMappings, resolveCatalogGame } from '../dist/catalog.js';
+import { applyCatalogMappings, mergeCatalogGames, resolveCatalogGame, resolveCatalogGameById } from '../dist/catalog.js';
 import { checkDatabase, migrateDatabase } from '../dist/database.js';
 
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -17,6 +17,7 @@ test('catalog migration and resolution with PostgreSQL', {
   const app = await buildApp({
     checkDatabase: () => checkDatabase(pool),
     resolveGame: (reference) => resolveCatalogGame(pool, reference),
+    resolveGameById: (gameId) => resolveCatalogGameById(pool, gameId),
   });
 
   await admin.query(`CREATE SCHEMA ${schema}`);
@@ -53,6 +54,20 @@ test('catalog migration and resolution with PostgreSQL', {
   assert.equal((await app.inject('/v1/catalog/references/epic/rolled-back')).statusCode, 404);
   await migrateDatabase(pool);
   assert.deepEqual((await app.inject('/v1/catalog/references/steam/123')).json(), standard);
+  const duplicate = { id: randomUUID(), title: 'Duplicate card' };
+  const duplicateMapping = { ...duplicate, references: [{ namespace: 'xbox', externalId: 'test-title' }] };
+  await applyCatalogMappings(pool, [duplicateMapping]);
+  await mergeCatalogGames(pool, duplicate.id, standard.id);
+  await mergeCatalogGames(pool, duplicate.id, standard.id);
+  await assert.rejects(applyCatalogMappings(pool, [duplicateMapping]), /was merged/);
+  assert.deepEqual((await app.inject('/v1/catalog/references/xbox/test-title')).json(), standard);
+  assert.deepEqual((await app.inject(`/v1/catalog/games/${duplicate.id}`)).json(), standard);
+  const canonical = { id: randomUUID(), title: 'Canonical game' };
+  await applyCatalogMappings(pool, [{ ...canonical, references: [{ namespace: 'epic', externalId: 'same-title' }] }]);
+  await mergeCatalogGames(pool, standard.id, canonical.id);
+  assert.deepEqual((await app.inject(`/v1/catalog/games/${duplicate.id}`)).json(), canonical);
+  assert.deepEqual((await app.inject('/v1/catalog/references/steam/123')).json(), canonical);
+  assert.deepEqual((await app.inject(`/v1/catalog/games/${separateEdition.id}`)).json(), separateEdition);
   await pool.query("UPDATE platform_migrations SET checksum = 'changed'");
   await assert.rejects(migrateDatabase(pool), /migration history does not match/);
 });

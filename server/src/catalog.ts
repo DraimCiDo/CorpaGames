@@ -49,8 +49,11 @@ export async function applyCatalogMappings(pool: Pool, batch: unknown) {
   try {
     await client.query('BEGIN');
     for (const game of batch) {
-      await client.query(`INSERT INTO catalog_games (id, title) VALUES ($1, $2)
-        ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title`, [game.id, game.title]);
+      const entry = await client.query(`INSERT INTO catalog_games (id, title) VALUES ($1, $2)
+        ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title WHERE catalog_games.merged_into IS NULL`, [game.id, game.title]);
+      if (entry.rowCount !== 1) {
+        throw new Error(`Catalog game was merged. Import against the active game ID: ${game.id}`);
+      }
       for (const reference of game.references) {
         const edition = reference.editionKey ?? '';
         const result = await client.query(`INSERT INTO catalog_game_references (namespace, external_id, edition_key, game_id)
@@ -62,6 +65,46 @@ export async function applyCatalogMappings(pool: Pool, batch: unknown) {
         }
       }
     }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function resolveCatalogGameById(pool: Pool, gameId: string): Promise<CatalogGame | null> {
+  const { rows } = await pool.query<CatalogGame>(`
+    SELECT canonical.id, canonical.title
+    FROM catalog_games AS requested
+    JOIN catalog_games AS canonical ON canonical.id = COALESCE(requested.merged_into, requested.id)
+    WHERE requested.id = $1
+  `, [gameId]);
+  return rows[0] ?? null;
+}
+
+export async function mergeCatalogGames(pool: Pool, sourceId: string, targetId: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<{ id: string; merged_into: string | null }>(`
+      SELECT id, merged_into FROM catalog_games WHERE id IN ($1, $2) ORDER BY id FOR UPDATE
+    `, [sourceId, targetId]);
+    const source = rows.find((row) => row.id === sourceId.toLowerCase());
+    const target = rows.find((row) => row.id === targetId.toLowerCase());
+    if (!source || !target || source.id === target.id || target.merged_into !== null) {
+      throw new Error('Merge requires two different games and an active target game');
+    }
+    if (source.merged_into === target.id) {
+      await client.query('COMMIT');
+      return;
+    }
+    if (source.merged_into !== null) {
+      throw new Error('Source game was already merged into a different game');
+    }
+    await client.query('UPDATE catalog_game_references SET game_id = $2 WHERE game_id = $1', [source.id, target.id]);
+    await client.query('UPDATE catalog_games SET merged_into = $2 WHERE id = $1 OR merged_into = $1', [source.id, target.id]);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');

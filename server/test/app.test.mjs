@@ -4,6 +4,7 @@ import { buildApp } from '../dist/app.js';
 
 test('liveness and OpenAPI remain available during a database outage', async (context) => {
   const app = await buildApp({
+    resolveGameById: async () => null,
     checkDatabase: async () => { throw new Error('private database details'); },
     resolveGame: async () => null,
   });
@@ -26,6 +27,7 @@ test('liveness and OpenAPI remain available during a database outage', async (co
 test('readiness reports a recovered database without an API restart', async (context) => {
   let available = false;
   const app = await buildApp({
+    resolveGameById: async () => null,
     resolveGame: async () => null,
     checkDatabase: async () => {
       if (!available) throw new Error('offline');
@@ -42,6 +44,7 @@ test('readiness reports a recovered database without an API restart', async (con
 
 test('catalog lookups distinguish missing references and a database outage', async (context) => {
   const app = await buildApp({
+    resolveGameById: async () => null,
     checkDatabase: async () => {},
     resolveGame: async ({ externalId }) => {
       if (externalId === 'outage') throw new Error('private database details');

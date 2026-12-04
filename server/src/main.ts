@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { resolveCatalogGame } from './catalog.js';
+import { resolveCatalogGame, resolveCatalogGameById } from './catalog.js';
 import { checkDatabase, createPool } from './database.js';
 
 function readPort(value: string | undefined) {
@@ -16,6 +16,7 @@ const app = await buildApp({
   logger: { redact: ['req.headers.authorization', 'req.headers.cookie'] },
   checkDatabase: () => checkDatabase(pool),
   resolveGame: (reference) => resolveCatalogGame(pool, reference),
+  resolveGameById: (gameId) => resolveCatalogGameById(pool, gameId),
 });
 
 pool.on('error', () => app.log.error('Idle database connection failed'));
