@@ -4,6 +4,8 @@ A Linux / Steam Deck game launcher based on [Arachnel](https://github.com/BadKik
 
 This is an initial implementation, not a verified multiplayer release. Full catalog indexing, matching, source selection, native plugin loading, archive installation and runtime selection have automated checks. A successful process launch does not prove that multiplayer works; each game still needs a two-client lobby test on the target device.
 
+[Self-hosting the CorpaGames website and platform API](docs/SELF_HOSTING.md) (Russian)
+
 ## Linux AppImage
 
 Download the x86_64 AppImage from [GitHub Releases](https://github.com/DraimCiDo/CorpaGames/releases), allow it to run as an executable, and launch it. Qt, Python, archive tools, and all three source plugins are bundled. The host needs glibc 2.35+ and working graphics drivers; native Steam is required for Steam-based features.

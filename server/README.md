@@ -1,5 +1,7 @@
 # CorpaGames API
 
+For a production stack with the website, PostgreSQL and HTTPS, see the [self-hosting guide](../docs/SELF_HOSTING.md).
+
 Requires Node.js 24 and PostgreSQL 17. Docker Compose can run the local database.
 From this directory, install, test, and start the database:
 
