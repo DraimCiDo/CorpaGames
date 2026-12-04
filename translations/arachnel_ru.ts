@@ -3314,6 +3314,14 @@
 <context>
     <name>GameDetailsContent</name>
     <message>
+        <source>Played on this device: less than a minute</source>
+        <translation>На этом устройстве: меньше минуты</translation>
+    </message>
+    <message>
+        <source>Played on this device: %1 h %2 min</source>
+        <translation>На этом устройстве: %1 ч %2 мин</translation>
+    </message>
+    <message>
         <location filename="../qml/app/GameDetailsContent.qml" line="+152"/>
         <source>Game not found</source>
         <translation>Игра не найдена</translation>

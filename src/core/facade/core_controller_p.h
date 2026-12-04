@@ -102,6 +102,7 @@
     LibraryMaintenanceService* m_libraryMaintenance = nullptr;
     GameUpdateService* m_gameUpdates = nullptr;
     LaunchController* m_launchController = nullptr;
+    PlayTimeStore* m_playTimeStore = nullptr;
     RuntimeDependencyService* m_runtimeDependencyService = nullptr;
     ProtonManager* m_protonManager = nullptr;
     SteamlessService* m_steamlessService = nullptr;

@@ -78,6 +78,21 @@ Item {
         typescale: MD.Token.typescale.headline_large
     }
 
+    property int playTimeRevision: 0
+
+    readonly property real playedMilliseconds: {
+        void playTimeRevision
+        return page.gameId.length ? Core.playedMilliseconds(page.gameId) : 0
+    }
+
+    Connections {
+        target: Core
+        function onPlayTimeChanged(gameId) {
+            if (gameId === page.gameId)
+                detailsRoot.playTimeRevision++
+        }
+    }
+
     function openLaunchLog() {
         launchLogDialog.openForGame(page.gameId)
     }
@@ -291,6 +306,20 @@ Item {
                             maximumLineCount: 3
                             elide: Text.ElideRight
                             RevealIn { delay: 80 }
+                        }
+
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: detailsRoot.playedMilliseconds > 0
+                            text: {
+                                const minutes = Math.floor(detailsRoot.playedMilliseconds / 60000)
+                                return minutes === 0
+                                    ? qsTr("Played on this device: less than a minute")
+                                    : qsTr("Played on this device: %1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60)
+                            }
+                            typescale: MD.Token.typescale.body_medium
+                            color: MD.Token.color.on_surface_variant
+                            wrapMode: Text.Wrap
                         }
 
                         // Facts as a single quiet line of icon + value pairs.

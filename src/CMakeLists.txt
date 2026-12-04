@@ -93,6 +93,9 @@ set(ARACHNEL_APP_SOURCES
     src/core/runtime/proton_manager.cpp
     src/core/runtime/proton_manager_download.cpp
     src/core/runtime/windows_runner.cpp
+    src/core/launch/play_time_session.cpp
+    src/core/launch/play_process.cpp
+    src/core/library/play_time_store.cpp
     src/core/launch/process_tracker.cpp
     src/core/launch/wine_error_probe.cpp
     src/core/launch/launch_controller.cpp

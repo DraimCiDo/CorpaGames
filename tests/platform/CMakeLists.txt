@@ -38,3 +38,19 @@ target_compile_features(platform_account_test PRIVATE cxx_std_20)
 target_include_directories(platform_account_test PRIVATE "${core}/jobs" "${core}/platform")
 target_link_libraries(platform_account_test PRIVATE Qt6::Core Qt6::Network Qt6::Sql Qt6::Test)
 add_test(NAME platform_account COMMAND platform_account_test)
+
+qt_add_executable(play_time_test
+    play_time_test.cpp
+    "${core}/launch/play_process.cpp"
+    "${core}/launch/play_time_session.cpp"
+    "${core}/launch/process_tracker.cpp"
+    "${core}/launch/wine_error_probe.cpp"
+    "${core}/library/play_time_store.cpp"
+)
+target_compile_features(play_time_test PRIVATE cxx_std_20)
+target_include_directories(play_time_test PRIVATE "${core}/launch" "${core}/library")
+target_link_libraries(play_time_test PRIVATE Qt6::Core Qt6::Sql Qt6::Test)
+if(WIN32)
+    target_link_libraries(play_time_test PRIVATE user32)
+endif()
+add_test(NAME play_time COMMAND play_time_test)

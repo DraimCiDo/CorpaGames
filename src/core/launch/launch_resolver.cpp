@@ -149,6 +149,8 @@ ResolvedLaunch resolveLaunch(const LaunchInfo& pluginInfo, const LibraryGame& ga
     arguments += splitLaunchArguments(game.launchArgs);
 
     const bool useProton = shouldUseProton(executable);
+    resolved.gameExecutable = QFileInfo(executable).canonicalFilePath();
+    resolved.usesProton = useProton;
 
     if (useProton) {
         ProtonManager localManager;

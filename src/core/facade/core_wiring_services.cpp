@@ -17,6 +17,7 @@
 #include "download_completion_outbox.h"
 #include "library_platform_identity.h"
 #include "platform_account.h"
+#include "play_time_store.h"
 #include "social_controller.h"
 
 namespace arachnel::core {
@@ -24,6 +25,11 @@ namespace arachnel::core {
 QObject* CoreController::account() const
 {
     return m_platformAccount;
+}
+
+qint64 CoreController::playedMilliseconds(const QString& gameId) const
+{
+    return m_playTimeStore ? m_playTimeStore->milliseconds(gameId) : 0;
 }
 
 void CoreController::initializeServices()
@@ -470,6 +476,17 @@ void CoreController::initializeServices()
                                           m_jobOrchestrator, &m_catalogCache, std::move(updateHooks));
 
     LaunchController::Hooks launchHooks;
+    if (!appData.isEmpty()) {
+        m_playTimeStore = new PlayTimeStore(QDir(appData).filePath(QStringLiteral("play-time.sqlite")), this);
+        launchHooks.recordPlayTime = [this](const PlayTimeInterval& interval) {
+            if (!m_playTimeStore->record(interval)) {
+                qWarning("Could not save an interval of CorpaGames play time");
+                return false;
+            }
+            emit playTimeChanged(interval.gameId);
+            return true;
+        };
+    }
     launchHooks.notice = [this](const QString& message) { showNotice(message); };
     launchHooks.touchLastPlayed = [this](const QString& gameId) { touchLastPlayed(gameId); };
     launchHooks.setOnlineFixEnabled = [this](const QString& gameId, bool enabled) {
@@ -489,6 +506,8 @@ void CoreController::initializeServices()
     m_launchController =
         new LaunchController(&m_library, &m_settings, m_pluginHost, m_protonManager,
                              m_steamlessService, std::move(launchHooks), this);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit,
+            m_launchController, &LaunchController::finishPlayTime);
     connect(m_launchController, &LaunchController::runningGameChanged, this,
             &CoreController::runningGameChanged);
     connect(m_launchController, &LaunchController::launchSessionEnded, this,

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "library_model.h"
+#include "play_time_session.h"
 #include "wine_error_probe.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -24,6 +26,7 @@ public:
     struct Hooks {
         std::function<void(const QString&)> notice;
         std::function<void(const QString&)> touchLastPlayed;
+        PlayTimeSession::Record recordPlayTime;
         std::function<void(const QString& gameId, bool enabled)> setOnlineFixEnabled;
         std::function<void(const QString& gameId, const QString& optionId)> setSelectedLaunchOption;
     };
@@ -47,6 +50,7 @@ public:
     void launchGame(const QString& gameId, const QString& optionId = {});
     void setGameSelectedLaunchOption(const QString& gameId, const QString& optionId);
     void stopRunningGame();
+    void finishPlayTime();
 
 signals:
     void runningGameChanged();
@@ -58,10 +62,12 @@ signals:
 
 private:
     void markRunning(const LibraryGame& game, qint64 processId, bool watchingOnlineFix,
-                     const WineErrorWatchHints& watchHints);
+                     const WineErrorWatchHints& watchHints, const QString& executable,
+                     bool usesProton, const QUuid& playSession, qint64 launchedAtMs);
     void clearRunning(bool allowOnlineFixFallback, bool suppressQuickExitLog = false,
                      int exitCode = -1);
     void pollRunningGame();
+    bool observePlayTime();
     void handleOnlineFixLaunchFailure(const QString& gameId, const QString& reason);
     void terminateTrackedLaunch();
     void logLine(const QString& line);
@@ -79,6 +85,12 @@ private:
     QString m_logGameId;
     QStringList m_launchLogLines;
     QDateTime m_launchStartedAt;
+    PlayTimeSession m_playTime;
+    QElapsedTimer m_playClock;
+    QByteArray m_playToken;
+    QString m_playExecutable;
+    qint64 m_playLaunchedAtMs = 0;
+    bool m_playUsesProton = false;
     QString m_lastSessionGameId;
     qint64 m_lastSessionElapsedMs = -1;
     bool m_watchingOnlineFix = false;

@@ -52,6 +52,7 @@ class LibraryMaintenanceService;
 class GameUpdateService;
 class LaunchController;
 class PlatformAccount;
+class PlayTimeStore;
 class PluginHost;
 class ProtonManager;
 class RuntimeDependencyService;
@@ -151,6 +152,7 @@ public:
     bool pluginInstallBusy() const { return m_pluginInstallBusy; }
     bool pluginRemoveBusy() const { return m_pluginRemoveBusy; }
     bool pluginAutoUpdating() const { return m_autoUpdatingOfficialPlugins; }
+    Q_INVOKABLE qint64 playedMilliseconds(const QString& gameId) const;
     bool gameRunning() const;
     QString runningGameId() const;
     QString runningGameTitle() const;
@@ -206,6 +208,7 @@ signals:
     void pluginRemoveBusyChanged();
     void pluginAutoUpdatingChanged();
     void runningGameChanged();
+    void playTimeChanged(const QString& gameId);
     void launchSessionEnded(const QString& gameId, qint64 elapsedMs, bool suppressQuickExitLog);
     void launchOptionSelectionRequested(const QString& gameId, const QVariantList& options);
     void runtimeSetupChanged();

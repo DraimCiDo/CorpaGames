@@ -8,6 +8,7 @@
 #include "online_fix_overlay.h"
 #include "plugin_host.h"
 #include "plugin_interface.h"
+#include "play_process.h"
 #include "process_launcher.h"
 #include "process_tracker.h"
 #include "proton_manager.h"
@@ -218,8 +219,17 @@ LaunchController::LaunchController(LibraryModel* library, SettingsStore* setting
 }
 
 void LaunchController::markRunning(const LibraryGame& game, qint64 processId,
-                                   bool watchingOnlineFix, const WineErrorWatchHints& watchHints)
+                                   bool watchingOnlineFix, const WineErrorWatchHints& watchHints,
+                                   const QString& executable, bool usesProton,
+                                   const QUuid& playSession, qint64 launchedAtMs)
 {
+    finishPlayTime();
+    m_playTime.start(game.id, playSession);
+    m_playClock.start();
+    m_playToken = playSession.toByteArray(QUuid::WithoutBraces);
+    m_playExecutable = executable;
+    m_playLaunchedAtMs = launchedAtMs;
+    m_playUsesProton = usesProton;
     if (m_hooks.touchLastPlayed)
         m_hooks.touchLastPlayed(game.id);
     if (m_processId > 0 && m_processId != processId)
@@ -240,6 +250,7 @@ void LaunchController::markRunning(const LibraryGame& game, qint64 processId,
                 .arg(processId > 0 ? QString::number(processId)
                                    : QCoreApplication::translate("Core", "n/a")));
     emit runningGameChanged();
+    observePlayTime();
     processId > 0 ? m_timer->start() : m_timer->stop();
 }
 
@@ -260,6 +271,7 @@ void LaunchController::clearRunning(bool allowOnlineFixFallback, bool suppressQu
     if (m_gameId.isEmpty())
         return;
 
+    finishPlayTime();
     QString combinedLog = m_launchLogLines.join(QLatin1Char('\n'));
     const QString capturePath = launchLogFilePath();
     if (!capturePath.isEmpty() && QFileInfo::exists(capturePath)) {
@@ -578,12 +590,32 @@ bool LaunchController::hasLaunchLog(const QString& gameId) const
     return !path.isEmpty() && QFileInfo::exists(path) && QFileInfo(path).size() > 0;
 }
 
+void LaunchController::finishPlayTime()
+{
+    m_playTime.finish(m_hooks.recordPlayTime);
+    m_playClock.invalidate();
+}
+
+bool LaunchController::observePlayTime()
+{
+    if (!m_hooks.recordPlayTime || !m_playClock.isValid())
+        return false;
+
+    const bool running = playProcessAlive(m_processId, m_playExecutable, m_playToken,
+                                          m_playUsesProton, m_playLaunchedAtMs);
+    m_playTime.observe(running, m_playClock.elapsed(), QDateTime::currentMSecsSinceEpoch(),
+                       m_hooks.recordPlayTime);
+    return running;
+}
+
 void LaunchController::pollRunningGame()
 {
     if (m_processId <= 0)
         return;
 
-    if (relatedGameExecutableAlive(m_processId, m_watchHints))
+    const bool playing = observePlayTime();
+    const bool gameAlive = playing || relatedGameExecutableAlive(m_processId, m_watchHints);
+    if (gameAlive)
         m_sawGameExecutable = true;
 
     if (m_watchingOnlineFix && !m_onlineFixFallbackUsed && m_onlineFixWatchUntil.isValid()
@@ -591,7 +623,6 @@ void LaunchController::pollRunningGame()
         if (wineErrorDialogVisible(m_processId, m_watchHints)) {
             int dialogExit = -1;
             const bool parentAlive = ProcessTracker::isProcessRunning(m_processId, &dialogExit);
-            const bool gameAlive = relatedGameExecutableAlive(m_processId, m_watchHints);
             if (!parentAlive && !gameAlive) {
                 const QString gameId = m_gameId;
                 handleOnlineFixLaunchFailure(
@@ -603,7 +634,7 @@ void LaunchController::pollRunningGame()
 
         // Proton often reparents the game off the launch pid. If the exe vanishes
         // with a crash in the log, fall back. A clean close waits for the wrapper.
-        if (m_sawGameExecutable && !relatedGameExecutableAlive(m_processId, m_watchHints)) {
+        if (m_sawGameExecutable && !gameAlive) {
             int exitCode = -1;
             const bool wrapperAlive = ProcessTracker::isProcessRunning(m_processId, &exitCode);
             QString combinedLog = m_launchLogLines.join(QLatin1Char('\n'));
@@ -637,7 +668,7 @@ void LaunchController::pollRunningGame()
 
     int exitCode = -1;
     if (!ProcessTracker::isProcessRunning(m_processId, &exitCode)) {
-        if (relatedGameExecutableAlive(m_processId, m_watchHints))
+        if (gameAlive)
             return;
         QTimer::singleShot(0, this, [this, exitCode]() { clearRunning(true, false, exitCode); });
     }
@@ -994,7 +1025,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                 logLine(QCoreApplication::translate("Core", "Hybrid VR/Desktop game detected - launching in 2D Desktop mode"));
             }
         }
-        const ResolvedLaunch resolved = resolveLaunch(info, gameCopy, *m_settings, m_protons);
+        ResolvedLaunch resolved = resolveLaunch(info, gameCopy, *m_settings, m_protons);
         if (resolved.program.isEmpty()) {
             const QString reason = QCoreApplication::translate(
                 "Core",
@@ -1056,6 +1087,10 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             }
         }
 
+        const QUuid playSession = QUuid::createUuid();
+        resolved.environment.insert(QStringLiteral("CORPAGAMES_PLAY_SESSION"),
+                                    playSession.toString(QUuid::WithoutBraces));
+        const qint64 launchedAtMs = QDateTime::currentMSecsSinceEpoch();
         QString error;
         qint64 processId = 0;
         if (!ProcessLauncher::launch(resolved, &error, &processId, launchLogFilePath())) {
@@ -1070,8 +1105,11 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             }
             return;
         }
-        QTimer::singleShot(0, this, [this, gameCopy, processId, watchOnlineFix, watchHints]() {
-            markRunning(gameCopy, processId, watchOnlineFix, watchHints);
+        QTimer::singleShot(0, this, [this, gameCopy, processId, watchOnlineFix, watchHints,
+                                     executable = resolved.gameExecutable, proton = resolved.usesProton,
+                                     playSession, launchedAtMs]() {
+            markRunning(gameCopy, processId, watchOnlineFix, watchHints, executable, proton,
+                        playSession, launchedAtMs);
         });
     });
 }
