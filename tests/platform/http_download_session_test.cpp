@@ -1,5 +1,6 @@
 #include "catalog_parser.h"
 #include "http_download_session.h"
+#include "catalog_install_offer.h"
 #include "job_install_artifact.h"
 #include "job_store.h"
 #include "plugin_catalog_json.h"
@@ -27,6 +28,7 @@ class HttpDownloadSessionTest : public QObject
     Q_OBJECT
 
 private slots:
+    void describesSelectedCatalogFiles();
     void commitsOnlyCompleteResponses();
     void resumesWithValidatedRanges_data();
     void resumesWithValidatedRanges();
@@ -594,6 +596,34 @@ void HttpDownloadSessionTest::preservesTheExactArtifactAfterInterruptedInstallat
     QCOMPARE(restored.jobs().first().httpUrls, bundle.httpUrls);
     QVERIFY(downloadInstallArtifact(restored.jobs().first()).isEmpty());
     QVERIFY(QDir(jobData).removeRecursively());
+}
+
+void HttpDownloadSessionTest::describesSelectedCatalogFiles()
+{
+    using namespace arachnel::core;
+    const auto verified = QJsonDocument::fromJson(R"({"downloadFiles":[
+        {"url":"https://files.example/a","name":"game.7z.001","size":"40","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"url":"https://files.example/b","name":"game.7z.002","size":20,"sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+    ]})").object();
+    const auto urls = catalogDownloadFiles(verified);
+    QVERIFY(urls);
+    const auto description = describeCatalogOfferFiles(*urls);
+    QCOMPARE(description.size, 60);
+    QVERIFY(description.checksums);
+    const auto mixed = describeCatalogOfferFiles(*urls + QStringList{"https://files.example/other.zip"});
+    QCOMPARE(mixed.size, 0);
+    QVERIFY(!mixed.checksums);
+
+    CatalogEntry first;
+    first.steamAppId = QStringLiteral("123");
+    first.title = QStringLiteral("Example Complete Edition");
+    CatalogEntry other = first;
+    QVERIFY(sameExplicitSteamEdition(first, other));
+    other.title = QStringLiteral("Example Standard Edition");
+    QVERIFY(!sameExplicitSteamEdition(first, other));
+    other = first;
+    other.steamAppId.clear();
+    QVERIFY(!sameExplicitSteamEdition(first, other));
 }
 
 QTEST_GUILESS_MAIN(HttpDownloadSessionTest)

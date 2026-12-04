@@ -4033,6 +4033,10 @@
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
+    <message>
+        <source>SHA-256 provided</source>
+        <translation>SHA-256 provided</translation>
+    </message>
 </context>
 <context>
     <name>InstallStudio</name>
@@ -4126,6 +4130,14 @@
         <location line="+0"/>
         <source>Open download page</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SHA-256 provided</source>
+        <translation>SHA-256 provided</translation>
+    </message>
+    <message>
+        <source>Download unavailable</source>
+        <translation>Download unavailable</translation>
     </message>
 </context>
 <context>
