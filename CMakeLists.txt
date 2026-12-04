@@ -25,6 +25,7 @@ find_package(Qt6 REQUIRED COMPONENTS
     Core
     Gui
     Network
+    Sql
     Qml
     Quick
     QuickControls2
@@ -185,6 +186,7 @@ target_link_libraries(arachnel_app
         Qt6::Core
         Qt6::Gui
         Qt6::Network
+        Qt6::Sql
         Qt6::Concurrent
         Qt6::Qml
         Qt6::Quick

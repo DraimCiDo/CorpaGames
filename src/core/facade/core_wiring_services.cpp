@@ -2,6 +2,8 @@
 
 #include <QDateTime>
 #include <QDebug>
+#include <QDir>
+#include <QStandardPaths>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QMetaObject>
@@ -12,6 +14,7 @@
 #include <QWriteLocker>
 #include <QtConcurrent>
 
+#include "download_completion_outbox.h"
 #include "library_platform_identity.h"
 #include "social_controller.h"
 
@@ -169,6 +172,15 @@ void CoreController::initializeServices()
     m_jobOrchestrator->setFinishedJobKeepPredicate([this](const JobEntry& job) {
         return canManualInstallJob(job.id) || canRetryJobInstall(job.id);
     });
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (!appData.isEmpty()) {
+        auto* outbox = new DownloadCompletionOutbox(QDir(appData).filePath(QStringLiteral("download-events.sqlite")), this);
+        connect(m_jobOrchestrator, &JobOrchestrator::downloadCompleted, outbox, [this, outbox](const QString& jobId) {
+            const JobEntry* job = m_jobStore.jobById(jobId);
+            if (job && !outbox->record(*job))
+                qWarning("Could not record completed download for synchronization");
+        });
+    }
     m_jobOrchestrator->restoreJobs();
     resumePluginOwnedDownloads();
     connect(&m_jobs, &JobModel::jobsChanged, this, &CoreController::syncInstallKindProbeSuspension);
