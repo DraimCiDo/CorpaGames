@@ -53,3 +53,26 @@ input:not([type=hidden]):not([type=checkbox]), .account-actions select { display
 .activity-settings input { accent-color: #d4b8ff; inline-size: 1.15rem; block-size: 1.15rem; flex: none; margin: .05rem 0 0; }
 .profile-activity { color: #c6bdcf; }
 .profile-activity strong { color: #f3eff9; overflow-wrap: anywhere; }
+
+.site-info { width: min(100%, 48rem); }
+.site-info h2 { font-size: 1.25rem; margin-block: 1.5rem .5rem; }
+.site-info-links { align-items: center; margin-block: 1.25rem; }
+.site-footer { padding-block: 0 2rem; }
+.download-grid, .metric-grid { display: grid; gap: .75rem; }
+.download-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.download-card, .metric-grid > div { background: #211c2b; border: 1px solid #3c344a; border-radius: .85rem; padding: 1rem; }
+.download-card h2 { margin-top: 0; }
+.download-card .muted { margin: .5rem 0; }
+.download-card code, .command-list code { overflow-wrap: anywhere; }
+.command-list { display: grid; gap: .65rem; }
+.platform-metrics { margin-top: 1rem; }
+.platform-metrics h2 { margin-top: 0; }
+.metric-grid { margin-block: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metric-grid dt, .metrics-caption { color: #c6bdcf; }
+.metric-grid dd { font-size: clamp(1.3rem, 3vw, 2rem); margin: .25rem 0 0; font-weight: 720; overflow-wrap: anywhere; }
+.metrics-caption { margin-bottom: 0; font-size: .9rem; }
+@media (max-width: 42rem) {
+  nav { padding-block: .7rem; flex-wrap: wrap; }
+  .nav-actions { flex-wrap: wrap; row-gap: .6rem; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

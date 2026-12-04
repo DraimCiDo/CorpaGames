@@ -106,6 +106,7 @@ jobs:
         with:
           node-version: '24'
       - run: node --test ../status/history.test.mjs
+      - run: node --test ../web/test/releases.test.mjs
       - run: docker compose build api web status
       - run: docker compose up -d
       - name: Check account registration, login and public profiles

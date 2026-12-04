@@ -154,3 +154,30 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.equal(reopened.status, 303);
   assert.equal((await request(profilePath)).status, 200);
 });
+
+test('website exposes the four server metrics and the download and help pages', { skip: !origin }, async () => {
+  const request = (path) => fetch(new URL(path, origin));
+  const result = await request('/v1/platform-metrics');
+  assert.equal(result.status, 200);
+  const metrics = await result.json();
+  const home = await request('/');
+  assert.equal(home.status, 200);
+  const html = await home.text();
+  const count = new Intl.NumberFormat('ru-RU');
+  const hours = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+  for (const [metric, expected] of [
+    ['online', count.format(metrics.online)], ['accounts', count.format(metrics.accounts)],
+    ['play-time', hours.format(metrics.playTimeMilliseconds / 3_600_000)], ['downloads', count.format(metrics.downloads)],
+  ]) {
+    assert.ok(html.includes('data-metric="' + metric + '">' + expected + '</dd>'));
+  }
+  assert.ok(html.includes(metrics.startedAt));
+  for (const path of ['/download', '/support', '/privacy']) {
+    assert.ok(html.includes('href="' + path + '"'));
+    assert.equal((await request(path)).status, 200);
+  }
+  const download = await (await request('/download')).text();
+  assert.ok(download.includes('Windows 11 x64'));
+  assert.ok(download.includes('AppImage'));
+  assert.ok(download.includes('https://github.com/DraimCiDo/CorpaGames/releases'));
+});
