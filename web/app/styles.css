@@ -35,3 +35,5 @@ input:not([type=hidden]) { display: block; width: 100%; min-width: 0; min-height
 .share-status:empty { display: none; }
 .account-actions { margin-top: 1.5rem; }
 @media (max-width: 28rem) { .share { grid-template-columns: minmax(0, 1fr); } .share button { justify-self: start; } }
+
+.nav-actions { display: flex; align-items: center; gap: clamp(.55rem, 3vw, 1rem); }

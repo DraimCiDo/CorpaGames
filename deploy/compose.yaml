@@ -54,18 +54,21 @@ services:
     environment:
       PLATFORM_API_URL: http://api:3000
       WEB_PUBLIC_ORIGIN: https://${CORPAGAMES_DOMAIN:?Set CORPAGAMES_DOMAIN}
-    depends_on:
-      api:
-        condition: service_healthy
+
+  status:
+    image: corpagames-status:local
+    build:
+      context: ../status
+      dockerfile: ../deploy/status.Dockerfile
+    restart: unless-stopped
+    volumes:
+      - status-data:/data
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
     environment:
       CORPAGAMES_DOMAIN: ${CORPAGAMES_DOMAIN:?Set CORPAGAMES_DOMAIN}
-    depends_on:
-      - api
-      - web
     ports:
       - "80:80"
       - "443:443"
@@ -78,3 +81,4 @@ volumes:
   postgres:
   caddy-data:
   caddy-config:
+  status-data:

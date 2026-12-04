@@ -14,7 +14,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <body>
       <header className="bar"><nav className="wrap" aria-label="Главная навигация">
         <Link className="brand" href="/"><img src="/corpagames.png" alt="" width="36" height="36" />CorpaGames</Link>
-        <Link className="nav-link" href="/account">Аккаунт</Link>
+        <div className="nav-actions">
+          <a className="nav-link" href="/status">Статус</a>
+          <Link className="nav-link" href="/account">Аккаунт</Link>
+        </div>
       </nav></header>
       <main className="wrap main">{children}</main>
     </body>

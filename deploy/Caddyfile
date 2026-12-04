@@ -1,4 +1,8 @@
 {$CORPAGAMES_DOMAIN} {
+	@status path /status /status/*
+	handle @status {
+		reverse_proxy status:3000
+	}
 	@api path /v1/* /health/live /health/ready /openapi.json
 	handle @api {
 		reverse_proxy api:3000 {
