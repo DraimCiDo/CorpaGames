@@ -37,3 +37,10 @@ input:not([type=hidden]) { display: block; width: 100%; min-width: 0; min-height
 @media (max-width: 28rem) { .share { grid-template-columns: minmax(0, 1fr); } .share button { justify-self: start; } }
 
 .nav-actions { display: flex; align-items: center; gap: clamp(.55rem, 3vw, 1rem); }
+
+.account-play-time { border-top: 1px solid #3c344a; margin-top: 1.5rem; padding-top: 1rem; }
+.account-play-time h2 { font-size: 1.15rem; margin: 0 0 .4rem; }
+.account-play-time summary { cursor: pointer; }
+.account-play-time ul { list-style: none; padding: 0; }
+.account-play-time li { display: flex; justify-content: space-between; gap: 1rem; margin-block: .4rem; }
+.account-play-time strong { white-space: nowrap; }

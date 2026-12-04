@@ -42,10 +42,31 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.equal(profile.displayName, displayName);
   const profilePath = `/u/${profile.profileId}`;
 
+  const gameId = process.env.TEST_PLAY_TIME_GAME_ID;
+  if (gameId) {
+    const startedAtMs = Date.now() - 60_000;
+    const sessionId = randomUUID();
+    const authorization = `Bearer ${accessToken}`;
+    const sync = await request('/v1/me/play-time', {
+      method: 'POST', headers: { authorization, 'content-type': 'application/json' },
+      body: JSON.stringify({ intervals: [0, 1, 2].map((ordinal) => ({
+        sessionId, ordinal, gameId, startedAtMs: startedAtMs + ordinal * 20_000, durationMs: 20_000,
+      })) }),
+    });
+    assert.equal(sync.status, 204);
+    const summary = await request('/v1/me/play-time', { headers: { authorization } });
+    assert.equal(summary.status, 200);
+    assert.equal((await summary.json()).totalMilliseconds, 60_000);
+  }
+
   const account = await request('/account', { headers: { cookie } });
   assert.equal(account.status, 200);
   const accountPage = await account.text();
   assert.ok(accountPage.includes(`${origin}${profilePath}`));
+  if (gameId) {
+    assert.ok(accountPage.includes('Игровое время'));
+    assert.ok(accountPage.includes('1 мин'));
+  }
   assert.ok(!accountPage.includes(cookie.split('=')[1]));
   const publicProfile = await request(profilePath);
   assert.equal(publicProfile.status, 200);
@@ -53,6 +74,7 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.ok(publicPage.includes(displayName));
   assert.ok(!publicPage.includes(email));
   assert.ok(!publicPage.includes(accessToken));
+  assert.ok(!publicPage.includes('Игровое время'));
 
   const hidden = await submit('/account', { visibility: 'private' }, cookie);
   assert.equal(hidden.status, 303);

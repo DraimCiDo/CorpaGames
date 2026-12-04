@@ -94,7 +94,11 @@ jobs:
             if docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/corpagames-ca.crt" &&
                curl -fsS --cacert "$RUNNER_TEMP/corpagames-ca.crt" https://localhost/health/ready &&
                curl -fsS --cacert "$RUNNER_TEMP/corpagames-ca.crt" https://localhost/register -o /dev/null; then
-              NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/corpagames-ca.crt" TEST_WEB_ORIGIN=https://localhost node --test ../web/test/account.test.mjs
+              TEST_PLAY_TIME_GAME_ID=58897241-6fb6-4d05-b6db-f2b9d1da1ff3
+              docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U corpagames -d corpagames \
+                -c "INSERT INTO catalog_games (id, title) VALUES ('$TEST_PLAY_TIME_GAME_ID', 'Example game')"
+              NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/corpagames-ca.crt" TEST_WEB_ORIGIN=https://localhost \
+                TEST_PLAY_TIME_GAME_ID="$TEST_PLAY_TIME_GAME_ID" node --test ../web/test/account.test.mjs
               exit $?
             fi
             sleep 2

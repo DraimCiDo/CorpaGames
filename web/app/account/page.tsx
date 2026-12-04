@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { logout, setVisibility } from '../actions';
 import { publicProfilePath, publicProfileUrl, readAccount } from '../platform';
 import ShareLink from '../share-link';
+import AccountPlayTime from './play-time';
 
 export const metadata = { title: 'Аккаунт', robots: { index: false, follow: false } };
 
@@ -29,5 +30,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </form>
       <form action={logout}><button className="secondary" type="submit">Выйти</button></form>
     </div>
+    <AccountPlayTime />
   </section>;
 }
