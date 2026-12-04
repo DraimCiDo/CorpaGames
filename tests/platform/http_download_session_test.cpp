@@ -1,11 +1,16 @@
+#include "catalog_parser.h"
 #include "http_download_session.h"
 #include "job_install_artifact.h"
 #include "job_store.h"
+#include "plugin_catalog_json.h"
 
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPointer>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -28,6 +33,8 @@ private slots:
     void cancelDiscardsPausedData();
     void transfersAnArchiveBundle_data();
     void transfersAnArchiveBundle();
+    void verifiesCatalogVolumes_data();
+    void verifiesCatalogVolumes();
     void preservesTheExactArtifactAfterInterruptedInstallation();
 };
 
@@ -393,6 +400,127 @@ void HttpDownloadSessionTest::transfersAnArchiveBundle()
     QCOMPARE(package.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot),
              (QStringList{"Game.7z.001", "Game.7z.002"}));
     QCOMPARE(secondRequests.size(), 2);
+}
+
+void HttpDownloadSessionTest::verifiesCatalogVolumes_data()
+{
+    QTest::addColumn<QString>("mode");
+    QTest::newRow("valid resumed bundle") << QStringLiteral("valid");
+    QTest::newRow("wrong size") << QStringLiteral("size");
+    QTest::newRow("wrong hash after range") << QStringLiteral("sha256");
+}
+
+void HttpDownloadSessionTest::verifiesCatalogVolumes()
+{
+    using namespace arachnel::core;
+    QFETCH(QString, mode);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+    const QByteArray firstBody = "first001";
+    const QByteArray secondBody = "partDONE";
+    const auto descriptor = [&](const QString& id, const QString& name, const QByteArray& body) {
+        return QJsonObject{
+            {"url", origin + "/delivery?ticket=" + id},
+            {"name", name},
+            {"size", double(body.size())},
+            {"sha256", QString::fromLatin1(QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex())},
+        };
+    };
+    const QJsonArray volumes{descriptor("two", "game.7z.002", secondBody),
+                             descriptor("one", "Game.7z.001", firstBody)};
+    QJsonObject game{{"title", "Test game"}, {"steamAppId", "9000"}, {"downloadFiles", volumes},
+                     {"addons", QJsonArray{QJsonObject{{"title", "Test addon"}, {"downloadFiles", volumes}}}}};
+    const auto feed = [&](const QJsonObject& row) {
+        return QJsonDocument(QJsonObject{{"entries", QJsonArray{row}}}).toJson(QJsonDocument::Compact);
+    };
+    auto parsed = parseCatalogFeed(feed(game), "test");
+    QCOMPARE(parsed.size(), 1);
+    prepareCatalogEntry(parsed.first());
+    const auto urls = parsed.first().magnetUris;
+    QCOMPARE(urls.size(), 2);
+    const auto roundTrip = parsePluginCatalogJson(serializePluginCatalogJson(parsed), "test");
+    QCOMPARE(roundTrip.size(), 1);
+    QCOMPARE(roundTrip.first().magnetUris, urls);
+    QCOMPARE(roundTrip.first().addons.size(), 1);
+    QCOMPARE(roundTrip.first().addons.first().magnetUris, urls);
+    QVERIFY(roundTrip.first().addons.first().delivery == ComponentDelivery::Direct);
+    QCOMPARE(HttpDownloadSession::bundleUrls(urls.first(), urls), urls);
+
+    QJsonObject unsafe = descriptor("two", "../game.7z.002", secondBody);
+    game.insert("downloadFiles", QJsonArray{volumes.first(), unsafe});
+    for (const auto& rows : {parseCatalogFeed(feed(game), "test"), parsePluginCatalogJson(feed(game), "test")}) {
+        QCOMPARE(rows.size(), 1);
+        QVERIFY(rows.first().magnetUris.isEmpty());
+    }
+
+    QList<QByteArray> requests;
+    connect(&server, &QTcpServer::newConnection, &server, [&]() {
+        auto* socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        connect(socket, &QTcpSocket::readyRead, socket, [&, socket]() {
+            if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n"))
+                return;
+            const auto request = socket->readAll().toLower();
+            requests.append(request);
+            const bool first = request.startsWith("get /delivery?ticket=one ");
+            if (first) {
+                socket->write("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=wrong.bin\r\n"
+                              "Content-Length: 8\r\nConnection: close\r\n\r\n" + firstBody);
+            } else if (mode == "size") {
+                socket->write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\npart");
+            } else if (request.contains("\r\nrange: bytes=4-\r\n")) {
+                socket->write("HTTP/1.1 206 Partial Content\r\nContent-Length: 4\r\nConnection: close\r\n"
+                              "ETag: \"volume\"\r\nContent-Range: bytes 4-7/8\r\n\r\n"
+                              + (mode == "sha256" ? QByteArray("FAKE") : secondBody.last(4)));
+            } else {
+                socket->write("HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n"
+                              "ETag: \"volume\"\r\n\r\n" + secondBody.first(4));
+            }
+            socket->disconnectFromHost();
+        });
+    });
+
+    const QDir output(directory.path());
+    {
+        HttpDownloadSession session;
+        QSignalSpy finished(&session, &HttpDownloadSession::httpFinished);
+        QSignalSpy failed(&session, &HttpDownloadSession::httpFailed);
+        QVERIFY(session.addBundle("explicit", urls, {}, directory.path()));
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(finished.isEmpty());
+        QCOMPARE(requests.size(), 2);
+        QVERIFY(requests.first().startsWith("get /delivery?ticket=one "));
+        QVERIFY(requests.last().startsWith("get /delivery?ticket=two "));
+        QVERIFY(output.entryList({"package-*"}, QDir::Dirs).isEmpty());
+        if (mode == "size") {
+            QVERIFY(failed.first().at(1).toString().contains("does not match the catalog"));
+            return;
+        }
+    }
+
+    HttpDownloadSession resumed;
+    QSignalSpy finished(&resumed, &HttpDownloadSession::httpFinished);
+    QSignalSpy failed(&resumed, &HttpDownloadSession::httpFailed);
+    QVERIFY(resumed.addBundle("explicit", urls, {}, directory.path()));
+    if (mode == "sha256") {
+        QTRY_COMPARE(failed.size(), 1);
+        QVERIFY(failed.first().at(1).toString().contains("does not match the catalog"));
+        QVERIFY(finished.isEmpty());
+        QVERIFY(output.entryList({"package-*"}, QDir::Dirs).isEmpty());
+    } else {
+        QTRY_COMPARE(finished.size(), 1);
+        QVERIFY(failed.isEmpty());
+        const QDir package(finished.first().at(1).toString());
+        QCOMPARE(package.entryList(QDir::Files), (QStringList{"Game.7z.001", "Game.7z.002"}));
+        QFile downloaded(package.filePath("Game.7z.002"));
+        QVERIFY(downloaded.open(QIODevice::ReadOnly));
+        QCOMPARE(downloaded.readAll(), secondBody);
+    }
+    QCOMPARE(requests.size(), 3);
+    QVERIFY(requests.last().contains("\r\nif-range: \"volume\"\r\n"));
 }
 
 void HttpDownloadSessionTest::preservesTheExactArtifactAfterInterruptedInstallation()

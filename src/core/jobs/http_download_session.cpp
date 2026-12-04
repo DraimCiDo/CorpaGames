@@ -1,5 +1,6 @@
 #include "http_download_session.h"
 
+#include "catalog_download_files.h"
 #include "install_heuristics.h"
 
 #include <QCoreApplication>
@@ -23,6 +24,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <memory>
 #include <utility>
 
 namespace arachnel::core {
@@ -39,19 +41,6 @@ QString filenameFromContentDisposition(const QString& header)
     return QUrl::fromPercentEncoding(match.captured(1).toUtf8());
 }
 
-QString sanitizeFileName(QString name)
-{
-    name.replace(QRegularExpression(QStringLiteral(R"([<>:"/\\|?*\p{Cc}])")), QStringLiteral("_"));
-    name = name.trimmed();
-    while (name.endsWith(u'.') || name.endsWith(u' '))
-        name.chop(1);
-    const auto stem = name.section(u'.', 0, 0).toUpper();
-    static const QRegularExpression reserved(QStringLiteral("^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$"));
-    if (reserved.match(stem).hasMatch())
-        return {};
-    return name;
-}
-
 QString digest(const QByteArray& value)
 {
     return QString::fromLatin1(QCryptographicHash::hash(value, QCryptographicHash::Sha256).toHex());
@@ -60,12 +49,6 @@ QString digest(const QByteArray& value)
 QString sourceKey(const QUrl& endpoint)
 {
     return digest(endpoint.adjusted(QUrl::RemoveFragment).toEncoded());
-}
-
-bool validEndpoint(const QUrl& endpoint)
-{
-    return endpoint.isValid() && !endpoint.host().isEmpty()
-        && (endpoint.scheme() == QLatin1String("http") || endpoint.scheme() == QLatin1String("https"));
 }
 
 QString bundleKey(const QString& jobId, const QStringList& urls)
@@ -80,9 +63,17 @@ QDir bundleStagingDirectory(const QString& directory, const QString& key)
     return QDir(QDir(directory).filePath(QStringLiteral(".corpagames-package-") + key));
 }
 
-bool completeFile(const QFileInfo& file)
+bool completeFile(const QFileInfo& file, const CatalogDownloadFile& expected)
 {
-    return file.isFile() && !file.isSymLink() && file.size() > 0;
+    if (!file.isFile() || file.isSymLink() || file.size() <= 0
+        || (expected.size > 0 && file.size() != expected.size))
+        return false;
+    if (expected.sha256.isEmpty())
+        return true;
+    QFile contents(file.filePath());
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    return contents.open(QIODevice::ReadOnly) && hash.addData(&contents)
+        && hash.result() == expected.sha256;
 }
 
 QDir stagingDirectory(const QString& saveDirectory, const QString& jobId)
@@ -125,7 +116,7 @@ PartialDownload readPartial(const QDir& stage, const QUrl& endpoint)
     const auto total = json.value(QStringLiteral("total")).toString().toLongLong();
     const QString effective = json.value(QStringLiteral("effectiveSource")).toString();
     if (json.value(QStringLiteral("source")).toString() != sourceKey(endpoint)
-        || effective.size() != 64 || name.isEmpty() || sanitizeFileName(name) != name
+        || effective.size() != 64 || name.isEmpty() || sanitizeDownloadFileName(name) != name
         || !strongETag(tag) || payload.size() <= 0 || payload.size() >= total)
         return {};
     return {effective, name, tag, total, payload.size()};
@@ -148,15 +139,17 @@ bool replaceFile(const QString& source, const QString& destination)
 class DownloadFile
 {
 public:
-    enum class Error { None, InvalidResponse, Write, RetryFull };
+    enum class Error { None, InvalidResponse, Write, RetryFull, Integrity };
 
     DownloadFile(const QString& directory, const QString& jobId, const QUrl& endpoint,
-                 const QString& fileName = {})
+                 const CatalogDownloadFile& expected = {})
         : m_directory(directory), m_stage(stagingDirectory(directory, jobId)), m_endpoint(endpoint),
           m_file(m_stage.filePath(QStringLiteral("payload"))),
-          m_lock(m_stage.filePath(QStringLiteral("lock"))), m_expectedName(fileName)
+          m_lock(m_stage.filePath(QStringLiteral("lock"))), m_expected(expected)
     {
         m_lock.setStaleLockTime(0);
+        if (!m_expected.sha256.isEmpty())
+            m_hash = std::make_unique<QCryptographicHash>(QCryptographicHash::Sha256);
     }
 
     bool prepare(bool allowResume)
@@ -165,7 +158,8 @@ public:
             return false;
         if (allowResume) {
             m_partial = readPartial(m_stage, m_endpoint);
-            if (!m_expectedName.isEmpty() && m_partial.fileName != m_expectedName)
+            if ((!m_expected.name.isEmpty() && m_partial.fileName != m_expected.name)
+                || (m_expected.size > 0 && m_partial.total != m_expected.size))
                 m_partial = {};
         }
         return true;
@@ -198,7 +192,7 @@ public:
         while (reply->bytesAvailable() > 0) {
             const QByteArray chunk = reply->read(128 * 1024);
             if (m_total >= 0 && chunk.size() > m_total - m_written) {
-                error = Error::InvalidResponse;
+                error = m_expected.size > 0 ? Error::Integrity : Error::InvalidResponse;
                 m_resumable = false;
                 return false;
             }
@@ -207,12 +201,19 @@ public:
                 return false;
             }
             m_written += chunk.size();
+            if (m_hash)
+                m_hash->addData(chunk);
         }
         return true;
     }
 
     bool publish()
     {
+        if ((m_expected.size > 0 && m_written != m_expected.size)
+            || (m_hash && m_hash->result() != m_expected.sha256)) {
+            error = Error::Integrity;
+            return false;
+        }
         if (!m_file.isOpen() || m_written <= 0 || (m_total >= 0 && m_written != m_total))
             return false;
         if (!m_file.flush()) {
@@ -270,6 +271,14 @@ private:
                 error = hasRange() ? Error::RetryFull : Error::InvalidResponse;
                 return false;
             }
+            if (m_hash) {
+                QFile prefix(m_file.fileName());
+                if (!prefix.open(QIODevice::ReadOnly) || prefix.size() != m_partial.offset
+                    || !m_hash->addData(&prefix)) {
+                    error = Error::RetryFull;
+                    return false;
+                }
+            }
             if (!m_file.open(QIODevice::WriteOnly | QIODevice::Append) || m_file.size() != m_partial.offset) {
                 error = Error::Write;
                 return false;
@@ -283,6 +292,10 @@ private:
                 error = Error::InvalidResponse;
                 return false;
             }
+            if (m_expected.size > 0 && knownLength && length != m_expected.size) {
+                error = Error::Integrity;
+                return false;
+            }
             const QFileInfo metadata(statePath());
             if (((metadata.exists() || metadata.isSymLink()) && !QFile::remove(statePath()))
                 || QFileInfo(m_file.fileName()).isSymLink()
@@ -290,17 +303,17 @@ private:
                 error = Error::Write;
                 return false;
             }
-            m_fileName = m_expectedName;
+            m_fileName = m_expected.name;
             if (m_fileName.isEmpty()) {
                 QString name = filenameFromContentDisposition(
                     reply->header(QNetworkRequest::ContentDispositionHeader).toString());
                 if (name.isEmpty())
                     name = QFileInfo(reply->url().path()).fileName();
-                m_fileName = sanitizeFileName(name);
+                m_fileName = sanitizeDownloadFileName(name);
             }
             if (m_fileName.isEmpty())
                 m_fileName = QStringLiteral("download.bin");
-            m_total = knownLength ? length : -1;
+            m_total = m_expected.size > 0 ? m_expected.size : knownLength ? length : -1;
             const auto tag = reply->rawHeader("ETag");
             m_resumable = m_total > 0 && strongETag(tag) && writeState(reply->url(), tag);
         }
@@ -323,7 +336,8 @@ private:
     QUrl m_endpoint;
     QFile m_file;
     QLockFile m_lock;
-    QString m_expectedName;
+    CatalogDownloadFile m_expected;
+    std::unique_ptr<QCryptographicHash> m_hash;
     QElapsedTimer m_progress;
     PartialDownload m_partial;
     QString m_fileName;
@@ -343,7 +357,7 @@ struct HttpDownloadSession::Impl {
 
     struct Bundle {
         QStringList urls;
-        QStringList names;
+        QList<CatalogDownloadFile> files;
         QString referer;
         QDir stage;
         QString destination;
@@ -391,13 +405,21 @@ QStringList HttpDownloadSession::bundleUrls(const QString& selected, const QStri
 {
     const QUrl primary(selected);
     const auto volume = archiveVolume(primary.fileName());
-    if (!validEndpoint(primary) || volume.kind == ArchiveVolumeKind::Single)
+    if (!isHttpDownloadUrl(primary))
+        return {};
+    if (hasCatalogDownloadFile(primary)) {
+        auto urls = candidates;
+        if (!urls.contains(selected))
+            urls.prepend(selected);
+        return urls;
+    }
+    if (volume.kind == ArchiveVolumeKind::Single)
         return {};
     QMap<int, QString> parts{{volume.number, selected}};
     for (const auto& candidate : candidates) {
         const QUrl endpoint(candidate);
         const auto part = archiveVolume(endpoint.fileName());
-        if (validEndpoint(endpoint) && part.family() == volume.family() && !parts.contains(part.number))
+        if (isHttpDownloadUrl(endpoint) && part.family() == volume.family() && !parts.contains(part.number))
             parts.insert(part.number, candidate);
     }
     if (parts.size() > 1)
@@ -408,21 +430,42 @@ QStringList HttpDownloadSession::bundleUrls(const QString& selected, const QStri
 bool HttpDownloadSession::addBundle(const QString& jobId, const QStringList& urls,
                                     const QString& referer, const QString& saveDirectory)
 {
-    if (!m_impl || jobId.isEmpty() || saveDirectory.isEmpty() || urls.size() < 2
+    if (!m_impl || jobId.isEmpty() || saveDirectory.isEmpty() || urls.isEmpty()
         || m_impl->transfers.contains(jobId) || m_impl->bundles.contains(jobId))
         return false;
 
-    const auto first = archiveVolume(QUrl(urls.first()).fileName());
-    if (first.kind == ArchiveVolumeKind::Single)
+    const bool declared = hasCatalogDownloadFile(QUrl(urls.first()));
+    if (!declared && urls.size() < 2)
         return false;
-    QStringList names;
-    for (qsizetype i = 0; i < urls.size(); ++i) {
-        const QUrl url(urls.at(i));
-        const auto expected = first.nameFor(static_cast<int>(i + 1));
-        if (!validEndpoint(url) || sanitizeFileName(expected) != expected
-            || url.fileName().compare(expected, Qt::CaseInsensitive) != 0)
+    QList<QPair<QString, CatalogDownloadFile>> members;
+    for (const auto& reference : urls) {
+        const QUrl url(reference);
+        auto file = catalogDownloadFile(url);
+        if (!isHttpDownloadUrl(url) || !file || hasCatalogDownloadFile(url) != declared)
             return false;
-        names.append(expected);
+        if (!declared)
+            file->name = url.fileName();
+        members.append({reference, *file});
+    }
+    if (declared && members.size() > 1) {
+        std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
+            return archiveVolume(a.second.name).number < archiveVolume(b.second.name).number;
+        });
+    }
+    const auto first = archiveVolume(members.first().second.name);
+    if (first.kind == ArchiveVolumeKind::Single ? members.size() > 1 : first.number != 1)
+        return false;
+    QStringList orderedUrls;
+    QList<CatalogDownloadFile> files;
+    for (qsizetype i = 0; i < members.size(); ++i) {
+        auto file = members.at(i).second;
+        const auto name = declared && members.size() == 1
+            ? file.name : first.nameFor(static_cast<int>(i + 1));
+        if (sanitizeDownloadFileName(name) != name || file.name.compare(name, Qt::CaseInsensitive) != 0)
+            return false;
+        file.name = name;
+        files.append(file);
+        orderedUrls.append(members.at(i).first);
     }
 
     const QString key = bundleKey(jobId, urls);
@@ -441,8 +484,11 @@ bool HttpDownloadSession::addBundle(const QString& jobId, const QStringList& url
         if (!destination.isDir())
             return false;
         const QDir package(destination.filePath());
-        for (const auto& name : names) {
-            if (!completeFile(QFileInfo(package.filePath(name))))
+        if (package.entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot).size()
+            != files.size())
+            return false;
+        for (const auto& file : files) {
+            if (!completeFile(QFileInfo(package.filePath(file.name)), file))
                 return false;
         }
         lock->unlock();
@@ -451,18 +497,26 @@ bool HttpDownloadSession::addBundle(const QString& jobId, const QStringList& url
     }
     if (!QDir().mkpath(stage.path()))
         return false;
-    m_impl->bundles.insert(jobId, {urls, names, referer, stage, destination.filePath(), std::move(lock)});
+    m_impl->bundles.insert(jobId, {orderedUrls, files, referer, stage, destination.filePath(), std::move(lock)});
     advanceBundle(jobId);
     return true;
 }
 
-void HttpDownloadSession::advanceBundle(const QString& jobId)
+void HttpDownloadSession::advanceBundle(const QString& jobId, qint64 verifiedBytes)
 {
     auto& bundle = m_impl->bundles[jobId];
-    while (bundle.next < bundle.names.size()) {
-        const QFileInfo file(bundle.stage.filePath(bundle.names.at(bundle.next)));
-        if (!completeFile(file)) {
-            if (!file.exists() && !file.isSymLink()
+    if (verifiedBytes > 0) {
+        bundle.completedBytes += verifiedBytes;
+        ++bundle.next;
+    }
+    while (bundle.next < bundle.files.size()) {
+        const auto& expected = bundle.files.at(bundle.next);
+        const QFileInfo file(bundle.stage.filePath(expected.name));
+        if (!completeFile(file, expected)) {
+            if ((expected.size > 0 || !expected.sha256.isEmpty()) && file.isFile() && !file.isSymLink())
+                QFile::remove(file.filePath());
+            const QFileInfo current(file.filePath());
+            if (!current.exists() && !current.isSymLink()
                 && start(jobId, bundle.urls.at(bundle.next), bundle.referer, bundle.stage.path(),
                          true, file.fileName()))
                 return;
@@ -477,7 +531,7 @@ void HttpDownloadSession::advanceBundle(const QString& jobId)
     cancel(jobId, bundle.stage.path());
     const auto entries = bundle.stage.entryList(QDir::AllEntries | QDir::Hidden | QDir::System
                                                  | QDir::NoDotAndDotDot);
-    const bool published = entries.size() == bundle.names.size()
+    const bool published = entries.size() == bundle.files.size()
         && replaceFile(bundle.stage.path(), destination);
     m_impl->bundles.remove(jobId);
     if (published)
@@ -489,12 +543,16 @@ void HttpDownloadSession::advanceBundle(const QString& jobId)
 bool HttpDownloadSession::start(const QString& jobId, const QString& url, const QString& referer,
                                 const QString& saveDirectory, bool allowResume, const QString& fileName)
 {
-    const QUrl endpoint(url);
+    const QUrl reference(url);
+    auto expected = catalogDownloadFile(reference);
+    const QUrl endpoint = reference.adjusted(QUrl::RemoveFragment);
     if (!m_impl || jobId.isEmpty() || saveDirectory.isEmpty() || m_impl->transfers.contains(jobId)
-        || !validEndpoint(endpoint))
+        || !isHttpDownloadUrl(endpoint) || !expected)
         return false;
 
-    const auto file = QSharedPointer<DownloadFile>::create(saveDirectory, jobId, endpoint, fileName);
+    if (!fileName.isEmpty())
+        expected->name = fileName;
+    const auto file = QSharedPointer<DownloadFile>::create(saveDirectory, jobId, endpoint, *expected);
     if (!file->prepare(allowResume))
         return false;
 
@@ -522,7 +580,7 @@ bool HttpDownloadSession::start(const QString& jobId, const QString& url, const 
             if (bundle == m_impl->bundles.cend())
                 emit httpProgress(jobId, progress, written, qMax<qint64>(0, total));
             else
-                emit httpProgress(jobId, static_cast<int>((100.0 * bundle->next + progress) / bundle->names.size()),
+                emit httpProgress(jobId, static_cast<int>((100.0 * bundle->next + progress) / bundle->files.size()),
                                   bundle->completedBytes + written, 0);
         }
     });
@@ -540,16 +598,19 @@ bool HttpDownloadSession::start(const QString& jobId, const QString& url, const 
         } else if (file->error == DownloadFile::Error::None && reply->error() == QNetworkReply::NoError
                    && (status == 200 || status == 206) && file->publish()) {
             if (m_impl->bundles.contains(jobId))
-                advanceBundle(jobId);
+                advanceBundle(jobId, file->written());
             else
                 emit httpFinished(jobId, file->destination());
             return;
         } else {
-            file->close(false);
+            file->close(file->error == DownloadFile::Error::Integrity);
         }
 
         m_impl->bundles.remove(jobId);
-        if (file->error == DownloadFile::Error::Write)
+        if (file->error == DownloadFile::Error::Integrity)
+            emit httpFailed(jobId, QCoreApplication::translate("Core", "Downloaded file does not match the catalog: %1")
+                                       .arg(expected->name));
+        else if (file->error == DownloadFile::Error::Write)
             emit httpFailed(jobId, QCoreApplication::translate("Core", "Failed to write the downloaded file"));
         else if (file->error == DownloadFile::Error::None && reply->error() != QNetworkReply::NoError)
             emit httpFailed(jobId, reply->errorString());

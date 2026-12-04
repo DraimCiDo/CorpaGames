@@ -32,7 +32,7 @@ signals:
 private:
     bool start(const QString& jobId, const QString& url, const QString& referer,
                const QString& saveDirectory, bool allowResume, const QString& fileName = {});
-    void advanceBundle(const QString& jobId);
+    void advanceBundle(const QString& jobId, qint64 verifiedBytes = 0);
     bool stop(const QString& jobId, bool discard);
     struct Impl;
     Impl* m_impl = nullptr;

@@ -1,5 +1,6 @@
 #include "plugin_catalog_json.h"
 
+#include "catalog_download_files.h"
 #include "json_row_scanner.h"
 
 #include <QJsonArray>
@@ -56,7 +57,7 @@ QJsonObject componentToJson(const CatalogComponent& c)
     QJsonArray uris;
     for (const QString& u : c.magnetUris)
         uris.append(u);
-    if (!c.downloadUrl.isEmpty())
+    if (!c.downloadUrl.isEmpty() && !c.magnetUris.contains(c.downloadUrl))
         uris.append(c.downloadUrl);
     o.insert(QStringLiteral("uris"), uris);
     QJsonArray shots;
@@ -93,9 +94,16 @@ CatalogComponent componentFromJson(const QJsonObject& o)
             c.magnetUris.append(value);
         else if (value.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
                  || value.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive)) {
+            if (hasCatalogDownloadFile(QUrl(value)))
+                c.magnetUris.append(value);
             if (c.downloadUrl.isEmpty())
                 c.downloadUrl = value;
         }
+    }
+    if (const auto files = catalogDownloadFiles(o)) {
+        c.magnetUris = *files;
+        c.downloadUrl = files->value(0);
+        c.delivery = ComponentDelivery::Direct;
     }
     for (const QJsonValue& shot : o.value(QStringLiteral("screenshotUrls")).toArray()) {
         const QString u = shot.toString().trimmed();
@@ -200,6 +208,8 @@ CatalogEntry entryFromJson(const QJsonObject& o, const QString& defaultSourceId)
     const QJsonArray uris = o.value(QStringLiteral("uris")).toArray();
     for (const QJsonValue& uri : uris)
         e.magnetUris.append(uri.toString());
+    if (const auto files = catalogDownloadFiles(o))
+        e.magnetUris = *files;
 
     const QJsonArray shots = o.value(QStringLiteral("screenshotUrls")).toArray();
     for (const QJsonValue& s : shots)

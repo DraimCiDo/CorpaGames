@@ -2898,6 +2898,10 @@
 %2</translation>
     </message>
     <message>
+        <source>Downloaded file does not match the catalog: %1</source>
+        <translation>Загруженный файл не совпадает с данными каталога: %1</translation>
+    </message>
+    <message>
         <source>Could not download an archive volume</source>
         <translation>Не удалось загрузить том архива</translation>
     </message>

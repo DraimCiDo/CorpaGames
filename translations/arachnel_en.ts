@@ -2896,6 +2896,10 @@
 %2</translation>
     </message>
     <message>
+        <source>Downloaded file does not match the catalog: %1</source>
+        <translation>Downloaded file does not match the catalog: %1</translation>
+    </message>
+    <message>
         <source>Could not download an archive volume</source>
         <translation>Could not download an archive volume</translation>
     </message>

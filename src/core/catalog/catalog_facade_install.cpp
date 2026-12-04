@@ -1,5 +1,6 @@
 #include "core_controller_impl.h"
 
+#include "catalog_download_files.h"
 #include "catalog_update_policy.h"
 #include <QDebug>
 #include <QFile>
@@ -145,7 +146,7 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
                                                  const QVariantList& addonIdsVariant,
                                                  const QString& installMode, bool resolveDownload)
 {
-    if (resolveDownload && m_pluginHost) {
+    if (resolveDownload && m_pluginHost && !hasCatalogDownloadFile(QUrl(entryIn.magnetUris.value(0)))) {
         auto* plugin = m_pluginHost->plugin(entryIn.sourceId);
         if (plugin && plugin->capabilities().contains(QStringLiteral("resolve_download"))) {
             if (m_resolvingDownloads.contains(entryIn.id))

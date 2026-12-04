@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(CorpaGamesPlatformChecks LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Network Sql Test WebSockets)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent Network Sql Test WebSockets)
 qt_standard_project_setup()
 enable_testing()
 
@@ -35,12 +35,17 @@ qt_add_executable(http_download_session_test
     http_download_session_test.cpp
     "${core}/jobs/job_store.cpp"
     "${core}/jobs/http_download_session.cpp"
+    "${core}/catalog/catalog_parser.cpp"
+    "${core}/catalog/catalog_types.cpp"
+    "${core}/catalog/catalog_genre_normalize.cpp"
     "${core}/install/install_analysis.cpp"
     "${core}/install/install_heuristics.cpp"
+    "${core}/install/install_kind.cpp"
+    "${core}/plugins/plugin_catalog_json.cpp"
 )
 target_compile_features(http_download_session_test PRIVATE cxx_std_20)
-target_include_directories(http_download_session_test PRIVATE "${core}/jobs" "${core}/install")
-target_link_libraries(http_download_session_test PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+target_include_directories(http_download_session_test PRIVATE "${core}/catalog" "${core}/install" "${core}/jobs" "${core}/plugins")
+target_link_libraries(http_download_session_test PRIVATE Qt6::Core Qt6::Concurrent Qt6::Network Qt6::Test)
 add_test(NAME http_download_session COMMAND http_download_session_test)
 
 qt_add_executable(platform_account_test
