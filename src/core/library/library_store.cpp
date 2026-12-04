@@ -3,6 +3,8 @@
 #include "catalog_types.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QFileInfo>
 #include <QDir>
 #include <QSaveFile>
 #include <QFile>
@@ -153,6 +155,60 @@ void LibraryStore::upsertGame(const LibraryGame& game)
     save();
 }
 
+QString LibraryStore::importLocalExecutable(const QString& path)
+{
+    const QFileInfo selected(path);
+    if (!selected.isFile() || !selected.isReadable())
+        return {};
+    const bool windowsExecutable = selected.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0;
+#if defined(Q_OS_WIN)
+    if (!windowsExecutable)
+        return {};
+#else
+    if (!windowsExecutable && !selected.isExecutable())
+        return {};
+#endif
+
+    const auto canonicalPath = selected.canonicalFilePath();
+    if (canonicalPath.isEmpty())
+        return {};
+    auto identity = canonicalPath;
+#if defined(Q_OS_WIN)
+    identity = identity.toCaseFolded();
+#endif
+    const auto hash = QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex();
+    const QString id = QStringLiteral("local-import-") + QString::fromLatin1(hash);
+    if (gameById(id))
+        return id;
+    for (const auto& game : m_games) {
+        const auto existing = QFileInfo(game.executableOverride).canonicalFilePath();
+#if defined(Q_OS_WIN)
+        if (existing.compare(canonicalPath, Qt::CaseInsensitive) == 0)
+#else
+        if (existing == canonicalPath)
+#endif
+            return game.id;
+    }
+
+    LibraryGame game;
+    game.id = id;
+    game.title = selected.completeBaseName();
+    game.sourceId = QStringLiteral("local-import");
+    game.sourceName = tr("Local import");
+    game.installPath = selected.absolutePath();
+    game.executableOverride = selected.absoluteFilePath();
+    game.autoUpdate = false;
+    auto next = m_games;
+    next.append(std::move(game));
+    if (!write(next))
+        return {};
+    m_games = std::move(next);
+    m_dirty = false;
+    m_saveTimer.stop();
+    emit gamesChanged();
+    return id;
+}
+
 void LibraryStore::removeGame(const QString& id)
 {
     const auto it = std::find_if(m_games.begin(), m_games.end(),
@@ -225,12 +281,14 @@ void LibraryStore::save()
 void LibraryStore::flush()
 {
     m_saveTimer.stop();
-    if (!m_dirty)
-        return;
-    m_dirty = false;
+    if (m_dirty && write(m_games))
+        m_dirty = false;
+}
 
+bool LibraryStore::write(const QVector<LibraryGame>& games)
+{
     QJsonArray array;
-    for (const auto& game : m_games) {
+    for (const auto& game : games) {
         QJsonObject obj;
         obj.insert(QStringLiteral("id"), game.id);
         obj.insert(QStringLiteral("title"), game.title);
@@ -267,10 +325,8 @@ void LibraryStore::flush()
     // QSaveFile writes a temp file and renames it: a crash mid-write can't leave a truncated
     // library.json behind.
     QSaveFile file(libraryFilePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return;
-    file.write(QJsonDocument(array).toJson(QJsonDocument::Indented));
-    file.commit();
+    const auto data = QJsonDocument(array).toJson(QJsonDocument::Indented);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
 } // namespace arachnel::core

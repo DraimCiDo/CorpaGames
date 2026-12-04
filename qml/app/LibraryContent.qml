@@ -1,10 +1,52 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 import Arachnel.Core 1.0
 import Qcm.Material as MD
 
 Item {
+    id: root
+
     required property var page
+    property string sourceFilter: ""
+    property string collectionFilter: ""
+    readonly property var availableSources: {
+        void page.libraryRevision
+        return [{ value: "", label: qsTr("All sources") }].concat(Core.library.sourceOptions())
+    }
+    readonly property var activeCollection: Core.collections.items.find(item => item.id === collectionFilter)
+    readonly property bool filtering: librarySearch.text.trim().length > 0 || !!sourceFilter
+        || favoritesOnly.checked || updatesOnly.checked || !!activeCollection
+    readonly property var filterState: [
+        librarySearch.text, sourceFilter, updatesOnly.checked, favoritesOnly.checked,
+        favoritesOnly.checked ? Core.settings.bookmarkedEntryIds : [],
+        !!activeCollection, activeCollection ? activeCollection.gameIds : []
+    ]
+    readonly property int shownCount: libraryGrid.count
+
+    onAvailableSourcesChanged: {
+        if (sourceFilter && !availableSources.some(source => source.value === sourceFilter))
+            sourceFilter = ""
+    }
+    onFilterStateChanged: { if (updateFilter) updateFilter.restart() }
+    Component.onCompleted: updateFilter.restart()
+    Timer {
+        id: updateFilter
+        interval: 0
+        onTriggered: {
+            const state = root.filterState
+            Core.library.setFilters(state[0], state[1], state[2], state[3], state[4], state[5], state[6])
+        }
+    }
+
+    Connections {
+        target: Core.collections
+        function onChanged() {
+            if (root.collectionFilter && !root.activeCollection)
+                root.collectionFilter = ""
+        }
+    }
+
 
     // ── Populated library ────────────────────────────────────────────────────
     Flickable {
@@ -373,10 +415,79 @@ Item {
                     }
 
                     MD.Label {
-                        text: qsTr("%n game(s)", "", Core.library.count)
+                        text: qsTr("%n game(s)", "", root.shownCount)
                         color: MD.Token.color.on_surface_variant
                         typescale: MD.Token.typescale.label_large
                     }
+                }
+
+                AppTextField {
+                    id: librarySearch
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search your library")
+                    Accessible.name: placeholderText
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+
+                    QQC.ComboBox {
+                        id: sourceSelect
+                        width: Math.min(implicitWidth, parent.width)
+                        Accessible.name: qsTr("Source")
+                        model: root.availableSources
+                        textRole: "label"
+                        valueRole: "value"
+                        currentIndex: (void model, Math.max(0, indexOfValue(root.sourceFilter)))
+                        onActivated: root.sourceFilter = currentValue
+                    }
+
+                    QQC.ComboBox {
+                        width: Math.min(implicitWidth, parent.width)
+                        Accessible.name: qsTr("Collection")
+                        model: [{ id: "", name: qsTr("All collections") }].concat(Core.collections.items)
+                        textRole: "name"
+                        valueRole: "id"
+                        currentIndex: (void model, Math.max(0, indexOfValue(root.collectionFilter)))
+                        onActivated: root.collectionFilter = currentValue
+                    }
+
+                    MD.CheckBox { id: favoritesOnly; text: qsTr("Favorites") }
+                    MD.CheckBox { id: updatesOnly; text: qsTr("Updates") }
+
+                    MD.Button {
+                        text: qsTr("Manage collections")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: collectionsDialog.openForGame("")
+                    }
+
+                    MD.Button {
+                        text: qsTr("Import local game")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: page.importGame()
+                    }
+
+                    MD.Button {
+                        visible: root.filtering
+                        text: qsTr("Clear filters")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: {
+                            librarySearch.clear()
+                            root.sourceFilter = ""
+                            root.collectionFilter = ""
+                            favoritesOnly.checked = false
+                            updatesOnly.checked = false
+                        }
+                    }
+                }
+
+                MD.Label {
+                    visible: root.shownCount === 0
+                    Layout.fillWidth: true
+                    text: qsTr("No games match the filters.")
+                    wrapMode: Text.Wrap
+                    color: MD.Token.color.on_surface_variant
                 }
 
                 Item {
@@ -400,18 +511,19 @@ Item {
                     readonly property int cardWidth: Math.max(1, cellW - gap)
                     readonly property int cardHeight: Math.ceil(cardWidth * 4 / 3) + page.metaHeight
                     readonly property int cellH: cardHeight + gap
-                    readonly property int rows: Math.max(
-                        1, Math.ceil(Core.library.count / Math.max(1, columns)))
+                    readonly property int rows: Math.ceil(root.shownCount / Math.max(1, columns))
+                    visible: rows > 0
                     // Full cell rows so GridView never clips the next line.
                     Layout.preferredHeight: rows * cellH
 
                     GridView {
+                        id: libraryGrid
                         // Exact tile width - leftover pixels stay empty on the right.
                         width: gridHost.cellW * gridHost.columns
                         height: parent.height
                         clip: false
                         interactive: false
-                        model: Core.library
+                        model: Core.library.filtered
                         cellWidth: gridHost.cellW
                         cellHeight: gridHost.cellH
                         cacheBuffer: 0
@@ -443,8 +555,14 @@ Item {
         }
     }
 
+    LibraryCollectionsDialog {
+        id: collectionsDialog
+        width: Math.min(540, Math.max(260, page.width - 32))
+    }
+
     LibraryGameActions {
         id: gameActions
+        onManageCollections: function(id) { collectionsDialog.openForGame(id) }
         onOpenDetails: function(id) { page.openGame(id) }
         onRequestUpdate: function(id) {
             if (Core.catalogUpdateHasDlcRisk(id))

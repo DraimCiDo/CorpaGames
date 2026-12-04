@@ -5,6 +5,7 @@
 #include "job_store.h"
 #include "library_store.h"
 #include "library_model.h"
+#include "library_collections.h"
 #include "notification_model.h"
 #include "settings_store.h"
 #include "social_controller.h"
@@ -65,6 +66,7 @@ class CoreController : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(LibraryModel* library READ library CONSTANT)
+    Q_PROPERTY(LibraryCollections* collections READ collections CONSTANT)
     Q_PROPERTY(SourcePluginModel* sources READ sources CONSTANT)
     Q_PROPERTY(CatalogModel* catalog READ catalog CONSTANT)
     Q_PROPERTY(JobModel* jobs READ jobs CONSTANT)
@@ -123,6 +125,7 @@ public:
     static CoreController& instance();
     static void setCrashReporterMode(bool);
 
+    LibraryCollections* collections() { return &m_collections; }
     LibraryModel* library() { return &m_library; }
     SourcePluginModel* sources() { return &m_sources; }
     CatalogModel* catalog() { return &m_catalog; }

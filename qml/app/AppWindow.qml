@@ -533,6 +533,7 @@ MD.ApplicationWindow {
                 visible: opacity > 0
                 enabled: mainPages.pageIndex === 3 && opacity > 0.99
                 onOpenGame: function (id) { root.openGameDetails(id, true) }
+                onOpenLibraryGame: function (id) { root.openGameDetails(id, false) }
                 onOpenSettings: settingsSheet.openFriends()
 
                 Behavior on opacity {

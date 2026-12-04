@@ -182,6 +182,20 @@ bool CoreController::removeStorageLibrary(const QString& libraryId, bool force)
     return m_libraryController && m_libraryController->removeStorageLibrary(libraryId, force);
 }
 
+QString CoreController::importLocalGame()
+{
+    const QString executable = browseGameExecutable();
+    if (executable.isEmpty())
+        return {};
+    const QString id = m_libraryStore.importLocalExecutable(executable);
+    if (id.isEmpty()) {
+        showNotice(QCoreApplication::translate("Core", "Choose a readable game executable."));
+        return {};
+    }
+    syncLibraryFromStore();
+    return id;
+}
+
 int CoreController::scanInstalledGames()
 {
     if (!m_libraryController)

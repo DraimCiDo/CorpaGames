@@ -198,6 +198,7 @@ MD.BottomSheet {
 
             RowLayout {
                 Layout.fillWidth: true
+                visible: root.info.sourceId !== "local-import"
                 spacing: MD.Token.spacing.medium
 
                 ColumnLayout {

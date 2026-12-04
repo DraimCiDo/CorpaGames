@@ -36,6 +36,10 @@ void CoreController::launchGame(const QString& gameId, const QString& optionId)
     const LibraryGame* game = m_libraryStore.gameById(gameId);
     if (!game)
         return;
+    if (game->isLocalImport()) {
+        m_launchController->launchGame(gameId, optionId);
+        return;
+    }
     prepareRuntimeDependenciesForGame(*game, [this, gameId, optionId](bool ready) {
         if (ready && m_launchController)
             m_launchController->launchGame(gameId, optionId);

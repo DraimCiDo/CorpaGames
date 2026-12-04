@@ -22,6 +22,7 @@ public:
     const LibraryGame* gameById(const QString& id) const;
     void upsertGame(const LibraryGame& game);
     void removeGame(const QString& id);
+    QString importLocalExecutable(const QString& path);
 
     void load();
     /** Marks the library dirty; the file is written shortly after (coalesces bursts of changes). */
@@ -33,6 +34,8 @@ signals:
     void gamesChanged();
 
 private:
+    bool write(const QVector<LibraryGame>& games);
+
     QVector<LibraryGame> m_games;
     QTimer m_saveTimer;
     bool m_dirty = false;

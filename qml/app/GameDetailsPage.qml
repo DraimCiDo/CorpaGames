@@ -120,7 +120,8 @@ Item {
         && downloadJob.status === "completed"
         && root.downloadFilesExist
         && !root.installFailed
-    readonly property bool canManageDownload: !root.playable && (
+    readonly property bool localImport: root.info.sourceId === "local-import"
+    readonly property bool canManageDownload: !root.localImport && !root.playable && (
         root.fromCatalog
         || root.inLibrary
         || root.showDownloadProgress
@@ -413,7 +414,7 @@ Item {
     }
 
     function confirmRemove() {
-        Core.removeEntry(root.gameId, true)
+        Core.removeEntry(root.gameId, !root.localImport)
         root.backRequested()
     }
 

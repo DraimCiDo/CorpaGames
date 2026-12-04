@@ -78,6 +78,7 @@
     bool installPluginArachInternal(const QUrl& fileUrl, bool quiet);
 
     LibraryModel m_library;
+    LibraryCollections m_collections;
     SourcePluginModel m_sources;
     CatalogModel m_catalog;
     JobModel m_jobs;

@@ -65,6 +65,8 @@ bool LibraryController::isEntryPlayable(const QString& entryId) const
     // Never call plugin->launchInfo here. QML binds isEntryPlayable / entryDetails on every
     // frame; steamidra launchInfo walks the install tree and repairs Online Fix - UI hangs.
     QString overridePath = game->executableOverride.trimmed();
+    if (game->isLocalImport())
+        return QFileInfo(overridePath).isFile();
     if (!overridePath.isEmpty()
         && isExcludedGameExecutable(QFileInfo(overridePath).fileName())) {
         overridePath.clear();
@@ -135,6 +137,8 @@ bool LibraryController::hasGameExecutableCached(const QString& installPath) cons
 QString LibraryController::computeDefaultExecutable(const LibraryGame& gameRef) const
 {
     const LibraryGame* game = &gameRef;
+    if (game->isLocalImport())
+        return QFileInfo(game->executableOverride).isFile() ? game->executableOverride : QString();
     QString defaultExe;
     if (m_plugins) {
         if (ISourcePlugin* plugin = m_plugins->plugin(game->sourceId)) {
@@ -221,8 +225,10 @@ const LibraryController::FsProbe& LibraryController::fsProbeFor(const QString& e
     FsProbe probe;
     probe.key = key;
     probe.atMs = now;
-    probe.fixInfo = onlineFixOverlayInfo(installPath);
-    probe.steamlessInfo = SteamlessService::installInfo(installPath);
+    if (!game || !game->isLocalImport()) {
+        probe.fixInfo = onlineFixOverlayInfo(installPath);
+        probe.steamlessInfo = SteamlessService::installInfo(installPath);
+    }
     if (game && !game->installPath.isEmpty() && QFileInfo::exists(game->installPath))
         probe.defaultExe = computeDefaultExecutable(*game);
     return *m_fsProbe.insert(entryId, probe);
@@ -346,7 +352,7 @@ QVariantMap LibraryController::entryDetails(const QString& entryId) const
 void LibraryController::setGameAutoUpdate(const QString& entryId, bool enabled)
 {
     const LibraryGame* existing = m_store->gameById(entryId);
-    if (!existing || existing->autoUpdate == enabled)
+    if (!existing || existing->isLocalImport() || existing->autoUpdate == enabled)
         return;
     LibraryGame game = *existing;
     game.autoUpdate = enabled;
@@ -371,7 +377,15 @@ void LibraryController::setGameExecutableOverride(const QString& entryId, const 
     if (!existing)
         return;
     QString cleaned = path.trimmed();
-    if (!cleaned.isEmpty()
+    if (existing->isLocalImport()) {
+        const QFileInfo target(cleaned);
+        if (!target.isFile() || !target.isReadable()) {
+            if (m_hooks.notice)
+                m_hooks.notice(QCoreApplication::translate("Core", "Choose a readable game executable."));
+            return;
+        }
+        cleaned = target.absoluteFilePath();
+    } else if (!cleaned.isEmpty()
         && isExcludedGameExecutable(QFileInfo(cleaned).fileName())) {
         cleaned.clear();
     }
@@ -379,6 +393,8 @@ void LibraryController::setGameExecutableOverride(const QString& entryId, const 
         return;
     LibraryGame game = *existing;
     game.executableOverride = cleaned;
+    if (game.isLocalImport())
+        game.installPath = QFileInfo(cleaned).absolutePath();
     m_store->upsertGame(game);
     sync();
 }
@@ -530,7 +546,7 @@ void LibraryController::removeGame(const QString& gameId, bool deleteFiles)
     const LibraryGame removed = *game;
 
     QStringList pathsToDelete;
-    if (deleteFiles) {
+    if (deleteFiles && !removed.isLocalImport()) {
         const QString libraryId = removed.libraryId.isEmpty() ? m_settings->defaultLibraryId()
                                                                : removed.libraryId;
         const QString gameDir = m_settings->gameDirFor(libraryId, gameId);
@@ -600,6 +616,10 @@ void LibraryController::moveGame(const QString& gameId, const QString& targetLib
     const LibraryGame* existing = m_store->gameById(gameId);
     if (!existing) {
         m_hooks.notice(QCoreApplication::translate("Core", "Game not found"));
+        return;
+    }
+    if (existing->isLocalImport()) {
+        m_hooks.notice(QCoreApplication::translate("Core", "Move imported game files from your file manager."));
         return;
     }
     LibraryGame game = *existing;
@@ -880,7 +900,7 @@ int LibraryController::commitScanCandidates(const QVector<ScanCandidate>& candid
 
     // Stamp known library installs so re-scan keeps only Arachnel-managed folders.
     for (const LibraryGame& game : m_store->games()) {
-        if (game.installPath.isEmpty() || !QFileInfo::exists(game.installPath))
+        if (game.isLocalImport() || game.installPath.isEmpty() || !QFileInfo::exists(game.installPath))
             continue;
         if (!hasInstallMarker(game.installPath))
             writeInstallMarker(game.installPath, game.id, game.sourceId);

@@ -36,7 +36,7 @@ void LibraryPlatformIdentity::refresh(const QString& gameId)
 
     const LibraryGame* game = m_store.gameById(gameId);
     static const QRegularExpression sourceNamespace(QStringLiteral("\\A[a-z][a-z0-9_-]{0,31}\\z"));
-    if (!game || !sourceNamespace.match(game->sourceId).hasMatch()
+    if (!game || game->isLocalImport() || !sourceNamespace.match(game->sourceId).hasMatch()
         || game->id.isEmpty() || game->id.size() > 200
         || game->id == QStringLiteral(".") || game->id == QStringLiteral(".."))
         return;

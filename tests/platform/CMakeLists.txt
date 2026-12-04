@@ -12,6 +12,7 @@ qt_add_executable(library_platform_identity_test
     "${core}/catalog/catalog_types.cpp"
     "${core}/install/install_kind.cpp"
     "${core}/library/library_model.cpp"
+    "${core}/library/library_collections.cpp"
     "${core}/library/library_platform_identity.cpp"
     "${core}/library/library_store.cpp"
 )

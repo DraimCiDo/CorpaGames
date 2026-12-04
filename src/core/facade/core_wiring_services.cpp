@@ -592,10 +592,12 @@ void CoreController::initializeServices()
     connect(m_launchController, &LaunchController::runningGameChanged, this, [this]() {
         if (!m_socialController || !m_launchController)
             return;
-        m_socialController->setLocalPresence(m_launchController->gameRunning(),
-                                             m_launchController->runningGameId(),
-                                             m_launchController->runningGameTitle(),
-                                             m_launchController->runningGameCoverUrl());
+        const auto id = m_launchController->runningGameId();
+        const auto* game = m_libraryStore.gameById(id);
+        const bool share = m_launchController->gameRunning() && (!game || !game->isLocalImport());
+        m_socialController->setLocalPresence(share, share ? id : QString(),
+                                             share ? m_launchController->runningGameTitle() : QString(),
+                                             share ? m_launchController->runningGameCoverUrl() : QString());
     });
     m_appUpdater = new AppUpdater(this);
     m_appUpdater->setIncludePreReleases(m_settings.includeAppPreReleases());

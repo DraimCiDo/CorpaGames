@@ -90,6 +90,12 @@ Item {
     signal openSettings()
     signal addSourceRequested()
 
+    function importGame() {
+        const id = Core.importLocalGame()
+        if (id)
+            openGame(id)
+    }
+
     Component.onCompleted: {
         Core.prefetchCatalogCounts()
     }

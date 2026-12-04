@@ -556,6 +556,12 @@ Item {
                                     autoClose: true
 
                                     MD.MenuItem {
+                                        visible: page.inLibrary
+                                        text: qsTr("Manage collections")
+                                        onTriggered: gameCollections.openForGame(page.gameId)
+                                    }
+
+                                    MD.MenuItem {
                                         text: qsTr("Delete")
                                         icon.name: MD.Token.icon.delete
                                         onTriggered: removeDialog.open()
@@ -576,6 +582,14 @@ Item {
                             typescale: MD.Token.typescale.label_large
                             elide: Text.ElideRight
                             maximumLineCount: 1
+                        }
+
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: page.localImport && !page.playable
+                            text: qsTr("The selected game file is unavailable. Choose its new location in game settings.")
+                            color: MD.Token.color.on_surface_variant
+                            wrapMode: Text.Wrap
                         }
 
                         // Notes about the state the buttons are in.
@@ -785,6 +799,11 @@ Item {
         icon.name: MD.Token.icon.arrow_back
         Accessible.name: qsTr("Back")
         onClicked: page.backRequested()
+    }
+
+    LibraryCollectionsDialog {
+        id: gameCollections
+        width: Math.min(540, Math.max(260, detailsRoot.width - 32))
     }
 
     GameSettingsSheet {
@@ -1028,7 +1047,7 @@ Item {
 
         MD.Label {
             width: removeDialog.width - removeDialog.horizontalPadding * 2
-            text: Messages.gameDeleteWarning
+            text: page.localImport ? qsTr("Remove the library entry and keep the game files.") : Messages.gameDeleteWarning
             wrapMode: Text.WordWrap
             typescale: MD.Token.typescale.body_medium
         }
@@ -1050,7 +1069,7 @@ Item {
                 }
                 MD.Button {
                     mdState.type: MD.Enum.BtFilled
-                    text: qsTr("Delete")
+                    text: page.localImport ? qsTr("Remove") : qsTr("Delete")
                     DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                     onClicked: {
                         removeDialog.close()

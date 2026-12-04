@@ -54,7 +54,7 @@ void LibraryMaintenanceService::pruneBrokenLibraryEntries()
 {
     bool changed = false;
     for (const LibraryGame& game : m_library->games()) {
-        if (!game.installPath.isEmpty() && !QFileInfo::exists(game.installPath)) {
+        if (!game.isLocalImport() && !game.installPath.isEmpty() && !QFileInfo::exists(game.installPath)) {
             m_library->removeGame(game.id);
             changed = true;
         }

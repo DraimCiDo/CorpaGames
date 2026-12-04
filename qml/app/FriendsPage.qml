@@ -8,6 +8,7 @@ Item {
     id: root
 
     signal openGame(string gameId)
+    signal openLibraryGame(string gameId)
     signal openSettings()
 
     property bool showLegacy: false
@@ -37,6 +38,7 @@ Item {
         AccountFriendsPage {
             onOpenSettings: root.openSettings()
             onOpenLegacy: root.showLegacy = true
+            onOpenGame: gameId => root.openLibraryGame(gameId)
         }
     }
 

@@ -701,7 +701,7 @@ void LaunchController::pollRunningGame()
 QVector<GameLaunchOption> LaunchController::availableLaunchOptions(const QString& gameId) const
 {
     const LibraryGame* game = m_library ? m_library->gameById(gameId) : nullptr;
-    if (!game || game->installPath.isEmpty())
+    if (!game || game->installPath.isEmpty() || game->isLocalImport())
         return {};
 
     if (m_plugins) {
@@ -762,6 +762,11 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             m_hooks.notice(QCoreApplication::translate("Core", "Game is not installed yet"));
         return;
     }
+    if (game->isLocalImport() && !QFileInfo(game->executableOverride).isFile()) {
+        if (m_hooks.notice)
+            m_hooks.notice(QCoreApplication::translate("Core", "Choose the imported game's executable in game settings."));
+        return;
+    }
     if (gameRunning() && m_gameId == gameId)
         return;
 
@@ -796,7 +801,8 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
         if (m_library->gameById(gameId) == nullptr)
             return;
         LibraryGame gameCopy = gameCopyBase;
-        if (!gameCopy.installPath.isEmpty()) {
+        const bool managedInstall = !gameCopy.isLocalImport();
+        if (managedInstall && !gameCopy.installPath.isEmpty()) {
             healWindowsInstallLayout(gameCopy.installPath);
             const int unityHealed = healUnityScriptingAssemblies(gameCopy.installPath);
             if (unityHealed > 0) {
@@ -836,7 +842,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                         .arg(gameCopy.executableOverride));
 
         // Default Play pipeline: Steamless (SteamStub) then Online Fix env.
-        if (m_steamless) {
+        if (managedInstall && m_steamless) {
             QString steamlessError;
             const int stripped = m_steamless->ensureUnpacked(gameCopy.installPath, &steamlessError);
             if (stripped > 0) {
@@ -860,18 +866,20 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
         }
 
         LaunchInfo info;
-        if (ISourcePlugin* plugin = m_plugins->plugin(gameCopy.sourceId)) {
-            // Keep SteamFix.ini / stplug lua in sync with library toggles (toggle alone can race).
-            QStringList enabledDlc;
-            enabledDlc.reserve(gameCopy.components.size());
-            for (const InstalledComponent& component : gameCopy.components) {
-                if (component.installed && component.enabled)
-                    enabledDlc.append(component.id);
+        if (managedInstall) {
+            if (ISourcePlugin* plugin = m_plugins->plugin(gameCopy.sourceId)) {
+                // Keep SteamFix.ini / stplug lua in sync with library toggles (toggle alone can race).
+                QStringList enabledDlc;
+                enabledDlc.reserve(gameCopy.components.size());
+                for (const InstalledComponent& component : gameCopy.components) {
+                    if (component.installed && component.enabled)
+                        enabledDlc.append(component.id);
+                }
+                if (!plugin->applySelectedDlc(gameCopy, enabledDlc) && m_hooks.notice) {
+                    m_hooks.notice(QCoreApplication::translate("Core", "Couldn't update DLC unlocks."));
+                }
+                info = plugin->launchInfo(gameCopy);
             }
-            if (!plugin->applySelectedDlc(gameCopy, enabledDlc) && m_hooks.notice) {
-                m_hooks.notice(QCoreApplication::translate("Core", "Couldn't update DLC unlocks."));
-            }
-            info = plugin->launchInfo(gameCopy);
         }
         if (!gameCopy.selectedLaunchOptionId.isEmpty() && (info.executable.isEmpty() || !QFileInfo::exists(info.executable))) {
             const auto opts = availableLaunchOptions(gameCopy.id);
@@ -887,7 +895,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                 }
             }
         }
-        if (info.executable.isEmpty() && gameCopy.executableOverride.isEmpty())
+        if (managedInstall && info.executable.isEmpty() && gameCopy.executableOverride.isEmpty())
             info.executable = findGameExecutableInTree(gameCopy.installPath);
 
         // Refuse steam://rungameid - that needs a Store license. Depot installs
@@ -908,7 +916,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
         }
 
         // Apply installscript.vdf registry entries for Ubisoft, EA, and Steam titles before launch.
-        if (!gameCopy.installPath.isEmpty()) {
+        if (managedInstall && !gameCopy.installPath.isEmpty()) {
             QString protonPrefix;
 #if defined(Q_OS_LINUX)
             if (m_protons)
@@ -917,13 +925,13 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             applyInstallScriptForGame(gameCopy.installPath, protonPrefix);
         }
 
-        if (isUbisoftGame(gameCopy.installPath)) {
+        if (managedInstall && isUbisoftGame(gameCopy.installPath)) {
             if (!info.arguments.contains(QStringLiteral("-uplay_steam_mode")))
                 info.arguments.append(QStringLiteral("-uplay_steam_mode"));
             logLine(QCoreApplication::translate("Core", "Ubisoft game detected - applied launcher-less Steam mode"));
         }
 
-        const OnlineFixOverlayState overlayBefore = detectOnlineFixOverlay(gameCopy.installPath);
+        const auto overlayBefore = managedInstall ? detectOnlineFixOverlay(gameCopy.installPath) : OnlineFixOverlayState{};
         const bool watchOnlineFix = overlayBefore.enabled && !m_onlineFixFallbackUsed;
         WineErrorWatchHints watchHints;
         watchHints.installPath = gameCopy.installPath;
@@ -935,7 +943,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             watchHints.executableName = QFileInfo(exePath).fileName();
         }
         watchHints.fakeSteamAppId = QStringLiteral("480");
-        {
+        if (managedInstall) {
             const QString ov =
                 overlayBefore.overlayDir.isEmpty() ? gameCopy.installPath : overlayBefore.overlayDir;
             const QString onlineFixIni = QDir(ov).filePath(QStringLiteral("OnlineFix.ini"));
@@ -966,13 +974,13 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                     watchHints.fakeSteamAppId = id;
             }
         }
-        {
+        if (managedInstall) {
             QString realAppId = gameCopy.steamAppId.trimmed();
             if (realAppId.isEmpty() && gameCopy.id.startsWith(QStringLiteral("steam-")))
                 realAppId = gameCopy.id.mid(6);
             applyOnlineFixLaunchInfo(gameCopy.installPath, &info, realAppId);
         }
-        {
+        if (managedInstall) {
             const OnlineFixOverlayState overlay = detectOnlineFixOverlay(gameCopy.installPath);
 #if defined(Q_OS_LINUX)
             const bool ofEnabled = overlay.enabled
@@ -1000,7 +1008,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                 }
             }
         }
-        {
+        if (managedInstall) {
             QString provisionExe = gameCopy.executableOverride;
             if (provisionExe.isEmpty())
                 provisionExe = info.executable;
@@ -1011,7 +1019,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                     logLine(provisionSummary);
             }
         }
-        {
+        if (managedInstall) {
             const QVector<GameLaunchOption> launchOpts = availableLaunchOptions(gameCopy.id);
             const VrGameDetection vrDetection =
                 detectVrGame(gameCopy.installPath, info.executable, gameCopy.genres, gameCopy.title,

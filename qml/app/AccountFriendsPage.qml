@@ -9,9 +9,11 @@ Flickable {
 
     signal openSettings()
     signal openLegacy()
+    signal openGame(string gameId)
 
     readonly property var friends: Core.platformFriends
     readonly property bool signedIn: !!Core.account && Core.account.signedIn
+    property int libraryRevision: 0
     readonly property int pageMargin: Appearance.pageMargin
 
     contentWidth: width
@@ -26,6 +28,11 @@ Flickable {
             reportDialog.close()
             chatDialog.close()
         }
+    }
+
+    Connections {
+        target: Core.library
+        function onLibraryChanged() { root.libraryRevision++ }
     }
 
     function openReport(profileId) {
@@ -148,6 +155,11 @@ Flickable {
                     id: entry
                     required property var modelData
                     readonly property string relation: modelData.relation
+                    readonly property string activityEntry: {
+                        void root.libraryRevision
+                        return root.friends.loaded
+                            ? Core.library.entryForPlatformGame(modelData.activity?.game?.id ?? "") : ""
+                    }
 
                     Layout.fillWidth: true
                     spacing: MD.Token.spacing.extra_small
@@ -208,6 +220,13 @@ Flickable {
                             text: qsTr("Open profile")
                             mdState.type: MD.Enum.BtText
                             onClicked: Qt.openUrlExternally(root.friends.profileUrl(entry.modelData.profileId))
+                        }
+
+                        MD.Button {
+                            visible: !!entry.activityEntry
+                            text: qsTr("Open game")
+                            mdState.type: MD.Enum.BtText
+                            onClicked: root.openGame(entry.activityEntry)
                         }
 
                         MD.Button {
