@@ -16,9 +16,15 @@
 
 #include "download_completion_outbox.h"
 #include "library_platform_identity.h"
+#include "platform_account.h"
 #include "social_controller.h"
 
 namespace arachnel::core {
+
+QObject* CoreController::account() const
+{
+    return m_platformAccount;
+}
 
 void CoreController::initializeServices()
 {
@@ -173,8 +179,9 @@ void CoreController::initializeServices()
         return canManualInstallJob(job.id) || canRetryJobInstall(job.id);
     });
     const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    DownloadCompletionOutbox* outbox = nullptr;
     if (!appData.isEmpty()) {
-        auto* outbox = new DownloadCompletionOutbox(QDir(appData).filePath(QStringLiteral("download-events.sqlite")), this);
+        outbox = new DownloadCompletionOutbox(QDir(appData).filePath(QStringLiteral("download-events.sqlite")), this);
         connect(m_jobOrchestrator, &JobOrchestrator::downloadCompleted, outbox, [this, outbox](const QString& jobId) {
             const JobEntry* job = m_jobStore.jobById(jobId);
             if (job && !outbox->record(*job))
@@ -508,6 +515,12 @@ void CoreController::initializeServices()
         connect(m_launchController, &LaunchController::runningGameChanged, platformIdentity,
                 [this, platformIdentity]() { platformIdentity->refresh(m_launchController->runningGameId()); });
     }
+    m_platformAccount = new PlatformAccount({
+        platformApiUrl,
+        QUrl(qEnvironmentVariable("CORPAGAMES_OIDC_AUTHORIZATION_URL")),
+        QUrl(qEnvironmentVariable("CORPAGAMES_OIDC_TOKEN_URL")),
+        qEnvironmentVariable("CORPAGAMES_OIDC_CLIENT_ID"),
+    }, [](const QUrl& url) { return QDesktopServices::openUrl(url); }, outbox, this);
     m_socialController = new SocialController(this);
     connect(m_socialController, &SocialController::noticeRequested, this,
             [this](const QString& message) { showNotice(message); });

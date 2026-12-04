@@ -10,6 +10,7 @@ Flickable {
     property int contentMargin: MD.Token.spacing.large
     property string draftDisplayName: Core.social.displayName
     property string draftRelayUrl: Core.social.relayBaseUrl
+    readonly property var account: Core.account
 
     function saveIdentity() {
         const next = draftDisplayName.trim()
@@ -41,6 +42,37 @@ Flickable {
     SettingsColumn {
         id: body
         margin: root.contentMargin
+
+        SettingsGroup {
+            visible: root.account && root.account.configured
+            title: qsTr("CorpaGames account")
+
+            SettingsRow {
+                iconName: MD.Token.icon.person
+                title: root.account && root.account.signedIn
+                       ? (root.account.displayName || qsTr("Signed in")) : qsTr("Sign in to CorpaGames")
+                subtitle: {
+                    if (!root.account)
+                        return ""
+                    if (root.account.error)
+                        return root.account.error
+                    if (root.account.signedIn)
+                        return root.account.profileId
+                    return root.account.busy ? qsTr("Waiting for sign-in in the browser") : ""
+                }
+
+                MD.Button {
+                    text: !root.account ? "" : root.account.signedIn ? qsTr("Sign out")
+                                                    : root.account.busy ? qsTr("Cancel") : qsTr("Sign in")
+                    onClicked: {
+                        if (root.account.signedIn || root.account.busy)
+                            root.account.signOut()
+                        else
+                            root.account.signIn()
+                    }
+                }
+            }
+        }
 
         SettingsGroup {
             title: qsTr("Identity")

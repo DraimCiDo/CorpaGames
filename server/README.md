@@ -101,14 +101,37 @@ Profile responses are served with `Cache-Control: no-store` so an earlier public
 response is not shared after a privacy change. Internal account IDs and provider
 subjects are absent from the exposed profile JSON.
 
+### Desktop sign-in
+
+Register a public desktop client with the identity provider. Enable Authorization
+Code with PKCE S256 and loopback redirects to `http://127.0.0.1:<port>/oauth/callback`
+with an arbitrary local port. Configure the provider to include the API audience
+and `profile` and `downloads:write` in the access token's scopes. Supply the
+following environment variables before launching CorpaGames:
+
+| Variable | Value |
+| --- | --- |
+| `CORPAGAMES_API_URL` | Platform API base URL |
+| `CORPAGAMES_OIDC_CLIENT_ID` | Registered public desktop client ID |
+| `CORPAGAMES_OIDC_AUTHORIZATION_URL` | Provider authorization endpoint |
+| `CORPAGAMES_OIDC_TOKEN_URL` | Provider token endpoint |
+
+Use HTTPS for remote endpoints. Plain HTTP is accepted only for numeric loopback
+addresses for local tests. **Settings → Friends → CorpaGames account** opens the
+system browser. Once the API confirms the profile, the launcher uploads completed
+base-game download events. An interrupted or unacknowledged batch stays in SQLite
+and is sent again with the same IDs. The access token stays in memory. Signing
+out or closing the launcher ends the local session and keeps the local library
+and pending download events.
+
 ## Download completion delivery
 
 The desktop stores completed base-game downloads in `download-events.sqlite`
 under its application data directory. Each row uses the existing download job UUID
 and a UTC completion time. Update, add-on, cancelled and failed jobs are excluded.
 The outbox keeps the completion UUID after acknowledgement so replaying a local
-completion does not enqueue it again. The desktop currently keeps events locally
-while account sign-in and session-bound delivery are implemented.
+completion does not enqueue it again. The desktop keeps events locally until account sign-in succeeds. Only an HTTP
+204 acknowledgement clears events from the pending batch.
 
 `POST /v1/download-completions` uses the OIDC configuration above and requires
 the `downloads:write` scope. The body contains `events`,

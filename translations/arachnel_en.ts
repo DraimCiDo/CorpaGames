@@ -5253,6 +5253,34 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
+    <message>
+        <source>CorpaGames account</source>
+        <translation>CorpaGames account</translation>
+    </message>
+    <message>
+        <source>Signed in</source>
+        <translation>Signed in</translation>
+    </message>
+    <message>
+        <source>Sign in to CorpaGames</source>
+        <translation>Sign in to CorpaGames</translation>
+    </message>
+    <message>
+        <source>Waiting for sign-in in the browser</source>
+        <translation>Waiting for sign-in in the browser</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Sign out</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Sign in</translation>
+    </message>
 </context>
 <context>
     <name>SettingsHubPage</name>
@@ -6216,6 +6244,49 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <location line="+120"/>
         <source>Friend</source>
         <translation>Friend</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformAccount</name>
+    <message>
+        <source>The sign-in request expired</source>
+        <translation>The sign-in request expired</translation>
+    </message>
+    <message>
+        <source>Could not start the local sign-in callback</source>
+        <translation>Could not start the local sign-in callback</translation>
+    </message>
+    <message>
+        <source>Could not open the sign-in page</source>
+        <translation>Could not open the sign-in page</translation>
+    </message>
+    <message>
+        <source>Invalid sign-in callback</source>
+        <translation>Invalid sign-in callback</translation>
+    </message>
+    <message>
+        <source>Sign-in was cancelled or declined</source>
+        <translation>Sign-in was cancelled or declined</translation>
+    </message>
+    <message>
+        <source>Return to CorpaGames to complete sign-in</source>
+        <translation>Return to CorpaGames to complete sign-in</translation>
+    </message>
+    <message>
+        <source>Could not exchange the sign-in code</source>
+        <translation>Could not exchange the sign-in code</translation>
+    </message>
+    <message>
+        <source>The sign-in provider returned an invalid token</source>
+        <translation>The sign-in provider returned an invalid token</translation>
+    </message>
+    <message>
+        <source>Could not load the CorpaGames profile</source>
+        <translation>Could not load the CorpaGames profile</translation>
+    </message>
+    <message>
+        <source>The CorpaGames session expired. Sign in again.</source>
+        <translation>The CorpaGames session expired. Sign in again.</translation>
     </message>
 </context>
 </TS>

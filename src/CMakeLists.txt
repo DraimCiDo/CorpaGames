@@ -23,6 +23,8 @@ set(ARACHNEL_APP_SOURCES
     src/core/jobs/job_status.cpp
     src/core/jobs/job_store.cpp
     src/core/jobs/download_completion_outbox.cpp
+    src/core/platform/platform_account.cpp
+    src/core/platform/platform_account.h
     src/core/settings/settings_store.cpp
     src/core/settings/settings_store_persistence.cpp
     src/core/library/storage_library.cpp

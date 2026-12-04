@@ -106,6 +106,7 @@
     ProtonManager* m_protonManager = nullptr;
     SteamlessService* m_steamlessService = nullptr;
     SocialController* m_socialController = nullptr;
+    PlatformAccount* m_platformAccount = nullptr;
     AppUpdater* m_appUpdater = nullptr;
     PluginCatalogService* m_pluginCatalog = nullptr;
     bool m_autoUpdatingOfficialPlugins = false;
