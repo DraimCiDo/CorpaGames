@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
 
+export const playTimeSpan = "int8range(play.started_at_ms, play.started_at_ms + play.duration_ms, '[)')";
+
 export type PlayTimeInterval = {
   sessionId: string;
   ordinal: number;
@@ -56,7 +58,7 @@ export async function readPlayTime(pool: Pool, profileId: string) {
   const { rows } = await pool.query<{ gameId: string | null; title: string | null; milliseconds: string }>(`
     WITH intervals AS (
       SELECT COALESCE(game.merged_into, game.id) AS game_id,
-        int8range(play.started_at_ms, play.started_at_ms + play.duration_ms, '[)') AS span
+        ${playTimeSpan} AS span
       FROM play_time_intervals AS play
       JOIN catalog_games AS game ON game.id = play.game_id
       WHERE play.profile_id = $1

@@ -22,7 +22,7 @@ function hashToken(token: string) {
   return createHash('sha256').update(token).digest();
 }
 
-function sessionHash(header: string | undefined) {
+export function nativeSessionHash(header: string | undefined) {
   const token = /^Bearer (cg_[A-Za-z0-9_-]{43})$/i.exec(header ?? '')?.[1];
   return token ? hashToken(token) : null;
 }
@@ -71,7 +71,7 @@ export async function signInNativeAccount(pool: Pool, email: string, password: s
 
 export function createNativeAuthenticator(pool: Pool, fallback?: AccountAuthenticator): AccountAuthenticator {
   return async (header) => {
-    const digest = sessionHash(header);
+    const digest = nativeSessionHash(header);
     if (!digest) return fallback ? fallback(header) : null;
     const { rows } = await pool.query<{ subject: string }>(`SELECT accounts.subject
       FROM account_sessions JOIN accounts ON accounts.id = account_sessions.account_id
@@ -81,7 +81,7 @@ export function createNativeAuthenticator(pool: Pool, fallback?: AccountAuthenti
 }
 
 export async function revokeNativeSession(pool: Pool, header: string | undefined) {
-  const digest = sessionHash(header);
+  const digest = nativeSessionHash(header);
   if (!digest) return false;
   await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [digest]);
   return true;

@@ -5,11 +5,30 @@ import type { ProfilePatch } from './accounts.js';
 import type { AccountAuthenticator, AccountIdentity } from './oidc.js';
 import { playTimeIntervalSchema, playTimeSummarySchema, readPlayTime, recordPlayTime } from './play-time.js';
 import type { PlayTimeInterval } from './play-time.js';
+import { nativeSessionHash } from './native-auth.js';
+import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibility } from './profile-activity.js';
+import type { ActivityVisibility } from './profile-activity.js';
 
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
 const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
-const publicProfileSchema = { type: 'object', required: ['profileId', 'displayName'], properties: publicProfileFields };
+const gameId = { type: 'string', format: 'uuid' };
+const publicProfileSchema = {
+  type: 'object', required: ['profileId', 'displayName'], properties: {
+    ...publicProfileFields,
+    playTimeMilliseconds: { type: 'integer', minimum: 0 },
+    activity: {
+      type: 'object', required: ['online', 'game'], properties: {
+        online: { type: 'boolean' },
+        game: { type: 'object', nullable: true, required: ['id', 'title'], properties: { id: gameId, title: { type: 'string' } } },
+      },
+    },
+  },
+};
+const activityVisibilitySchema = {
+  type: 'object', required: ['sharePlayTime', 'shareLauncherActivity'], additionalProperties: false,
+  properties: { sharePlayTime: { type: 'boolean' }, shareLauncherActivity: { type: 'boolean' } },
+};
 const ownProfileSchema = {
   type: 'object', required: ['profileId', 'displayName', 'visibility'], properties: { ...publicProfileFields, visibility },
 };
@@ -98,6 +117,42 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     }
     return reply.code(204).send();
   }));
+
+  const visibilityResponse = { security: ownProfileResponse.security, response: { 200: activityVisibilitySchema } };
+  app.get('/v1/me/activity-visibility', { schema: visibilityResponse }, (request, reply) =>
+    ownProfile(request, reply, (identity) => readActivityVisibility(pool, identity)));
+  app.put<{ Body: ActivityVisibility }>('/v1/me/activity-visibility', {
+    bodyLimit: 256,
+    schema: { ...visibilityResponse, body: activityVisibilitySchema },
+  }, (request, reply) => ownProfile(request, reply, (identity) =>
+    updateActivityVisibility(pool, identity, request.body)));
+
+  app.put<{ Body: { gameId: string | null } }>('/v1/me/launcher-presence', {
+    bodyLimit: 256,
+    schema: {
+      security: ownProfileResponse.security,
+      body: {
+        type: 'object', required: ['gameId'], additionalProperties: false,
+        properties: { gameId: { ...gameId, nullable: true } },
+      },
+    },
+  }, async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    const digest = nativeSessionHash(request.headers.authorization);
+    if (!digest)
+      return reply.header('www-authenticate', 'Bearer').code(401).send({ status: 'unauthenticated' });
+    return sendProfile(request, reply, async () => {
+      try {
+        if (!await refreshLauncherPresence(pool, digest, request.body.gameId))
+          return reply.header('www-authenticate', 'Bearer').code(401).send({ status: 'unauthenticated' });
+      } catch (error) {
+        if (typeof error === 'object' && error && 'constraint' in error && error.constraint === 'launcher_presence_game_id_fkey')
+          return reply.code(422).send({ status: 'unknown_catalog_game' });
+        throw error;
+      }
+      return reply.code(204).send();
+    });
+  });
 
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
     schema: {

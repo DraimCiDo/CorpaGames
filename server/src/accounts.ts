@@ -1,10 +1,13 @@
 import type { Pool } from 'pg';
 import type { AccountIdentity } from './oidc.js';
+import type { PublicActivity } from './profile-activity.js';
+import { playTimeSpan } from './play-time.js';
 
 export const profileVisibilities = ['public', 'friends', 'private'] as const;
 export type ProfileVisibility = typeof profileVisibilities[number];
-export type PublicProfile = { profileId: string; displayName: string | null };
-export type AccountProfile = PublicProfile & { visibility: ProfileVisibility };
+type Profile = { profileId: string; displayName: string | null };
+export type PublicProfile = Profile & { playTimeMilliseconds?: number; activity?: PublicActivity };
+export type AccountProfile = Profile & { visibility: ProfileVisibility };
 export type ProfilePatch = Partial<Pick<AccountProfile, 'displayName' | 'visibility'>>;
 
 type IdentityKey = Pick<AccountIdentity, 'issuer' | 'subject'>;
@@ -32,7 +35,35 @@ export async function updateOwnProfile(pool: Pool, identity: IdentityKey, patch:
 }
 
 export async function readPublicProfile(pool: Pool, profileId: string): Promise<PublicProfile | null> {
-  const { rows } = await pool.query<PublicProfile>(`SELECT profile_id AS "profileId", display_name AS "displayName"
-    FROM accounts WHERE profile_id = $1 AND visibility = 'public'`, [profileId]);
-  return rows[0] ?? null;
+  const { rows } = await pool.query<Profile & { playTimeMilliseconds: string | null; activity: PublicActivity | null }>(`
+    SELECT account.profile_id AS "profileId", account.display_name AS "displayName",
+      CASE WHEN account.share_play_time THEN (
+        SELECT COALESCE(sum(upper(part) - lower(part)), 0)::text
+        FROM unnest((
+          SELECT range_agg(${playTimeSpan})
+          FROM play_time_intervals AS play WHERE play.profile_id = account.profile_id
+        )) AS part
+      ) END AS "playTimeMilliseconds",
+      CASE WHEN account.share_launcher_activity THEN (
+        SELECT jsonb_build_object('online', count(*) > 0, 'game', (
+          array_agg(jsonb_build_object('id', game.id, 'title', game.title)
+            ORDER BY presence.updated_at DESC, game.id) FILTER (WHERE game.id IS NOT NULL)
+        )[1])
+        FROM account_sessions AS session
+        JOIN launcher_presence AS presence ON presence.session_hash = session.token_hash
+        LEFT JOIN catalog_games AS original ON original.id = presence.game_id
+        LEFT JOIN catalog_games AS game ON game.id = COALESCE(original.merged_into, original.id)
+        WHERE session.account_id = account.id AND session.expires_at > now()
+          AND presence.updated_at > now() - interval '90 seconds'
+      ) END AS activity
+    FROM accounts AS account WHERE account.profile_id = $1 AND account.visibility = 'public'
+  `, [profileId]);
+  const profile = rows[0];
+  if (!profile) return null;
+  const { playTimeMilliseconds, activity, ...base } = profile;
+  return {
+    ...base,
+    ...(playTimeMilliseconds === null ? {} : { playTimeMilliseconds: Number(playTimeMilliseconds) }),
+    ...(activity === null ? {} : { activity }),
+  };
 }
