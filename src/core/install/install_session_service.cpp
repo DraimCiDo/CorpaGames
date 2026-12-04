@@ -1,6 +1,7 @@
 #include "install_session_service.h"
 
 #include "install_analyzer.h"
+#include "catalog_patch.h"
 #include "install_replacement.h"
 #include "job_model.h"
 #include "job_orchestrator.h"
@@ -62,6 +63,18 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
     ctx.uploadDate = entry.uploadDate;
     ctx.version = entry.version;
     ctx.steamAppId = entry.steamAppId;
+    if (const auto patch = catalogPatch(QUrl(ctx.magnetUri))) {
+        if (!managedReplacement || existing->sourceId != sourceId || existing->version != patch->baseVersion
+            || ctx.version != patch->targetVersion) {
+            const QString error = QCoreApplication::translate("Core", "This patch requires a different base version");
+            if (!jobId.isEmpty())
+                m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                               QStringLiteral("Install failed: %1").arg(error));
+            clearSession(entry.id);
+            m_hooks.showNotice(error, true);
+            return;
+        }
+    }
     m_hooks.fillProtonInstallFields(
         ctx.entryId, m_settings->resolvedProtonId(QString(), *m_protonManager),
         &ctx.protonExecutable, &ctx.compatDataPath, &ctx.steamCompatClientPath);
@@ -120,6 +133,9 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
             const auto published = publishedPortableReplacement(targetPath, receipt);
             const bool awaitingCommit = published.value_or(false);
             const QFileInfo installedPath(result.installPath);
+            const QString alternatePath = externalReplacementPath(targetPath, receipt);
+            const bool installedSeparately = !alternatePath.isEmpty() && !installedPath.isSymLink()
+                && !installedPath.isJunction() && installedPath.absoluteFilePath() == alternatePath;
             QString error = result.error;
             bool installed = false;
             if (result.success && !published) {
@@ -127,7 +143,7 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
             } else if (result.success && installedPath.isDir()
                        && (!awaitingCommit || installedPath.canonicalFilePath() == QFileInfo(targetPath).canonicalFilePath())) {
                 installed = commitInstalledCatalogGame(entry, sourceId, savePath, libId, result.installPath,
-                                                       detectedKind, awaitingCommit ? receipt : QString());
+                                                       detectedKind, awaitingCommit || installedSeparately ? receipt : QString());
                 if (!installed)
                     error = QCoreApplication::translate("Core", "Could not save the game library");
             } else if (result.success) {
@@ -146,7 +162,8 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
                                        .arg(entry.title, error),
                                    true);
                 if (!jobId.isEmpty()) {
-                    if (const JobEntry* job = m_jobStore->jobById(jobId))
+                    if (const JobEntry* job = m_jobStore->jobById(jobId);
+                        job && !catalogPatch(QUrl(job->magnetUri)))
                         m_hooks.offerManualInstall(*job);
                 }
                 return;

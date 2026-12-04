@@ -1,5 +1,6 @@
 #include "archive_installer.h"
 
+#include "catalog_patch.h"
 #include "file_utils.h"
 #include "install_heuristics.h"
 #include "install_replacement.h"
@@ -12,10 +13,12 @@
 #include <QProcess>
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <QStorageInfo>
 #include <QTemporaryDir>
 #include <QSet>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 
 namespace freetp {
@@ -287,7 +290,125 @@ bool extractDownloadArchives(const QFileInfo& download, const QString& destDir, 
     return true;
 }
 
+bool patchTree(const QDir& root, const QDir* destination, qint64& bytes)
+{
+    QDirIterator entries(root.path(), QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+                         QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
+        entries.next();
+        const auto info = entries.fileInfo();
+        const QString relative = root.relativeFilePath(info.filePath());
+        if (info.isSymLink() || info.isJunction() || !arachnel::core::patchRelativePath(relative))
+            return false;
+        if (info.isDir()) {
+            if (destination && !destination->mkpath(relative))
+                return false;
+        } else {
+            if (!info.isFile() || info.size() > std::numeric_limits<qint64>::max() - bytes)
+                return false;
+            bytes += info.size();
+            if (destination) {
+                const QString path = destination->filePath(relative);
+                if (!destination->mkpath(QFileInfo(path).absolutePath())
+                    || (QFileInfo::exists(path) && !QFile::remove(path)) || !QFile::copy(info.filePath(), path))
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool listPatchArchive(const QString& sevenZip, const QString& archive, qint64& bytes)
+{
+    QProcess process;
+    process.setProgram(sevenZip);
+    process.setArguments({QStringLiteral("l"), QStringLiteral("-slt"), QStringLiteral("-ba"),
+                          QStringLiteral("-sccUTF-8"), QStringLiteral("--"), archive});
+    if (!runProcess(process, 60000, nullptr))
+        return false;
+    const auto lines = QString::fromUtf8(process.readAllStandardOutput()).split(u'\n');
+    bool hasPath = false;
+    static const QRegularExpression specialType(QStringLiteral("(?:^|\\s)[lbcpDs][rwxstST-]{9}(?:$|\\s)"));
+    for (QString line : lines) {
+        if (line.endsWith(u'\r'))
+            line.chop(1);
+        if (line.startsWith(QLatin1String("Path = "))) {
+            QString path = line.sliced(7);
+#ifdef Q_OS_WIN
+            path = QDir::fromNativeSeparators(path);
+#endif
+            if (!arachnel::core::patchRelativePath(path))
+                return false;
+            hasPath = true;
+        } else if (line.startsWith(QLatin1String("Size = "))) {
+            bool ok = false;
+            const qint64 size = line.sliced(7).toLongLong(&ok);
+            if (!ok || size < 0 || size > std::numeric_limits<qint64>::max() - bytes)
+                return false;
+            bytes += size;
+        } else if (line.startsWith(QLatin1String("Symbolic Link = ")) || line.startsWith(QLatin1String("Hard Link = "))
+                   || (line.startsWith(QLatin1String("Attributes = ")) && specialType.match(line.sliced(13)).hasMatch())) {
+            return false;
+        }
+    }
+    return hasPath;
+}
+
 } // namespace
+
+QString installCatalogPatch(const QString& downloadPath, const QString& targetPath,
+                            const QString& offerUrl, const QString& receipt, QString* errorOut)
+{
+    using namespace arachnel::core;
+    const auto fail = [&](const char* reason) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", reason);
+        return QString();
+    };
+    const QUrl url(offerUrl);
+    const auto patch = catalogPatch(url);
+    const auto file = catalogDownloadFile(url);
+    const QFileInfo target(targetPath);
+    if (!patch || !file || !target.isDir() || target.isSymLink() || target.isJunction()
+        || !patchBaseMatches(targetPath, *patch))
+        return fail(QT_TRANSLATE_NOOP("Core", "This patch requires a different base version"));
+    const QFileInfo download(downloadPath);
+    const QFileInfo archive(download.isDir() ? QDir(downloadPath).filePath(file->name) : downloadPath);
+    if (archive.fileName() != file->name || archive.size() != file->size
+        || !patchFileMatches(archive.filePath(), file->sha256))
+        return fail(QT_TRANSLATE_NOOP("Core", "The patch archive failed verification"));
+
+    qint64 baseBytes = 0;
+    qint64 overlayBytes = 0;
+    const QDir base(targetPath);
+    const QString sevenZip = find7zExecutable();
+    if (sevenZip.isEmpty() || !listPatchArchive(sevenZip, archive.absoluteFilePath(), overlayBytes)
+        || !patchTree(base, nullptr, baseBytes))
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare the patch files"));
+    const QStorageInfo storage(target.absolutePath());
+    if (overlayBytes > (std::numeric_limits<qint64>::max() - baseBytes) / 2
+        || (storage.isReady() && storage.bytesAvailable() >= 0 && storage.bytesAvailable() < baseBytes + 2 * overlayBytes))
+        return fail(QT_TRANSLATE_NOOP("Core", "Not enough disk space to apply the patch"));
+
+    QTemporaryDir stage(target.absolutePath() + QStringLiteral("/.corpagames-patch-XXXXXX"));
+    if (!stage.isValid())
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare installation directory"));
+    const QDir patched(stage.filePath(QStringLiteral("game")));
+    const QDir overlay(stage.filePath(QStringLiteral("overlay")));
+    qint64 copiedBytes = 0;
+    if (!QDir().mkpath(patched.path()) || !patchTree(base, &patched, copiedBytes)
+        || !patchBaseMatches(patched.path(), *patch))
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare the patch files"));
+    if (!extractWith7z(sevenZip, archive.absoluteFilePath(), overlay.path(), errorOut))
+        return {};
+    copiedBytes = 0;
+    if (!patchTree(overlay, &patched, copiedBytes) || copiedBytes == 0
+        || findGameExecutable(patched.path()).isEmpty())
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare the patch files"));
+    if (!publishPortableReplacement(patched.path(), targetPath, errorOut, receipt))
+        return {};
+    return target.absoluteFilePath();
+}
 
 bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPath,
                               QString* errorOut)
@@ -336,7 +457,7 @@ bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPa
 
 QString installFromArchiveOrPortable(const QString& downloadPath, const QString& targetPath,
                                      QString* errorOut, const arachnel::core::WindowsRunEnv& env,
-                                     const QString& replacementReceipt)
+                                     const QString& replacementReceipt, const QString& innoTarget)
 {
     const QFileInfo download(downloadPath);
     const QFileInfo target(QDir::cleanPath(targetPath));
@@ -376,8 +497,12 @@ QString installFromArchiveOrPortable(const QString& downloadPath, const QString&
                     *errorOut = QCoreApplication::translate("Core", "This installer requires manual installation");
                 return {};
             }
-            const QString installed = installInnoSetup(setup, targetPath, errorOut, env);
-            return installed.isEmpty() ? QString() : QDir(targetPath).absolutePath();
+            const QString installerTarget = innoTarget.isEmpty() ? targetPath : innoTarget;
+            const QString installed = installInnoSetup(setup, installerTarget, errorOut, env, replacementReceipt);
+            if (installed.isEmpty())
+                return {};
+            const QString isolated = arachnel::core::externalReplacementPath(installerTarget, replacementReceipt);
+            return installed == isolated ? installed : QDir(installerTarget).absolutePath();
         }
         const QString exe = download.isDir() ? findGameExecutable(downloadPath) : QString();
         if (exe.isEmpty()) {

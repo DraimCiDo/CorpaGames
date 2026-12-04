@@ -11,6 +11,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -231,6 +233,75 @@ QString LibraryStore::importLocalExecutable(const QString& path)
     m_saveTimer.stop();
     emit gamesChanged();
     return id;
+}
+
+int LibraryStore::importSteamLibraries(const QStringList& libraries)
+{
+    auto next = m_games;
+    QSet<QString> ownedPaths;
+    QSet<QString> ownedIds;
+    for (const auto& game : std::as_const(m_games)) {
+        ownedIds.insert(game.id);
+        if (!game.installPath.isEmpty())
+            ownedPaths.insert(QDir(game.installPath).canonicalPath());
+    }
+    static const QRegularExpression field(QStringLiteral(R"acf(^\s*"(appid|name|installdir|StateFlags)"[ \t]+"([^"\r\n]*)")acf"),
+                                           QRegularExpression::MultilineOption);
+    int added = 0;
+    for (const auto& library : libraries) {
+        const QDir steamApps(QDir(library).filePath(QStringLiteral("steamapps")));
+        const QDir common(steamApps.filePath(QStringLiteral("common")));
+        const QString root = common.canonicalPath();
+        if (root.isEmpty())
+            continue;
+        const auto manifests = steamApps.entryList({QStringLiteral("appmanifest_*.acf")}, QDir::Files | QDir::NoSymLinks);
+        for (const auto& name : manifests) {
+            QFile manifest(steamApps.filePath(name));
+            if (!manifest.open(QIODevice::ReadOnly))
+                continue;
+            QHash<QString, QString> values;
+            auto fields = field.globalMatch(QString::fromUtf8(manifest.readAll()));
+            while (fields.hasNext()) {
+                const auto match = fields.next();
+                values.insert(match.captured(1), match.captured(2));
+            }
+            const QString appId = values.value(QStringLiteral("appid"));
+            const QString title = values.value(QStringLiteral("name")).trimmed();
+            const QString directory = values.value(QStringLiteral("installdir"));
+            bool validAppId = false;
+            const uint numericId = appId.toUInt(&validAppId);
+            if (!validAppId || !numericId || appId != QString::number(numericId)
+                || name != QStringLiteral("appmanifest_%1.acf").arg(appId) || title.isEmpty() || directory.isEmpty()
+                || directory.contains(u'/') || directory.contains(u'\\') || directory == "." || directory == ".."
+                || (values.value(QStringLiteral("StateFlags")).toUInt() & 4) == 0)
+                continue;
+            const QFileInfo target(common.filePath(directory));
+            const QString path = target.canonicalFilePath();
+            const QString id = QStringLiteral("steam-import-") + appId;
+            if (!target.isDir() || path != QDir(root).filePath(directory) || ownedPaths.contains(path)
+                || ownedIds.contains(id))
+                continue;
+            LibraryGame game;
+            game.id = id;
+            game.title = title;
+            game.sourceId = QStringLiteral("steam-import");
+            game.sourceName = QStringLiteral("Steam");
+            game.steamAppId = appId;
+            game.installPath = path;
+            game.autoUpdate = false;
+            next.append(std::move(game));
+            ownedPaths.insert(path);
+            ownedIds.insert(id);
+            ++added;
+        }
+    }
+    if (added == 0 || !write(next, m_portableReplacementReceipts))
+        return 0;
+    m_games = std::move(next);
+    m_dirty = false;
+    m_saveTimer.stop();
+    emit gamesChanged();
+    return added;
 }
 
 void LibraryStore::removeGame(const QString& id)

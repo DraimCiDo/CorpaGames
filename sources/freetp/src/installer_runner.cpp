@@ -1,4 +1,5 @@
 #include "installer_runner.h"
+#include "install_replacement.h"
 
 #include "archive_installer.h"
 
@@ -499,7 +500,7 @@ bool isInnoSetupExecutable(const QString& setupPath)
 }
 
 static QString installInnoIntoTarget(const QString& setupPath, const QString& targetPath, QString* errorOut,
-                                     const arachnel::core::WindowsRunEnv& env)
+                                     const arachnel::core::WindowsRunEnv& env, bool recoverMisplaced = true)
 {
     if (!QDir().mkpath(targetPath)) {
         if (errorOut)
@@ -520,7 +521,7 @@ static QString installInnoIntoTarget(const QString& setupPath, const QString& ta
     if (!runInnoInstaller(setupPath, args, kInnoInstallTimeoutMs, logPath, errorOut, env)) {
         // Even on process failure, FreeTP may have unpacked into Steam\common.
         QString recoverError;
-        if (!recoverMisplacedInnoInstall(targetPath, logPath, &recoverError).isEmpty()
+        if (recoverMisplaced && !recoverMisplacedInnoInstall(targetPath, logPath, &recoverError).isEmpty()
             && !waitForGameExecutable(targetPath).isEmpty()) {
             return QDir(targetPath).absolutePath();
         }
@@ -535,7 +536,7 @@ static QString installInnoIntoTarget(const QString& setupPath, const QString& ta
     QString exe = waitForGameExecutable(targetPath);
     if (exe.isEmpty()) {
         QString recoverError;
-        if (recoverMisplacedInnoInstall(targetPath, logPath, &recoverError).isEmpty()) {
+        if (!recoverMisplaced || recoverMisplacedInnoInstall(targetPath, logPath, &recoverError).isEmpty()) {
             if (errorOut) {
                 const QString logTail = tailOfInstallLog(logPath);
                 *errorOut = QStringLiteral("Игра не найдена после установки Inno Setup");
@@ -558,7 +559,7 @@ static QString installInnoIntoTarget(const QString& setupPath, const QString& ta
 }
 
 QString installInnoSetup(const QString& setupPath, const QString& targetPath, QString* errorOut,
-                         const arachnel::core::WindowsRunEnv& env)
+                         const arachnel::core::WindowsRunEnv& env, const QString& receipt)
 {
     const QFileInfo setup(setupPath);
     const QFileInfo target(QDir::cleanPath(targetPath));
@@ -575,6 +576,18 @@ QString installInnoSetup(const QString& setupPath, const QString& targetPath, QS
         if (errorOut)
             *errorOut = QCoreApplication::translate("Core", "Choose separate download and installation directories");
         return {};
+    }
+
+    if (!receipt.isEmpty() && target.exists()) {
+        const QString replacement = arachnel::core::externalReplacementPath(targetPath, receipt);
+        if (replacement.isEmpty() || !QDir().mkdir(replacement)) {
+            if (errorOut)
+                *errorOut = QCoreApplication::translate("Core", "Could not prepare installation directory");
+            return {};
+        }
+        // The installer can outlive the launcher. Keep its destination separate and stable.
+        return installInnoIntoTarget(setup.absoluteFilePath(), replacement, errorOut, env, false).isEmpty()
+            ? QString() : replacement;
     }
 
     QTemporaryDir backup(target.absolutePath() + QStringLiteral("/.corpagames-inno-XXXXXX"));

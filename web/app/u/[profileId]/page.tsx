@@ -21,11 +21,13 @@ export default async function ProfilePage({ params }: Params) {
   if (response.status === 404) notFound();
   if (!response.ok) return <section className="surface"><h1>Профиль</h1><p role="alert">Сервер профилей временно недоступен.</p></section>;
   const profile = await response.json() as PublicProfile;
+  const game = profile.activity?.game;
+  const gameUrl = game && profileIdPattern.test(game.id) ? `arachnel://game/${game.id.toLowerCase()}` : null;
   return <section className="surface account">
     <h1>{profile.displayName || 'Профиль игрока'}</h1>
     {profile.activity && <>
       <p className="profile-activity">
-        {profile.activity.game ? <>Сейчас играет <strong>{profile.activity.game.title}</strong></>
+        {game ? <>Сейчас играет <strong>{gameUrl ? <a href={gameUrl}>{game.title}</a> : game.title}</strong></>
           : profile.activity.online ? 'В сети' : 'Не в сети'}
       </p>
       <ActivityRefresh />

@@ -1,6 +1,7 @@
 #include "core_controller_impl.h"
 
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -33,9 +34,26 @@ void CoreController::launchGame(const QString& gameId, const QString& optionId)
 {
     if (!m_launchController || m_runtimeSetupInProgress)
         return;
+    for (const JobEntry& job : m_jobStore.jobs()) {
+        if (job.kind == JobKind::Update && job.entryId == gameId && job.parentEntryId.isEmpty()
+            && job.status == QStringLiteral("installing")) {
+            showNotice(QCoreApplication::translate("Core", "Wait for the game update to finish"));
+            return;
+        }
+    }
     const LibraryGame* game = m_libraryStore.gameById(gameId);
     if (!game)
         return;
+    if (game->isSteamImport()) {
+        bool ok = false;
+        const uint appId = game->steamAppId.toUInt(&ok);
+        if (ok && appId && QFileInfo(game->installPath).isDir()
+            && QDesktopServices::openUrl(QUrl(QStringLiteral("steam://rungameid/%1").arg(appId))))
+            touchLastPlayed(gameId);
+        else
+            showNotice(QCoreApplication::translate("Core", "Could not open this game in Steam"));
+        return;
+    }
     if (game->isLocalImport()) {
         m_launchController->launchGame(gameId, optionId);
         return;

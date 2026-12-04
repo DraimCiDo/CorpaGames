@@ -196,6 +196,18 @@ QString CoreController::importLocalGame()
     return id;
 }
 
+void CoreController::importSteamGames()
+{
+    const int added = m_protonManager
+        ? m_libraryStore.importSteamLibraries(m_protonManager->installedSteamLibraries()) : 0;
+    if (added > 0) {
+        syncLibraryFromStore();
+        showNotice(QCoreApplication::translate("Core", "Imported %1 game(s) from Steam").arg(added));
+    } else {
+        showNotice(QCoreApplication::translate("Core", "No new Steam games found"));
+    }
+}
+
 int CoreController::scanInstalledGames()
 {
     if (!m_libraryController)

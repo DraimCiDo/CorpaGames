@@ -1,4 +1,5 @@
 #include "install_session_service.h"
+#include "catalog_patch.h"
 
 #include "file_utils.h"
 #include "install_heuristics.h"
@@ -228,8 +229,11 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
     game.installKind = installKind;
     if (!catalog.uploadDate.isEmpty())
         game.uploadDate = catalog.uploadDate;
-    if (!catalog.magnetUris.isEmpty())
-        game.magnetUri = catalog.magnetUris.value(0);
+    if (!catalog.magnetUris.isEmpty()) {
+        const auto urls = catalogPatch(QUrl(catalog.magnetUris.first())) && fresh && fresh->version == catalog.version
+            ? fullDistributionUrls(fresh->magnetUris) : fullDistributionUrls(catalog.magnetUris);
+        game.magnetUri = urls.value(0);
+    }
     game.downloadPath = savePath;
     game.libraryId = libId;
     game.hasUpdate = false;

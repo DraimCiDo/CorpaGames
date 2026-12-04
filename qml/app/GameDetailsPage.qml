@@ -120,7 +120,7 @@ Item {
         && downloadJob.status === "completed"
         && root.downloadFilesExist
         && !root.installFailed
-    readonly property bool localImport: root.info.sourceId === "local-import"
+    readonly property bool localImport: root.info.sourceId === "local-import" || root.info.sourceId === "steam-import"
     readonly property bool canManageDownload: !root.localImport && !root.playable && (
         root.fromCatalog
         || root.inLibrary

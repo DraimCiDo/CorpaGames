@@ -16,7 +16,7 @@ Item {
     signal openDetails(string gameId)
     signal requestUpdate(string gameId)
     signal manageCollections(string gameId)
-    readonly property bool imported: game.sourceId === "local-import"
+    readonly property bool imported: game.sourceId === "local-import" || game.sourceId === "steam-import"
 
     function openForGame(id, position) {
         gameId = id

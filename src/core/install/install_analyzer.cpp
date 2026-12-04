@@ -1,4 +1,5 @@
 #include "install_analyzer.h"
+#include "catalog_patch.h"
 
 #include "install_heuristics.h"
 #include "plugin_host.h"
@@ -126,6 +127,17 @@ InstallPlan InstallAnalyzer::pickBestPlan(const QVector<Candidate>& candidates,
 
 InstallPlan InstallAnalyzer::resolveDownload(const InstallContext& ctx) const
 {
+    if (catalogPatch(QUrl(ctx.magnetUri))) {
+        auto* plugin = m_pluginHost ? m_pluginHost->plugin(ctx.sourceId) : nullptr;
+        if (!plugin || !plugin->capabilities().contains(catalogPatchCapability))
+            return {};
+        InstallPlan plan;
+        plan.installerPlugin = plugin;
+        plan.installerPluginId = ctx.sourceId;
+        plan.analysis.kind = InstallKind::PortableArchive;
+        plan.analysis.canInstall = true;
+        return plan;
+    }
     const QVector<Candidate> candidates = collectDownloadCandidates(ctx);
     const InstallAnalysis fallback = analyzeDownloadPath(ctx.downloadPath);
     return pickBestPlan(candidates, fallback, ctx.sourceId);

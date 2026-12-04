@@ -1,6 +1,7 @@
 #include "catalog_process_cache.h"
 #include "igruha_plugin.h"
 #include "catalog_parser.h"
+#include "catalog_patch.h"
 #include "catalog_update_policy.h"
 #include "install_heuristics.h"
 #include "install_replacement.h"
@@ -58,7 +59,8 @@ QStringList IgruhaPlugin::capabilities() const
 {
     return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
             QStringLiteral("launch"), QStringLiteral("background_catalog"),
-            QStringLiteral("resolve_download"), QString(portableUpdateCapability)};
+            QStringLiteral("resolve_download"), QString(portableUpdateCapability),
+            QString(catalogPatchCapability)};
 }
 QVector<CatalogEntry> IgruhaPlugin::catalog() const
 {
@@ -85,6 +87,9 @@ std::optional<CatalogEntry> IgruhaPlugin::entryById(const QString& entryId) cons
 }
 InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
 {
+    if (catalogPatch(QUrl(ctx.magnetUri)))
+        return m_backend.installFromDownload(ctx);
+
     InstallResult result;
     const QFileInfo target(ctx.targetPath);
     if (ctx.targetPath.isEmpty() || target.fileName().isEmpty()
@@ -139,7 +144,9 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
         prepared.downloadPath = imageRoot;
         prepared.installKind = setup.isEmpty() ? InstallKind::PortableArchive : InstallKind::Installer;
     }
-    result = m_backend.installFromDownload(prepared);
+    const QString receipt = portableUpdateReceipt(ctx.installMode);
+    const bool replacing = !receipt.isEmpty() && target.isDir();
+    result = m_backend.installFromDownloadAt(prepared, replacing ? ctx.targetPath : QString());
     if (!result.success)
         return result;
     if (!imageRoot.isEmpty()) {
@@ -159,8 +166,9 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
         result.error = QCoreApplication::translate("Core", "Game executable not found after installation");
         return result;
     }
-    if (!publishPortableReplacement(result.installPath, ctx.targetPath, &result.error,
-                                    portableUpdateReceipt(ctx.installMode))) {
+    if (replacing && result.installPath == externalReplacementPath(ctx.targetPath, receipt))
+        return result;
+    if (!publishPortableReplacement(result.installPath, ctx.targetPath, &result.error, receipt)) {
         result.success = false;
         return result;
     }

@@ -1,9 +1,13 @@
 #include "plugin_interface.h"
 #include "archive_installer.h"
+#include "catalog_parser.h"
+#include "catalog_patch.h"
 #include "install_heuristics.h"
 #include "install_replacement.h"
 #include "installer_runner.h"
+#include "plugin_catalog_json.h"
 #include <QCoreApplication>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -78,6 +82,74 @@ QString sevenZipExecutable()
     const QString sevenZip = QStandardPaths::findExecutable("7zz");
     return sevenZip.isEmpty() ? QStandardPaths::findExecutable("7z") : sevenZip;
 }
+bool checkCatalogPatch(ISourcePlugin& plugin, const QString& root)
+{
+    const QString target = root + "/patch-target";
+    const QString payload = root + "/patch-files";
+    const QString archive = root + "/update.zip";
+    if (!write(target + "/Game.exe", "MZ-old") || !write(target + "/.saves/state.dat", "save")
+        || !write(payload + "/Game.exe", "MZ-new"))
+        return false;
+    QProcess pack;
+    pack.setWorkingDirectory(payload);
+    pack.start(sevenZipExecutable(), {"a", "-tzip", archive, "Game.exe"});
+    if (!pack.waitForFinished(10000) || pack.exitStatus() != QProcess::NormalExit || pack.exitCode() != 0)
+        return false;
+    QFile package(archive);
+    QCryptographicHash sha(QCryptographicHash::Sha256);
+    if (!package.open(QIODevice::ReadOnly) || !sha.addData(&package))
+        return false;
+    const qint64 size = package.size();
+    package.close();
+    const QJsonObject download{{"url", "https://example.test/patch"}, {"name", "update.zip"},
+                               {"size", size}, {"sha256", QString::fromLatin1(sha.result().toHex())}};
+    const auto baseHash = QCryptographicHash::hash("MZ-old", QCryptographicHash::Sha256).toHex();
+    const QJsonObject patch{{"baseVersion", "1"}, {"baseFile", "Game.exe"},
+                            {"baseSha256", QString::fromLatin1(baseHash)},
+                            {"downloadFiles", QJsonArray{download}}};
+    const QString full = QStringLiteral("https://example.test/full.zip");
+    const QJsonObject row{{"id", "patch-test"}, {"title", "Patch Test"}, {"version", "2"},
+                          {"uris", QJsonArray{full}}, {"patches", QJsonArray{patch}}};
+    const auto feed = QJsonDocument(QJsonObject{{"entries", QJsonArray{row}}}).toJson(QJsonDocument::Compact);
+    const auto rows = parseCatalogFeed(feed, QStringLiteral("igruha"));
+    const auto roundTrip = parsePluginCatalogJson(serializePluginCatalogJson(rows), QStringLiteral("igruha"));
+    if (roundTrip.size() != 1)
+        return false;
+    const QStringList urls = roundTrip.first().magnetUris;
+    if (urls.size() != 2 || updateDistributionUrls(urls, "2", "3", target) != QStringList{full}
+        || updateDistributionUrls(urls, "1", "2", target) != QStringList{urls.last()})
+        return false;
+    InstallContext ctx;
+    ctx.targetPath = target;
+    ctx.downloadPath = archive;
+    ctx.magnetUri = urls.last();
+    ctx.installMode = portableUpdateMode(QUuid::createUuid().toString(QUuid::Id128));
+    if (!write(target + "/Game.exe", "MZ-wrong") || plugin.installFromDownload(ctx).success
+        || updateDistributionUrls(urls, "1", "2", target) != QStringList{full}
+        || !write(target + "/Game.exe", "MZ-old"))
+        return false;
+    if (!package.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray original = package.readAll();
+    package.close();
+    QByteArray invalid = original;
+    invalid[0] = 'Z';
+    if (!write(archive, invalid) || plugin.installFromDownload(ctx).success
+        || !patchFileMatches(target + "/Game.exe", QByteArray::fromHex(baseHash))
+        || !write(archive, original))
+        return false;
+    const auto installed = plugin.installFromDownload(ctx);
+    const QString receipt = portableUpdateReceipt(ctx.installMode);
+    if (!installed.success) {
+        qWarning().noquote() << installed.error;
+        return false;
+    }
+    return publishedPortableReplacement(target, receipt) == true
+        && patchFileMatches(target + "/Game.exe", QCryptographicHash::hash("MZ-new", QCryptographicHash::Sha256))
+        && QFileInfo::exists(target + "/.saves/state.dat")
+        && recoverPortableReplacement(target, nullptr, receipt);
+}
+
 bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
 {
     const auto download = root + "/split-download";
@@ -188,8 +260,18 @@ printf MZ > "$destination/New.exe"
 #endif
     QString error;
     if (!freetp::installInnoSetup(installer, target, &error, environment).isEmpty()
+        || !QFileInfo::exists(target + "/Old.exe") || QFileInfo::exists(target + "/New.exe"))
+        return false;
+    const QString failedReceipt = QUuid::createUuid().toString(QUuid::Id128);
+    if (!freetp::installInnoSetup(installer, target, &error, environment, failedReceipt).isEmpty()
         || !QFileInfo::exists(target + "/Old.exe") || QFileInfo::exists(target + "/New.exe")
         || !QFile::remove(root + "/standalone/fail-install"))
+        return false;
+    const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+    const QString isolated = externalReplacementPath(target, receipt);
+    error.clear();
+    if (freetp::installInnoSetup(installer, target, &error, environment, receipt) != isolated
+        || !QFileInfo::exists(target + "/Old.exe") || !QFileInfo::exists(isolated + "/New.exe"))
         return false;
     error.clear();
     if (freetp::installInnoSetup(installer, target, &error, environment) != target
@@ -232,6 +314,10 @@ int main(int argc, char** argv)
     bool ok = p && p->id() == "igruha" && p->capabilities().contains("resolve_download");
     if (ok && !checkPortableRecovery(tmp.path())) {
         qWarning("Portable replacement recovery check failed");
+        ok = false;
+    }
+    if (ok && !checkCatalogPatch(*p, tmp.path())) {
+        qWarning("Catalog patch check failed");
         ok = false;
     }
     const auto installerRoot = tmp.path() + "/installer-image";

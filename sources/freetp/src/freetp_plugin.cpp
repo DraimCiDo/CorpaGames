@@ -2,6 +2,7 @@
 #include "freetp_plugin.h"
 
 #include "archive_installer.h"
+#include "catalog_patch.h"
 #include "install_replacement.h"
 #include "installer_runner.h"
 #include "linux_fix_launch.h"
@@ -172,7 +173,7 @@ QStringList FreetpPlugin::capabilities() const
 {
     return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
             QStringLiteral("launch"), QStringLiteral("background_catalog"),
-            QString(arachnel::core::portableUpdateCapability)};
+            QString(arachnel::core::portableUpdateCapability), QString(arachnel::core::catalogPatchCapability)};
 }
 
 void FreetpPlugin::resetCatalogCache()
@@ -306,7 +307,20 @@ arachnel::core::InstallAnalysis FreetpPlugin::analyzeDownload(
 arachnel::core::InstallResult FreetpPlugin::installFromDownload(
     const arachnel::core::InstallContext& ctx) const
 {
+    return installFromDownloadAt(ctx, {});
+}
+
+arachnel::core::InstallResult FreetpPlugin::installFromDownloadAt(
+    const arachnel::core::InstallContext& ctx, const QString& innoTarget) const
+{
     arachnel::core::InstallResult result;
+    const QString receipt = arachnel::core::portableUpdateReceipt(ctx.installMode);
+
+    if (arachnel::core::catalogPatch(QUrl(ctx.magnetUri))) {
+        result.installPath = installCatalogPatch(ctx.downloadPath, ctx.targetPath, ctx.magnetUri, receipt, &result.error);
+        result.success = !result.installPath.isEmpty();
+        return result;
+    }
 
     const QFileInfo download(ctx.downloadPath);
     const bool archive = download.isFile()
@@ -336,7 +350,8 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
             return result;
         }
 
-        installPath = installInnoSetup(setupExe, ctx.targetPath, &error, runEnv);
+        const QString installerTarget = innoTarget.isEmpty() ? ctx.targetPath : innoTarget;
+        installPath = installInnoSetup(setupExe, installerTarget, &error, runEnv, receipt);
         if (installPath.isEmpty()) {
             result.success = false;
             result.error = error.isEmpty() ? QStringLiteral("Ошибка тихой установки Inno Setup")
@@ -344,10 +359,11 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
             return result;
         }
 
+        if (installPath != arachnel::core::externalReplacementPath(installerTarget, receipt))
+            installPath = QDir(installerTarget).absolutePath();
         cleanupInnoSideEffects(installPath);
     } else {
-        installPath = installFromArchiveOrPortable(contentRoot, ctx.targetPath, &error, runEnv,
-                                                    arachnel::core::portableUpdateReceipt(ctx.installMode));
+        installPath = installFromArchiveOrPortable(contentRoot, ctx.targetPath, &error, runEnv, receipt, innoTarget);
         if (installPath.isEmpty()) {
             result.success = false;
             result.error = error.isEmpty() ? QStringLiteral("Ошибка portable-установки") : error;

@@ -30,8 +30,43 @@ private slots:
     void readsAndEnrichesLegacyLibrary();
     void filtersAndRestoresLocalCollections();
     void importsExecutableWithoutChangingFiles();
+    void importsSteamManifestsWithoutManagingFiles();
     void recoversPublishedUpdateUsingPersistedLibraryVersion();
 };
+
+void LibraryPlatformIdentityTest::importsSteamManifestsWithoutManagingFiles()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setApplicationName(QStringLiteral("corpagames-steam-") + QUuid::createUuid().toString(QUuid::Id128));
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QDir steamApps(directory.filePath(QStringLiteral("steamapps")));
+    const QString installed = steamApps.filePath(QStringLiteral("common/Test Game"));
+    QVERIFY(QDir().mkpath(installed));
+    const auto writeManifest = [&](int id, const QString& installDir, int state) {
+        QFile manifest(steamApps.filePath(QStringLiteral("appmanifest_%1.acf").arg(id)));
+        const auto data = QStringLiteral("\"AppState\"\n{\n\"appid\" \"%1\"\n\"name\" \"Test\"\n"
+                                         "\"installdir\" \"%2\"\n\"StateFlags\" \"%3\"\n}\n")
+                              .arg(id).arg(installDir).arg(state).toUtf8();
+        return manifest.open(QIODevice::WriteOnly) && manifest.write(data) == data.size();
+    };
+    QVERIFY(writeManifest(100, QStringLiteral("Test Game"), 4));
+    QVERIFY(writeManifest(101, QStringLiteral("Missing Game"), 4));
+    QVERIFY(writeManifest(102, QStringLiteral("../"), 4));
+    QVERIFY(writeManifest(103, QStringLiteral("Test Game"), 2));
+    LibraryStore store;
+    QCOMPARE(store.importSteamLibraries({directory.path(), directory.path()}), 1);
+    QCOMPARE(store.importSteamLibraries({directory.path()}), 0);
+    LibraryStore reopened;
+    reopened.load();
+    QCOMPARE(reopened.games().size(), 1);
+    const LibraryGame game = reopened.games().first();
+    QCOMPARE(game.steamAppId, QStringLiteral("100"));
+    QCOMPARE(game.installPath, QFileInfo(installed).canonicalFilePath());
+    QVERIFY(game.isSteamImport() && game.isLocalImport() && !game.autoUpdate);
+    QVERIFY(QDir(dataDir).removeRecursively());
+}
 
 void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVersion()
 {

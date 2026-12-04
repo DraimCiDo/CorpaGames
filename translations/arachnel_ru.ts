@@ -2945,6 +2945,42 @@
         <source>This installer requires manual installation</source>
         <translation>Этот установщик требует ручной установки</translation>
     </message>
+    <message>
+        <source>This patch requires a different base version</source>
+        <translation>Для этого патча нужна другая базовая версия игры</translation>
+    </message>
+    <message>
+        <source>The patch archive failed verification</source>
+        <translation>Архив патча не прошёл проверку</translation>
+    </message>
+    <message>
+        <source>Could not prepare the patch files</source>
+        <translation>Не удалось подготовить файлы патча</translation>
+    </message>
+    <message>
+        <source>Not enough disk space to apply the patch</source>
+        <translation>Недостаточно места для установки патча</translation>
+    </message>
+    <message>
+        <source>Downloading a patch for %1</source>
+        <translation>Загружается патч для %1</translation>
+    </message>
+    <message>
+        <source>Wait for the game update to finish</source>
+        <translation>Дождитесь окончания обновления игры</translation>
+    </message>
+    <message>
+        <source>Imported %1 game(s) from Steam</source>
+        <translation>Импортировано игр из Steam: %1</translation>
+    </message>
+    <message>
+        <source>No new Steam games found</source>
+        <translation>Новые игры в библиотеках Steam не найдены</translation>
+    </message>
+    <message>
+        <source>Could not open this game in Steam</source>
+        <translation>Не удалось открыть игру в Steam</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>
@@ -4285,6 +4321,10 @@
             <numerusform>%n игры</numerusform>
             <numerusform>%n игр</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Import Steam games</source>
+        <translation>Импортировать игры Steam</translation>
     </message>
 </context>
 <context>

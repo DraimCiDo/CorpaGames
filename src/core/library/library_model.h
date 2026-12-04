@@ -58,7 +58,8 @@ struct LibraryGame {
     QString selectedLaunchOptionId;
     QVector<GameLaunchOption> launchOptions;
 
-    bool isLocalImport() const { return sourceId == QLatin1String("local-import"); }
+    bool isSteamImport() const { return sourceId == QLatin1String("steam-import"); }
+    bool isLocalImport() const { return sourceId == QLatin1String("local-import") || isSteamImport(); }
 };
 
 class LibraryModel : public QAbstractListModel

@@ -71,14 +71,21 @@ inline bool hasCatalogDownloadFile(const QUrl& url)
     return url.fragment().startsWith(kDownloadFileFragment);
 }
 
+inline QJsonObject catalogDownloadFileMetadata(const QUrl& url)
+{
+    if (!hasCatalogDownloadFile(url))
+        return {};
+    const auto encoded = url.fragment().mid(kDownloadFileFragment.size()).toLatin1();
+    const auto json = QByteArray::fromBase64(encoded, QByteArray::Base64UrlEncoding
+                                                      | QByteArray::AbortOnBase64DecodingErrors);
+    return QJsonDocument::fromJson(json).object();
+}
+
 inline std::optional<CatalogDownloadFile> catalogDownloadFile(const QUrl& url)
 {
     if (!hasCatalogDownloadFile(url))
         return CatalogDownloadFile{};
-    const auto encoded = url.fragment().mid(kDownloadFileFragment.size()).toLatin1();
-    const auto json = QByteArray::fromBase64(encoded, QByteArray::Base64UrlEncoding
-                                                      | QByteArray::AbortOnBase64DecodingErrors);
-    return catalogDownloadFile(QJsonDocument::fromJson(json).object());
+    return catalogDownloadFile(catalogDownloadFileMetadata(url));
 }
 
 inline std::optional<QStringList> catalogDownloadFiles(const QJsonObject& row)

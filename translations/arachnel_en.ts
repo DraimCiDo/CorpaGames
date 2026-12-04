@@ -2943,6 +2943,42 @@
         <source>This installer requires manual installation</source>
         <translation>This installer requires manual installation</translation>
     </message>
+    <message>
+        <source>This patch requires a different base version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The patch archive failed verification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not prepare the patch files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not enough disk space to apply the patch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading a patch for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait for the game update to finish</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imported %1 game(s) from Steam</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No new Steam games found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open this game in Steam</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>
@@ -4274,6 +4310,10 @@
             <numerusform>%n game</numerusform>
             <numerusform>%n games</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Import Steam games</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

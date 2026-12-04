@@ -467,6 +467,11 @@ Item {
                         mdState.type: MD.Enum.BtText
                         onClicked: page.importGame()
                     }
+                    MD.Button {
+                        text: qsTr("Import Steam games")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: Core.importSteamGames()
+                    }
 
                     MD.Button {
                         visible: root.filtering

@@ -1,5 +1,6 @@
 #include "catalog_parser.h"
 #include "catalog_download_files.h"
+#include "catalog_patch.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -122,6 +123,8 @@ CatalogEntry parseDownloadObject(const QJsonObject& obj, const QString& sourceId
         entry.magnetUris.append(uri.toString());
     if (const auto files = catalogDownloadFiles(obj))
         entry.magnetUris = *files;
+    if (entry.itemKind == CatalogItemKind::Game)
+        appendCatalogPatches(obj, entry.magnetUris);
 
     const QJsonArray addons = obj.value(QStringLiteral("addons")).toArray();
     entry.addons.reserve(addons.size());
@@ -237,6 +240,8 @@ CatalogEntry parseRyuuEntryObject(const QJsonObject& obj, const QString& sourceI
         entry.magnetUris = *files;
 
     const QJsonArray addons = obj.value(QStringLiteral("addons")).toArray();
+    if (entry.itemKind == CatalogItemKind::Game)
+        appendCatalogPatches(obj, entry.magnetUris);
     entry.addons.reserve(addons.size());
     for (const QJsonValue& addonValue : addons) {
         if (!addonValue.isObject())

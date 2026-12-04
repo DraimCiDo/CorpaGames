@@ -137,7 +137,8 @@ MD.ApplicationWindow {
         if (!id.length)
             return
         root.raiseMainWindow()
-        root.openGameDetails(id, true)
+        const libraryId = Core.library.entryForPlatformGame(id)
+        root.openGameDetails(libraryId || id, !libraryId)
         Core.consumePendingDeepLink()
     }
 

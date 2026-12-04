@@ -1,5 +1,6 @@
 #include "core_controller_impl.h"
 #include "job_install_artifact.h"
+#include "catalog_patch.h"
 
 namespace arachnel::core {
 
@@ -95,7 +96,7 @@ void CoreController::retryInstall(const QString& jobId)
         return;
     }
 
-    if (!hasInstallHandlerForPath(job->sourceId, artifact)) {
+    if (!catalogPatch(QUrl(job->magnetUri)) && !hasInstallHandlerForPath(job->sourceId, artifact)) {
         offerManualInstallForJob(*job);
         return;
     }
@@ -158,6 +159,8 @@ bool CoreController::canManualInstallJob(const QString& jobId) const
     if (!job || !jobHasInstallableFiles(*job))
         return false;
     if (!job->parentEntryId.isEmpty())
+        return false;
+    if (catalogPatch(QUrl(job->magnetUri)))
         return false;
     if (!jobHasUnappliedReplacement(*job) && !gameNeedsInstall(job->entryId))
         return false;

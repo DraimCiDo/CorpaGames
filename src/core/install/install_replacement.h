@@ -25,6 +25,13 @@ inline QString portableUpdateReceipt(const QString& mode)
     return mode.startsWith(prefix) ? mode.sliced(prefix.size()) : QString();
 }
 
+inline QString externalReplacementPath(const QString& targetPath, const QString& receipt)
+{
+    if (receipt.size() != 32 || QString::fromLatin1(QByteArray::fromHex(receipt.toLatin1()).toHex()) != receipt)
+        return {};
+    return QFileInfo(targetPath).absoluteDir().filePath(QStringLiteral("CorpaGames-") + receipt);
+}
+
 inline QString portableReplacementPath(const QString& targetPath)
 {
     const QFileInfo target(QDir::cleanPath(targetPath));

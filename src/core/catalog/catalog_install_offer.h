@@ -1,6 +1,6 @@
 #pragma once
 
-#include "catalog_download_files.h"
+#include "catalog_patch.h"
 #include "catalog_types.h"
 
 #include <limits>
@@ -12,8 +12,9 @@ struct CatalogOfferFiles {
     bool checksums = false;
 };
 
-inline CatalogOfferFiles describeCatalogOfferFiles(const QStringList& urls)
+inline CatalogOfferFiles describeCatalogOfferFiles(const QStringList& candidates)
 {
+    const auto urls = fullDistributionUrls(candidates);
     if (urls.isEmpty())
         return {};
     CatalogOfferFiles result{0, true};

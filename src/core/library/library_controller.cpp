@@ -65,6 +65,8 @@ bool LibraryController::isEntryPlayable(const QString& entryId) const
     // Never call plugin->launchInfo here. QML binds isEntryPlayable / entryDetails on every
     // frame; steamidra launchInfo walks the install tree and repairs Online Fix - UI hangs.
     QString overridePath = game->executableOverride.trimmed();
+    if (game->isSteamImport())
+        return !game->steamAppId.isEmpty() && QFileInfo(game->installPath).isDir();
     if (game->isLocalImport())
         return QFileInfo(overridePath).isFile();
     if (!overridePath.isEmpty()
@@ -374,7 +376,7 @@ void LibraryController::setGameLaunchArgs(const QString& entryId, const QString&
 void LibraryController::setGameExecutableOverride(const QString& entryId, const QString& path)
 {
     const LibraryGame* existing = m_store->gameById(entryId);
-    if (!existing)
+    if (!existing || existing->isSteamImport())
         return;
     QString cleaned = path.trimmed();
     if (existing->isLocalImport()) {

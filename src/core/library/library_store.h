@@ -26,6 +26,7 @@ public:
     QString portableReplacementReceipt(const QString& gameId) const;
     void removeGame(const QString& id);
     QString importLocalExecutable(const QString& path);
+    int importSteamLibraries(const QStringList& libraries);
 
     void load();
     /** Marks the library dirty; the file is written shortly after (coalesces bursts of changes). */

@@ -76,6 +76,7 @@
     Q_INVOKABLE bool removeStorageLibrary(const QString&, bool force = false);
     Q_INVOKABLE int scanInstalledGames();
     Q_INVOKABLE QString importLocalGame();
+    Q_INVOKABLE void importSteamGames();
     Q_INVOKABLE bool isEntryPlayable(const QString&) const;
     Q_INVOKABLE bool isEntryDownloadComplete(const QString&) const;
     Q_INVOKABLE bool entryDownloadFilesExist(const QString&) const;
