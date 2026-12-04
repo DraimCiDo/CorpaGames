@@ -139,6 +139,21 @@ public profile includes only opted-in fields on profiles with public visibility.
 The public play-time field contains the account total. Per-game totals are
 available through the authenticated account endpoint.
 
+## Account friends
+
+The launcher uses the authenticated `GET /v1/me/friends` list for accepted
+friends, incoming and outgoing requests, and profiles blocked by the owner.
+`GET /v1/me/friends/:profileId` finds a public profile by exact UUID.
+
+`POST /v1/me/friends/:profileId` accepts `request`, `accept`, `remove`,
+`block`, or `unblock` in the `action` field. Acceptance and removal require
+the current `relationshipId` from the list. An incoming request must be
+accepted by its recipient. Crossing requests keep one pending row. Removing
+a request and replaying its old ID leaves a later request intact. Blocking
+clears the relationship and prevents new requests in both directions until
+all blocks in the pair are cleared. The list omits activity from profiles
+that have not made it public.
+
 ## Download completion delivery
 
 The desktop stores completed base-game downloads in `download-events.sqlite`
