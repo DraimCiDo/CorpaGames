@@ -3,8 +3,9 @@ import swagger from '@fastify/swagger';
 import fastify from 'fastify';
 import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
+import { registerNativeAuth } from './native-auth-routes.js';
 import { registerAccounts } from './account-routes.js';
-import type { OidcAuthenticator } from './oidc.js';
+import type { AccountAuthenticator } from './oidc.js';
 import type { CatalogGame, GameReference } from './catalog.js';
 import { registerDownloadEvents } from './download-events.js';
 import type { DownloadEvents } from './download-events.js';
@@ -27,13 +28,15 @@ export async function buildApp({
   resolveGameById,
   downloads,
   accounts,
+  nativeAuthPool,
   logger = false,
 }: {
   checkDatabase: () => Promise<void>;
   resolveGame: (reference: GameReference) => Promise<CatalogGame | null>;
   resolveGameById: (gameId: string) => Promise<CatalogGame | null>;
   downloads?: DownloadEvents;
-  accounts?: { pool: Pool; authenticate: OidcAuthenticator };
+  accounts?: { pool: Pool; authenticate: AccountAuthenticator };
+  nativeAuthPool?: Pool;
   logger?: FastifyServerOptions['logger'];
 }) {
   const app = fastify({ logger, genReqId: () => randomUUID() });
@@ -41,7 +44,7 @@ export async function buildApp({
   await app.register(swagger, {
     openapi: {
       info: { title: 'CorpaGames API', version: '0.1.0' },
-      components: downloads || accounts ? { securitySchemes: { oidcBearer: { type: 'http', scheme: 'bearer' } } } : undefined,
+      components: downloads || accounts || nativeAuthPool ? { securitySchemes: { platformBearer: { type: 'http', scheme: 'bearer' } } } : undefined,
     },
   });
 
@@ -91,6 +94,7 @@ export async function buildApp({
   }, async (request, reply) => sendGameLookup(request, reply, () => resolveGameById(request.params.gameId)));
 
   if (downloads) registerDownloadEvents(app, downloads);
+  if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
   if (accounts) registerAccounts(app, accounts.pool, accounts.authenticate);
 
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());

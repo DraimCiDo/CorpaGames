@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import type { Pool } from 'pg';
 
-const migrationFiles = ['001-catalog.sql', '002-catalog-redirects.sql', '003-download-completions.sql', '004-accounts.sql'];
+const migrationFiles = ['001-catalog.sql', '002-catalog-redirects.sql', '003-download-completions.sql', '004-accounts.sql', '005-native-auth.sql'];
 const migrationLock = 319240013;
 
 export function createPool(connectionString: string | undefined) {

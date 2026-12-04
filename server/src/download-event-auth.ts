@@ -1,7 +1,7 @@
 import type { DownloadAuthorization } from './download-events.js';
-import type { OidcAuthenticator } from './oidc.js';
+import type { AccountAuthenticator } from './oidc.js';
 
-export function createDownloadAuthorizer(authenticate: OidcAuthenticator) {
+export function createDownloadAuthorizer(authenticate: AccountAuthenticator) {
   return async (header: string | undefined): Promise<DownloadAuthorization> => {
     const identity = await authenticate(header);
     if (!identity) return 'unauthenticated';

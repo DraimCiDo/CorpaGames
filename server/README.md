@@ -72,57 +72,38 @@ UUID is cached as `platformGameId`. The original `id`, `libraryId` and install
 path remain the keys for local operations. An unavailable API leaves local
 launching and the cached identity available.
 
-## OIDC accounts and profiles
+## Native accounts and profiles
 
-Configure all three values to enable the account routes and download intake:
-
-| Variable | Value |
-| --- | --- |
-| `OIDC_ISSUER` | HTTPS issuer that supplies the desktop's access token |
-| `OIDC_AUDIENCE` | This API's audience in the access token |
-| `OIDC_JWKS_URL` | HTTPS URL of the issuer's signing keys |
-
-Configurations using all three `DOWNLOADS_OIDC_*` variables still work. A complete
-`OIDC_*` configuration supersedes the older names. The API accepts RS256 bearer
-access tokens from the configured issuer and audience with `sub` and `exp`.
+Set `CORPAGAMES_API_URL` before launching the desktop application. Use HTTPS for
+public deployments. Loopback HTTP is supported for local development. In
+**Settings → Friends → CorpaGames account**, users can sign in or register with
+an email address and a password of 12–128 characters. An optional display name
+appears on the public profile. Email addresses are case-insensitive and remain
+private. Registration creates a public profile. Users can change profile
+visibility through the authenticated profile API.
 
 | Endpoint | Behavior |
 | --- | --- |
-| `PUT /v1/me` | Creates or returns the profile for the authenticated issuer and subject |
+| `POST /v1/auth/register` | Creates an account and returns its profile and a session token |
+| `POST /v1/auth/login` | Verifies the password and returns a fresh session |
+| `DELETE /v1/auth/session` | Revokes the supplied native bearer session |
 | `GET /v1/me` | Reads the authenticated account's profile |
-| `PATCH /v1/me/profile` | Sets `displayName` (string or null) and/or `visibility` (`private`, `friends`, `public`) for the authenticated account |
+| `PATCH /v1/me/profile` | Sets `displayName` and/or `visibility` (`private`, `friends`, `public`) for the authenticated account |
 | `GET /v1/profiles/{profileId}` | Reads only `profileId` and `displayName` when the profile is public |
 
-The `/v1/me` routes require the `profile` scope. New profiles are private.
-Renaming the profile or changing the identity provider's email claim preserves its
-public UUID. The `friends` visibility is available as a preference and remains
-hidden from the public endpoint until the friends service can check membership.
-Profile responses are served with `Cache-Control: no-store` so an earlier public
-response is not shared after a privacy change. Internal account IDs and provider
-subjects are absent from the exposed profile JSON.
+Passwords use salted scrypt. The server stores hashes of session tokens. Native
+sessions expire after 24 hours, and the launcher keeps its token in memory.
+Signing out revokes the token when the API is reachable. Remaining sessions
+expire server-side. Local game installations and unfinished download events
+survive sign-out.
 
-### Desktop sign-in
-
-Register a public desktop client with the identity provider. Enable Authorization
-Code with PKCE S256 and loopback redirects to `http://127.0.0.1:<port>/oauth/callback`
-with an arbitrary local port. Configure the provider to include the API audience
-and `profile` and `downloads:write` in the access token's scopes. Supply the
-following environment variables before launching CorpaGames:
-
-| Variable | Value |
-| --- | --- |
-| `CORPAGAMES_API_URL` | Platform API base URL |
-| `CORPAGAMES_OIDC_CLIENT_ID` | Registered public desktop client ID |
-| `CORPAGAMES_OIDC_AUTHORIZATION_URL` | Provider authorization endpoint |
-| `CORPAGAMES_OIDC_TOKEN_URL` | Provider token endpoint |
-
-Use HTTPS for remote endpoints. Plain HTTP is accepted only for numeric loopback
-addresses for local tests. **Settings → Friends → CorpaGames account** opens the
-system browser. Once the API confirms the profile, the launcher uploads completed
-base-game download events. An interrupted or unacknowledged batch stays in SQLite
-and is sent again with the same IDs. The access token stays in memory. Signing
-out or closing the launcher ends the local session and keeps the local library
-and pending download events.
+The `friends` visibility keeps a profile hidden from public lookup until the
+friends service can check membership. Existing profiles keep their IDs and
+visibility. Previously configured `OIDC_*` or `DOWNLOADS_OIDC_*` verifiers can
+still serve existing integrations, including `PUT /v1/me` for a verified external
+identity. Native registration always creates a separate account. Email verification,
+password recovery and migration of an external profile to native credentials are
+planned separately.
 
 ## Download completion delivery
 
@@ -133,8 +114,7 @@ The outbox keeps the completion UUID after acknowledgement so replaying a local
 completion does not enqueue it again. The desktop keeps events locally until account sign-in succeeds. Only an HTTP
 204 acknowledgement clears events from the pending batch.
 
-`POST /v1/download-completions` uses the OIDC configuration above and requires
-the `downloads:write` scope. The body contains `events`,
+`POST /v1/download-completions` accepts native sessions or a configured OIDC token with the `downloads:write` scope. The body contains `events`,
 an array of 1–100 objects with `id` and `occurredAt`. A successful `204` confirms
 the entire batch, including events received on a previous attempt. Retain the
 original IDs on timeout or lost acknowledgement. The server stores completion IDs

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { profileVisibilities, provisionAccount, readAccount, readPublicProfile, updateOwnProfile } from './accounts.js';
 import type { ProfilePatch } from './accounts.js';
-import type { OidcAuthenticator, OidcIdentity } from './oidc.js';
+import type { AccountAuthenticator, AccountIdentity } from './oidc.js';
 
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
@@ -11,7 +11,7 @@ const publicProfileSchema = { type: 'object', required: ['profileId', 'displayNa
 const ownProfileSchema = {
   type: 'object', required: ['profileId', 'displayName', 'visibility'], properties: { ...publicProfileFields, visibility },
 };
-const ownProfileResponse = { security: [{ oidcBearer: [] }], response: { 200: ownProfileSchema } };
+const ownProfileResponse = { security: [{ platformBearer: [] }], response: { 200: ownProfileSchema } };
 
 async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup: () => Promise<unknown>) {
   try {
@@ -23,9 +23,9 @@ async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup:
   }
 }
 
-export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: OidcAuthenticator) {
+export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator) {
   async function ownProfile(
-    request: FastifyRequest, reply: FastifyReply, operation: (identity: OidcIdentity) => Promise<unknown>,
+    request: FastifyRequest, reply: FastifyReply, operation: (identity: AccountIdentity) => Promise<unknown>,
   ) {
     reply.header('cache-control', 'no-store');
     const identity = await authenticate(request.headers.authorization);

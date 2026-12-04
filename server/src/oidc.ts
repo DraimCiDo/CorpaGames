@@ -1,10 +1,10 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { JWTVerifyGetKey } from 'jose';
 
-export type OidcIdentity = { issuer: string; subject: string; scopes: string[] };
-export type OidcAuthenticator = (authorization: string | undefined) => Promise<OidcIdentity | null>;
+export type AccountIdentity = { issuer: string; subject: string; scopes: string[] };
+export type AccountAuthenticator = (authorization: string | undefined) => Promise<AccountIdentity | null>;
 
-export function createOidcAuthenticator(issuer: string, audience: string, keys: JWTVerifyGetKey): OidcAuthenticator {
+export function createOidcAuthenticator(issuer: string, audience: string, keys: JWTVerifyGetKey): AccountAuthenticator {
   return async (header) => {
     const token = /^Bearer ([^\s,]+)$/i.exec(header ?? '')?.[1];
     if (!token) return null;
