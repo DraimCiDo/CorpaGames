@@ -509,7 +509,8 @@ void CoreController::initializeServices()
                 }
                 emit launchOptionSelectionRequested(gameId, list);
             });
-    const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL"));
+    const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL",
+                                                  QStringLiteral(CORPAGAMES_DEFAULT_API_URL)));
     if (!platformApiUrl.isEmpty()) {
         auto* platformIdentity = new LibraryPlatformIdentity(platformApiUrl, m_libraryStore, m_library, this);
         connect(m_launchController, &LaunchController::runningGameChanged, platformIdentity,

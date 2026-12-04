@@ -5301,6 +5301,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Public profile</source>
         <translation>Public profile</translation>
     </message>
+    <message>
+        <source>Public profile link</source>
+        <translation>Public profile link</translation>
+    </message>
+    <message>
+        <source>Open on website</source>
+        <translation>Open on website</translation>
+    </message>
 </context>
 <context>
     <name>SettingsHubPage</name>

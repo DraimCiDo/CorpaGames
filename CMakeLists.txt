@@ -112,6 +112,15 @@ qt_add_executable(arachnel_app
     ${ARACHNEL_APP_SOURCES}
 )
 
+set(CORPAGAMES_DEFAULT_API_URL "$ENV{CORPAGAMES_DEFAULT_API_URL}" CACHE STRING
+    "HTTPS origin of the CorpaGames website and API")
+if(NOT CORPAGAMES_DEFAULT_API_URL STREQUAL "" AND
+   NOT CORPAGAMES_DEFAULT_API_URL MATCHES "^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$")
+    message(FATAL_ERROR "CORPAGAMES_DEFAULT_API_URL must be an HTTPS origin")
+endif()
+target_compile_definitions(arachnel_app PRIVATE
+    CORPAGAMES_DEFAULT_API_URL="${CORPAGAMES_DEFAULT_API_URL}")
+
 if(WIN32)
     set_target_properties(arachnel_app PROPERTIES WIN32_EXECUTABLE TRUE)
 

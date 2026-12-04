@@ -19,6 +19,7 @@ class PlatformAccount final : public QObject
     Q_PROPERTY(QString profileId READ profileId NOTIFY stateChanged)
     Q_PROPERTY(QString displayName READ displayName NOTIFY stateChanged)
     Q_PROPERTY(bool publicProfile READ publicProfile NOTIFY stateChanged)
+    Q_PROPERTY(QUrl publicProfileUrl READ publicProfileUrl NOTIFY stateChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
 
 public:
@@ -30,6 +31,7 @@ public:
     QString profileId() const { return m_profileId; }
     QString displayName() const { return m_displayName; }
     bool publicProfile() const { return m_publicProfile; }
+    QUrl publicProfileUrl() const;
     QString error() const { return m_error; }
 
     Q_INVOKABLE void signIn(const QString& email, const QString& password);

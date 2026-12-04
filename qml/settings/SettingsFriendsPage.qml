@@ -68,6 +68,16 @@ Flickable {
             }
 
             SettingsRow {
+                visible: !!root.account && root.account.signedIn && root.account.publicProfile
+                title: qsTr("Public profile link")
+                subtitle: visible ? root.account.publicProfileUrl.toString() : ""
+                MD.Button {
+                    text: qsTr("Open on website")
+                    onClicked: Qt.openUrlExternally(root.account.publicProfileUrl)
+                }
+            }
+
+            SettingsRow {
                 visible: root.account && !root.account.signedIn
                 title: root.registering ? qsTr("Create account") : qsTr("Sign in to CorpaGames")
                 subtitle: root.account ? root.account.error : ""

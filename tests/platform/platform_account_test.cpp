@@ -120,13 +120,16 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
 
     PlatformAccount account(QUrl(origin), &outbox);
     QVERIFY(account.configured());
+    QVERIFY(account.publicProfileUrl().isEmpty());
     account.registerAccount("player@example.test", "a-test-password", "Player");
     QCOMPARE(account.busy(), true);
     QTRY_VERIFY(account.signedIn());
     QCOMPARE(account.profileId(), profileId);
     QVERIFY(account.publicProfile());
+    QCOMPARE(account.publicProfileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
     account.setPublicProfile(false);
     QTRY_VERIFY(!account.publicProfile());
+    QVERIFY(account.publicProfileUrl().isEmpty());
     QCOMPARE(QJsonDocument::fromJson(registration).object().value("displayName").toString(), QStringLiteral("Player"));
     QTRY_COMPARE(batches.size(), 1);
     QCOMPARE(outbox.pending(10).size(), 1);
@@ -135,6 +138,7 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
     QTRY_VERIFY(outbox.pending(10).isEmpty());
     account.signOut();
     QVERIFY(!account.signedIn());
+    QVERIFY(account.publicProfileUrl().isEmpty());
     QTRY_COMPARE(revocations, 1);
     account.signIn("player@example.test", "a-test-password");
     QTRY_VERIFY(account.signedIn());

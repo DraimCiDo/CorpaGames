@@ -35,6 +35,15 @@ PlatformAccount::PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox, 
     connect(&m_tokenTimer, &QTimer::timeout, this, [this]() { reset(tr("The CorpaGames session expired. Sign in again.")); });
 }
 
+QUrl PlatformAccount::publicProfileUrl() const
+{
+    if (!signedIn() || !publicProfile())
+        return {};
+    QUrl url = m_apiUrl;
+    url.setPath(QStringLiteral("/u/") + m_profileId);
+    return url;
+}
+
 void PlatformAccount::signIn(const QString& email, const QString& password)
 {
     authenticate(QStringLiteral("/v1/auth/login"), {{"email", email.trimmed()}, {"password", password}}, false);

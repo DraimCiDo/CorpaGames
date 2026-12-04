@@ -5313,6 +5313,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Public profile</source>
         <translation>Открытый профиль</translation>
     </message>
+    <message>
+        <source>Public profile link</source>
+        <translation>Ссылка на открытый профиль</translation>
+    </message>
+    <message>
+        <source>Open on website</source>
+        <translation>Открыть на сайте</translation>
+    </message>
 </context>
 <context>
     <name>SettingsHubPage</name>
