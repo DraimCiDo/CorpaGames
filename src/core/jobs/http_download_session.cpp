@@ -474,7 +474,11 @@ void HttpDownloadSession::advanceBundle(const QString& jobId)
         ++bundle.next;
     }
     const auto destination = bundle.destination;
-    const bool published = replaceFile(bundle.stage.path(), destination);
+    cancel(jobId, bundle.stage.path());
+    const auto entries = bundle.stage.entryList(QDir::AllEntries | QDir::Hidden | QDir::System
+                                                 | QDir::NoDotAndDotDot);
+    const bool published = entries.size() == bundle.names.size()
+        && replaceFile(bundle.stage.path(), destination);
     m_impl->bundles.remove(jobId);
     if (published)
         emit httpFinished(jobId, destination);

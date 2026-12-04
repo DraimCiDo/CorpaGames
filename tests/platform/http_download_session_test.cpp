@@ -2,6 +2,7 @@
 #include "job_install_artifact.h"
 #include "job_store.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QHostAddress>
@@ -343,7 +344,7 @@ void HttpDownloadSessionTest::transfersAnArchiveBundle()
         else
             QTRY_VERIFY(!progress.isEmpty() && progress.last().at(2).toLongLong() == 12);
         QVERIFY(finished.isEmpty());
-        QVERIFY(QDir(directory.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty());
+        QVERIFY(QDir(directory.path()).entryList({"package-*"}, QDir::Dirs).isEmpty());
         QVERIFY(session.hasPartial("bundle", first, directory.path(), urls));
         if (action == "pause")
             QVERIFY(session.pause("bundle"));
@@ -370,10 +371,27 @@ void HttpDownloadSessionTest::transfersAnArchiveBundle()
     QVERIFY(secondFile.open(QIODevice::ReadOnly));
     QCOMPARE(firstFile.readAll(), "first001");
     QCOMPARE(secondFile.readAll(), "partDONE");
+    firstFile.close();
+    secondFile.close();
     QVERIFY(!restarted.hasPartial("bundle", first, directory.path(), urls));
     QVERIFY(restarted.addBundle("bundle", urls, {}, directory.path()));
     QCOMPARE(finished.size(), 2);
     QCOMPARE(finished.last().at(1), finished.first().at(1));
+    QCOMPARE(secondRequests.size(), 2);
+
+    QDir downloads(directory.path());
+    const QString stagingName = ".corpagames-" + package.dirName();
+    QVERIFY(downloads.rename(package.dirName(), stagingName));
+    const QByteArray hash = QCryptographicHash::hash("bundle", QCryptographicHash::Sha256).toHex();
+    const QString stalePart = stagingName + "/.corpagames-http-" + QString::fromLatin1(hash);
+    QVERIFY(downloads.mkpath(stalePart));
+    QFile metadata(downloads.filePath(stalePart + "/state.json"));
+    QVERIFY(metadata.open(QIODevice::WriteOnly));
+    metadata.close();
+    QVERIFY(restarted.addBundle("bundle", urls, {}, directory.path()));
+    QCOMPARE(finished.size(), 3);
+    QCOMPARE(package.entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot),
+             (QStringList{"Game.7z.001", "Game.7z.002"}));
     QCOMPARE(secondRequests.size(), 2);
 }
 
