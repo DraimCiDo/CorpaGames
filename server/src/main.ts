@@ -1,7 +1,8 @@
 import { buildApp } from './app.js';
 import { resolveCatalogGame, resolveCatalogGameById } from './catalog.js';
 import { checkDatabase, createPool } from './database.js';
-import { configuredDownloadAuthorizer } from './download-event-auth.js';
+import { createDownloadAuthorizer } from './download-event-auth.js';
+import { configuredOidcAuthenticator } from './oidc.js';
 import { recordDownloadCompletions } from './download-events.js';
 
 function readPort(value: string | undefined) {
@@ -13,15 +14,16 @@ function readPort(value: string | undefined) {
 }
 
 const env = { host: process.env.HOST ?? '127.0.0.1', port: readPort(process.env.PORT) };
-const authorizeDownloads = configuredDownloadAuthorizer(process.env);
+const authenticate = configuredOidcAuthenticator(process.env);
 const pool = createPool(process.env.DATABASE_URL);
 const app = await buildApp({
   logger: { redact: ['req.headers.authorization', 'req.headers.cookie'] },
   checkDatabase: () => checkDatabase(pool),
   resolveGame: (reference) => resolveCatalogGame(pool, reference),
   resolveGameById: (gameId) => resolveCatalogGameById(pool, gameId),
-  downloads: authorizeDownloads && {
-    authorize: authorizeDownloads,
+  accounts: authenticate && { pool, authenticate },
+  downloads: authenticate && {
+    authorize: createDownloadAuthorizer(authenticate),
     record: (events) => recordDownloadCompletions(pool, events),
   },
 });

@@ -72,6 +72,35 @@ UUID is cached as `platformGameId`. The original `id`, `libraryId` and install
 path remain the keys for local operations. An unavailable API leaves local
 launching and the cached identity available.
 
+## OIDC accounts and profiles
+
+Configure all three values to enable the account routes and download intake:
+
+| Variable | Value |
+| --- | --- |
+| `OIDC_ISSUER` | HTTPS issuer that supplies the desktop's access token |
+| `OIDC_AUDIENCE` | This API's audience in the access token |
+| `OIDC_JWKS_URL` | HTTPS URL of the issuer's signing keys |
+
+Configurations using all three `DOWNLOADS_OIDC_*` variables still work. A complete
+`OIDC_*` configuration supersedes the older names. The API accepts RS256 bearer
+access tokens from the configured issuer and audience with `sub` and `exp`.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `PUT /v1/me` | Creates or returns the profile for the authenticated issuer and subject |
+| `GET /v1/me` | Reads the authenticated account's profile |
+| `PATCH /v1/me/profile` | Sets `displayName` (string or null) and/or `visibility` (`private`, `friends`, `public`) for the authenticated account |
+| `GET /v1/profiles/{profileId}` | Reads only `profileId` and `displayName` when the profile is public |
+
+The `/v1/me` routes require the `profile` scope. New profiles are private.
+Renaming the profile or changing the identity provider's email claim preserves its
+public UUID. The `friends` visibility is available as a preference and remains
+hidden from the public endpoint until the friends service can check membership.
+Profile responses are served with `Cache-Control: no-store` so an earlier public
+response is not shared after a privacy change. Internal account IDs and provider
+subjects are absent from the exposed profile JSON.
+
 ## Download completion delivery
 
 The desktop stores completed base-game downloads in `download-events.sqlite`
@@ -81,16 +110,8 @@ The outbox keeps the completion UUID after acknowledgement so replaying a local
 completion does not enqueue it again. The desktop currently keeps events locally
 while account sign-in and session-bound delivery are implemented.
 
-To enable `POST /v1/download-completions` on the server, configure all three:
-
-| Variable | Value |
-| --- | --- |
-| `DOWNLOADS_OIDC_ISSUER` | HTTPS issuer that supplies the desktop's access token |
-| `DOWNLOADS_OIDC_AUDIENCE` | This API's audience in the access token |
-| `DOWNLOADS_OIDC_JWKS_URL` | HTTPS URL of the issuer's signing keys |
-
-The endpoint accepts RS256 bearer access tokens with `sub`, `exp`, the configured
-issuer and audience, and the `downloads:write` scope. The body contains `events`,
+`POST /v1/download-completions` uses the OIDC configuration above and requires
+the `downloads:write` scope. The body contains `events`,
 an array of 1–100 objects with `id` and `occurredAt`. A successful `204` confirms
 the entire batch, including events received on a previous attempt. Retain the
 original IDs on timeout or lost acknowledgement. The server stores completion IDs

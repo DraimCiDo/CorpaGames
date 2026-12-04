@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
-import { configuredDownloadAuthorizer, createDownloadAuthorizer } from '../dist/download-event-auth.js';
+import { createDownloadAuthorizer } from '../dist/download-event-auth.js';
+import { configuredOidcAuthenticator, createOidcAuthenticator } from '../dist/oidc.js';
 import { migrateDatabase } from '../dist/database.js';
 import { recordDownloadCompletions } from '../dist/download-events.js';
 
@@ -27,9 +28,9 @@ function send(app, events, token) {
 const event = { id: randomUUID(), occurredAt: '2026-01-02T03:04:05.000Z' };
 
 test('enables download delivery only with a complete OIDC configuration', async (context) => {
-  assert.equal(configuredDownloadAuthorizer({}), undefined);
-  assert.throws(() => configuredDownloadAuthorizer({ DOWNLOADS_OIDC_ISSUER: issuer }), /requires/);
-  assert.throws(() => configuredDownloadAuthorizer({
+  assert.equal(configuredOidcAuthenticator({}), undefined);
+  assert.throws(() => configuredOidcAuthenticator({ DOWNLOADS_OIDC_ISSUER: issuer }), /requires/);
+  assert.throws(() => configuredOidcAuthenticator({
     DOWNLOADS_OIDC_ISSUER: issuer, DOWNLOADS_OIDC_AUDIENCE: audience,
     DOWNLOADS_OIDC_JWKS_URL: 'http://example.invalid/keys',
   }), /HTTPS/);
@@ -41,7 +42,7 @@ test('enables download delivery only with a complete OIDC configuration', async 
 test('requires a valid scoped token and a bounded event batch', async (context) => {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk = await exportJWK(publicKey);
-  const authorize = createDownloadAuthorizer(issuer, audience, createLocalJWKSet({ keys: [jwk] }));
+  const authorize = createDownloadAuthorizer(createOidcAuthenticator(issuer, audience, createLocalJWKSet({ keys: [jwk] })));
   const records = [];
   const app = await buildApp({ ...appServices, downloads: { authorize, record: async (events) => { records.push(...events); } } });
   context.after(() => app.close());

@@ -1,0 +1,76 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Pool } from 'pg';
+import { profileVisibilities, provisionAccount, readAccount, readPublicProfile, updateOwnProfile } from './accounts.js';
+import type { ProfilePatch } from './accounts.js';
+import type { OidcAuthenticator, OidcIdentity } from './oidc.js';
+
+const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
+const visibility = { type: 'string', enum: profileVisibilities };
+const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
+const publicProfileSchema = { type: 'object', required: ['profileId', 'displayName'], properties: publicProfileFields };
+const ownProfileSchema = {
+  type: 'object', required: ['profileId', 'displayName', 'visibility'], properties: { ...publicProfileFields, visibility },
+};
+const ownProfileResponse = { security: [{ oidcBearer: [] }], response: { 200: ownProfileSchema } };
+
+async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup: () => Promise<unknown>) {
+  try {
+    const profile = await lookup();
+    return profile ?? reply.code(404).send({ status: 'not_found' });
+  } catch (error) {
+    request.log.error({ error: error instanceof Error ? error.name : 'Unknown' }, 'Profile operation failed');
+    return reply.code(503).send({ status: 'unavailable' });
+  }
+}
+
+export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: OidcAuthenticator) {
+  async function ownProfile(
+    request: FastifyRequest, reply: FastifyReply, operation: (identity: OidcIdentity) => Promise<unknown>,
+  ) {
+    reply.header('cache-control', 'no-store');
+    const identity = await authenticate(request.headers.authorization);
+    if (!identity) return reply.header('www-authenticate', 'Bearer').code(401).send({ status: 'unauthenticated' });
+    if (!identity.scopes.includes('profile')) return reply.code(403).send({ status: 'forbidden' });
+    return sendProfile(request, reply, () => operation(identity));
+  }
+
+  app.put('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
+    ownProfile(request, reply, (identity) => provisionAccount(pool, identity)));
+
+  app.get('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
+    ownProfile(request, reply, (identity) => readAccount(pool, identity)));
+
+  app.patch<{ Body: ProfilePatch }>('/v1/me/profile', {
+    bodyLimit: 1024,
+    schema: {
+      ...ownProfileResponse,
+      body: {
+        type: 'object', minProperties: 1, additionalProperties: false,
+        properties: { displayName, visibility },
+      },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const patch = request.body;
+    if (patch.displayName === undefined && patch.visibility === undefined) {
+      return reply.code(400).send({ status: 'invalid_profile' });
+    }
+    if (typeof patch.displayName === 'string') {
+      const name = patch.displayName.normalize('NFC').trim();
+      if (!name || [...name].length > 64 || /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(name)) {
+        return reply.code(400).send({ status: 'invalid_display_name' });
+      }
+      patch.displayName = name;
+    }
+    return updateOwnProfile(pool, identity, patch);
+  }));
+
+  app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
+    schema: {
+      params: { type: 'object', required: ['profileId'], properties: { profileId: { type: 'string', format: 'uuid' } } },
+      response: { 200: publicProfileSchema },
+    },
+  }, async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    return sendProfile(request, reply, () => readPublicProfile(pool, request.params.profileId));
+  });
+}

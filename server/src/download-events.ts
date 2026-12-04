@@ -30,7 +30,7 @@ export function registerDownloadEvents(app: FastifyInstance, downloads: Download
       }
     },
     schema: {
-      security: [{ downloadBearer: [] }],
+      security: [{ oidcBearer: [] }],
       body: {
         type: 'object',
         required: ['events'],
