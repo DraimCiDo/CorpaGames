@@ -17,6 +17,7 @@ permissions:
   contents: write
 
 env:
+  CORPAGAMES_DEFAULT_API_URL: ${{ vars.CORPAGAMES_DEFAULT_API_URL }}
   # Match local Windows kit: D:\Qt\6.11.1\mingw_64
   QT_VERSION: "6.11.1"
   BUILD_TYPE: Release

@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
+      CORPAGAMES_DEFAULT_API_URL: ${{ vars.CORPAGAMES_DEFAULT_API_URL }}
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_MAXSIZE: 1G
       BUILD_JOBS: 4
