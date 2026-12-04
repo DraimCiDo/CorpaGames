@@ -85,7 +85,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: docker compose build api web
+      - run: node --test ../status/history.test.mjs
+      - run: docker compose build api web status
       - run: docker compose up -d
       - name: Check account registration, login and public profiles
         run: |
@@ -99,6 +100,26 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Check uptime and serve status during a website outage
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/corpagames-ca.crt
+          TEST_WEB_ORIGIN: https://localhost
+        run: |
+          node --test ../status/https.test.mjs
+          docker compose stop web
+          docker compose restart status
+          EXPECT_STATUS=down,up,up node --test ../status/https.test.mjs
+      - name: Distinguish database failure from an API outage
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/corpagames-ca.crt
+          TEST_WEB_ORIGIN: https://localhost
+        run: |
+          docker compose stop postgres
+          docker compose restart status
+          EXPECT_STATUS=down,up,down node --test ../status/https.test.mjs
+          docker compose stop api
+          docker compose restart status
+          EXPECT_STATUS=down,down,unknown node --test ../status/https.test.mjs
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()

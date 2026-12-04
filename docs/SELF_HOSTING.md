@@ -28,7 +28,7 @@
 
    ```bash
    docker compose config --quiet
-   docker compose build api web
+   docker compose build api web status
    docker compose up -d
    docker compose ps --all
    docker compose logs migrate
@@ -36,6 +36,14 @@
    ```
 
    Сервис `migrate` должен завершиться с кодом 0. `/health/ready` должен вернуть `{"status":"ready"}`. Если HTTPS ещё не поднялся, проверьте DNS, порты и журнал `docker compose logs --tail=100 caddy`. Для диагностики остальных сервисов выполните `docker compose logs --tail=100 api web postgres`.
+
+## Страница статуса
+
+Публичная страница доступна по адресу `https://games.example.com/status`. Проверить ответ можно командой `curl --fail https://games.example.com/status/data.json`. Отдельный контейнер `status` раз в минуту проверяет из сети Docker главную страницу сайта, ответ API и подключение API к PostgreSQL. Когда API недоступен, состояние PostgreSQL отображается как «Нет данных».
+
+Страница и история работают при остановке сайта или API, пока доступны сервер, Caddy и контейнер `status`. При отключении сервера или Caddy внешняя проверка с другого хоста нужна для наблюдения за доменом. Встроенный аптайм отражает измерения из Docker, поэтому сбои DNS, TLS или доступа из интернета могут остаться за пределами этих измерений.
+
+История начинается с первой проверки. Аптайм рассчитан по успешным и неуспешным измерениям за последние 30 календарных дней по UTC. Пропущенные измерения и неопределённое состояние базы исключаются. SQLite хранится на томе `status-data` и переживает обновление контейнера. Резервная копия PostgreSQL хранит данные приложения, а для истории мониторинга используйте отдельную резервную копию тома.
 
 ## Подключение лаунчера
 
@@ -89,9 +97,9 @@ docker compose exec -T postgres psql -U corpagames -d corpagames_restore_check -
 После резервного копирования обновите исходники через `git pull --ff-only`. Для миграции запланируйте перерыв в работе сайта и API.
 
 ```bash
-docker compose build api web
+docker compose build api web status
 docker compose stop caddy web api
-docker compose up -d --force-recreate web caddy
+docker compose up -d --force-recreate web status caddy
 docker compose ps --all
 docker compose logs migrate
 curl --fail --show-error https://games.example.com/health/ready
