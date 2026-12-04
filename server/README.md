@@ -269,3 +269,20 @@ directions, consumes the code atomically, and cannot restore a friendship
 that was later removed. The local contact records stay available during
 migration. If either saved record is missing or cannot be matched, send a
 new account friend request by profile ID or profile link.
+
+## Public platform metrics
+
+GET /v1/platform-metrics returns four totals and UTC collection and snapshot
+timestamps. The server caches one snapshot for 15 seconds. Active launcher
+accounts have a valid session and a heartbeat from the last 90 seconds.
+Multiple devices of the same account count once. The account count includes
+existing native and provisioned accounts. Total play time sums the union of
+measured intervals for each account across games and devices.
+
+Game downloads count completed full transfers recorded by the launcher.
+HTTP, torrents and plugin-owned transfers share the job UUID as the event
+key. The launcher can recover a confirmed transfer from persisted job data
+and retry after sign-in. Updates, add-ons, imports, failures and unfinished
+transfers do not create an event. Already accepted historical events remain
+part of the count. Older local job records without confirmation remain in
+local history. The endpoint exposes only the totals and timestamps.

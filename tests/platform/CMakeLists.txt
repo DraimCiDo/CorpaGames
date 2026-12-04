@@ -23,6 +23,7 @@ add_test(NAME library_platform_identity COMMAND library_platform_identity_test)
 qt_add_executable(download_completion_outbox_test
     download_completion_outbox_test.cpp
     "${core}/jobs/download_completion_outbox.cpp"
+    "${core}/jobs/job_store.cpp"
 )
 target_compile_features(download_completion_outbox_test PRIVATE cxx_std_20)
 target_include_directories(download_completion_outbox_test PRIVATE "${core}/jobs")

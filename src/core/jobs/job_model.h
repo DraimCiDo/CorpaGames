@@ -34,6 +34,7 @@ struct JobEntry {
     QString expectedSteamAppId;
     QString createdAt;
     QString completedAt;
+    QString transferCompletedAt;
 };
 
 class JobModel : public QAbstractListModel

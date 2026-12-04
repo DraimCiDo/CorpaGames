@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -49,6 +50,7 @@ JobEntry jobFromJson(const QJsonObject& obj)
     job.expectedSteamAppId = obj.value(QStringLiteral("expectedSteamAppId")).toString();
     job.createdAt = obj.value(QStringLiteral("createdAt")).toString();
     job.completedAt = obj.value(QStringLiteral("completedAt")).toString();
+    job.transferCompletedAt = obj.value(QStringLiteral("transferCompletedAt")).toString();
     return job;
 }
 
@@ -82,6 +84,8 @@ QJsonObject jobToJson(const JobEntry& job)
         obj.insert(QStringLiteral("expectedSteamAppId"), job.expectedSteamAppId);
     obj.insert(QStringLiteral("createdAt"), job.createdAt);
     obj.insert(QStringLiteral("completedAt"), job.completedAt);
+    if (!job.transferCompletedAt.isEmpty())
+        obj.insert(QStringLiteral("transferCompletedAt"), job.transferCompletedAt);
     return obj;
 }
 
@@ -163,10 +167,12 @@ void JobStore::save()
     for (const auto& job : m_jobs)
         array.append(jobToJson(job));
 
-    QFile file(jobsFilePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    QSaveFile file(jobsFilePath());
+    if (!file.open(QIODevice::WriteOnly))
         return;
-    file.write(QJsonDocument(array).toJson(QJsonDocument::Indented));
+    const QByteArray data = QJsonDocument(array).toJson(QJsonDocument::Indented);
+    if (file.write(data) == data.size())
+        file.commit();
 }
 
 } // namespace arachnel::core

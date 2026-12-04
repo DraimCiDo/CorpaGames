@@ -272,9 +272,10 @@ JobEntry JobOrchestrator::jobFromModelRow(int row) const
     job.artifactPath = m_jobs->data(idx, JobModel::ArtifactPathRole).toString();
     job.createdAt = m_jobs->data(idx, JobModel::CreatedAtRole).toString();
     job.completedAt = m_jobs->data(idx, JobModel::CompletedAtRole).toString();
-    // Expected markers live on the store (not QML roles); keep them across progress updates.
+    // Keep transfer and catalog metadata across model updates.
     if (m_jobStore) {
         if (const JobEntry* stored = m_jobStore->jobById(job.id)) {
+            job.transferCompletedAt = stored->transferCompletedAt;
             job.expectedVersion = stored->expectedVersion;
             job.expectedUploadDate = stored->expectedUploadDate;
             job.expectedSteamAppId = stored->expectedSteamAppId;

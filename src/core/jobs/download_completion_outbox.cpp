@@ -58,11 +58,11 @@ bool DownloadCompletionOutbox::open()
 
 bool DownloadCompletionOutbox::record(const JobEntry& job)
 {
-    if (job.kind != JobKind::Download || job.status != QStringLiteral("completed")
+    if (job.kind != JobKind::Download || job.transferCompletedAt.isEmpty()
         || job.entryId.isEmpty() || job.sourceId.isEmpty() || !job.parentEntryId.isEmpty())
         return true;
     const QUuid id(job.id);
-    const QDateTime occurredAt = QDateTime::fromString(job.completedAt, Qt::ISODate);
+    const QDateTime occurredAt = QDateTime::fromString(job.transferCompletedAt, Qt::ISODate);
     if (id.isNull() || !occurredAt.isValid() || !open())
         return false;
     QSqlQuery query(m_database);

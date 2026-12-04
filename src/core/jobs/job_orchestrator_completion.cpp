@@ -17,13 +17,18 @@ void JobOrchestrator::completePluginDownload(const QString& jobId, const QString
     if (row < 0)
         return;
     JobEntry job = jobFromModelRow(row);
+    if (isJobTerminal(job.status))
+        return;
     job.status = QStringLiteral("completed");
     job.progress = 100;
     job.detail = QStringLiteral("Installed");
     job.artifactPath = installPath;
     job.completedAt = isoNow();
+    if (job.transferCompletedAt.isEmpty())
+        job.transferCompletedAt = job.completedAt;
     updateJobInModel(job);
     persistJob(job);
+    m_jobStore->save();
     const JobKind kind = m_jobKinds.value(jobId, job.kind);
     m_jobKinds.remove(jobId);
     m_pluginSpeed.remove(jobId);
@@ -332,6 +337,8 @@ void JobOrchestrator::onTorrentFinished(const QString& jobId, const QString& sav
         return;
 
     JobEntry job = jobFromModelRow(row);
+    if (isJobTerminal(job.status))
+        return;
     const JobKind kind = m_jobKinds.value(jobId, JobKind::Download);
 
     job.status = QStringLiteral("completed");
@@ -339,8 +346,11 @@ void JobOrchestrator::onTorrentFinished(const QString& jobId, const QString& sav
     job.detail = QStringLiteral("Download complete");
     job.artifactPath = savePath;
     job.completedAt = isoNow();
+    if (job.transferCompletedAt.isEmpty())
+        job.transferCompletedAt = job.completedAt;
     updateJobInModel(job);
     persistJob(job);
+    m_jobStore->save();
 
     emit downloadCompleted(jobId, job.entryId, job.sourceId, savePath, kind, job.libraryId);
     m_jobKinds.remove(jobId);
@@ -397,6 +407,8 @@ void JobOrchestrator::onHttpFinished(const QString& jobId, const QString& filePa
         return;
 
     JobEntry job = jobFromModelRow(row);
+    if (isJobTerminal(job.status))
+        return;
     const JobKind kind = m_jobKinds.value(jobId, JobKind::Download);
 
     job.status = QStringLiteral("completed");
@@ -404,8 +416,11 @@ void JobOrchestrator::onHttpFinished(const QString& jobId, const QString& filePa
     job.detail = QStringLiteral("Download complete");
     job.artifactPath = filePath;
     job.completedAt = isoNow();
+    if (job.transferCompletedAt.isEmpty())
+        job.transferCompletedAt = job.completedAt;
     updateJobInModel(job);
     persistJob(job);
+    m_jobStore->save();
 
     emit downloadCompleted(jobId, job.entryId, job.sourceId, filePath, kind, job.libraryId);
     m_jobKinds.remove(jobId);

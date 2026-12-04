@@ -194,6 +194,10 @@ void CoreController::initializeServices()
     DownloadCompletionOutbox* outbox = nullptr;
     if (!appData.isEmpty()) {
         outbox = new DownloadCompletionOutbox(QDir(appData).filePath(QStringLiteral("download-events.sqlite")), this);
+        for (const JobEntry& job : m_jobStore.jobs()) {
+            if (!outbox->record(job))
+                qWarning("Could not recover completed download for synchronization");
+        }
         connect(m_jobOrchestrator, &JobOrchestrator::downloadCompleted, outbox, [this, outbox](const QString& jobId) {
             const JobEntry* job = m_jobStore.jobById(jobId);
             if (job && !outbox->record(*job))

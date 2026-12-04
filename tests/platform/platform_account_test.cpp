@@ -95,6 +95,7 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
     job.sourceId = QStringLiteral("igruha");
     job.status = QStringLiteral("completed");
     job.completedAt = QStringLiteral("2026-01-02T03:04:05Z");
+    job.transferCompletedAt = job.completedAt;
     QVERIFY(outbox.record(job));
 
     QTcpServer server;

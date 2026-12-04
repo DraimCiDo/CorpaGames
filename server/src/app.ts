@@ -6,6 +6,7 @@ import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify
 import type { Pool } from 'pg';
 import { registerNativeAuth } from './native-auth-routes.js';
 import { registerChatNotifications } from './chat-notifications.js';
+import { registerPlatformMetrics } from './platform-metrics.js';
 import { registerAccounts } from './account-routes.js';
 import type { AccountAuthenticator } from './oidc.js';
 import type { CatalogGame, GameReference } from './catalog.js';
@@ -104,6 +105,7 @@ export async function buildApp({
   if (accounts) {
     const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);
     registerAccounts(app, accounts.pool, accounts.authenticate, notify);
+    registerPlatformMetrics(app, accounts.pool);
   }
 
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
