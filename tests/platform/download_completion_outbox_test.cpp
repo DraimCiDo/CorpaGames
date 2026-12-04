@@ -42,7 +42,9 @@ void DownloadCompletionOutboxTest::retriesAcrossRestartsWithoutReplayingAcknowle
         DownloadCompletionOutbox concurrentWriter(database);
         QVERIFY(outbox.record(later));
         QVERIFY(outbox.record(first));
-        QVERIFY(concurrentWriter.record(first));
+        JobEntry replayed = first;
+        replayed.completedAt = later.completedAt;
+        QVERIFY(concurrentWriter.record(replayed));
         const auto batch = outbox.pending(1);
         QCOMPARE(batch.size(), 1);
         QCOMPARE(batch.first().id, first.id);
