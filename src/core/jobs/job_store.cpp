@@ -43,6 +43,8 @@ JobEntry jobFromJson(const QJsonObject& obj)
     job.parentEntryId = obj.value(QStringLiteral("parentEntryId")).toString();
     job.referer = obj.value(QStringLiteral("referer")).toString();
     job.httpDownload = obj.value(QStringLiteral("httpDownload")).toBool(false);
+    for (const auto& url : obj.value(QStringLiteral("httpUrls")).toArray())
+        job.httpUrls.append(url.toString());
     job.pluginDownload = obj.value(QStringLiteral("pluginDownload")).toBool(false);
     job.artifactPath = obj.value(QStringLiteral("artifactPath")).toString();
     job.expectedVersion = obj.value(QStringLiteral("expectedVersion")).toString();
@@ -74,6 +76,8 @@ QJsonObject jobToJson(const JobEntry& job)
     obj.insert(QStringLiteral("parentEntryId"), job.parentEntryId);
     obj.insert(QStringLiteral("referer"), job.referer);
     obj.insert(QStringLiteral("httpDownload"), job.httpDownload);
+    if (!job.httpUrls.isEmpty())
+        obj.insert(QStringLiteral("httpUrls"), QJsonArray::fromStringList(job.httpUrls));
     obj.insert(QStringLiteral("pluginDownload"), job.pluginDownload);
     obj.insert(QStringLiteral("artifactPath"), job.artifactPath);
     if (!job.expectedVersion.isEmpty())

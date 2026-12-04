@@ -181,7 +181,8 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
                                      const QString& sourceId, const QString& downloadUri,
                                      const QString& saveSubdir, const QString& coverUrl,
                                      const QString& libraryId, const QString& parentEntryId,
-                                     bool httpDownload, const QString& referer, const CatalogEntry* release)
+                                     bool httpDownload, const QString& referer, const CatalogEntry* release,
+                                     const QStringList& httpUrls)
 {
     const QString jobId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const QString downloadsRoot = m_settings->resolvedDownloadsRoot(libraryId);
@@ -204,6 +205,7 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
     job.parentEntryId = parentEntryId;
     job.referer = referer;
     job.httpDownload = httpDownload;
+    job.httpUrls = httpUrls;
     if (release) {
         job.expectedVersion = release->version;
         job.expectedUploadDate = release->uploadDate;
@@ -238,7 +240,10 @@ void JobOrchestrator::startTorrent(const JobEntry& job)
 
 void JobOrchestrator::startHttp(const JobEntry& job)
 {
-    if (!m_http->addJob(job.id, job.magnetUri, job.referer, job.savePath)) {
+    const bool started = job.httpUrls.isEmpty()
+        ? m_http->addJob(job.id, job.magnetUri, job.referer, job.savePath)
+        : m_http->addBundle(job.id, job.httpUrls, job.referer, job.savePath);
+    if (!started) {
         JobEntry failed = job;
         failed.status = QStringLiteral("failed");
         failed.detail = QStringLiteral("Failed to start HTTP download");
@@ -287,6 +292,7 @@ JobEntry JobOrchestrator::jobFromModelRow(int row) const
     if (m_jobStore) {
         if (const JobEntry* stored = m_jobStore->jobById(job.id)) {
             job.transferCompletedAt = stored->transferCompletedAt;
+            job.httpUrls = stored->httpUrls;
             job.expectedVersion = stored->expectedVersion;
             job.expectedUploadDate = stored->expectedUploadDate;
             job.expectedSteamAppId = stored->expectedSteamAppId;
@@ -321,7 +327,8 @@ QString JobOrchestrator::startCatalogDownload(const CatalogEntry& entry, JobKind
     const bool http = uri.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
                       || uri.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
     return createJob(title, kind, entry.id, entry.sourceId, uri, prefix, entry.coverUrl, libId,
-                     {}, http, {}, &entry);
+                     {}, http, {}, &entry, http ? HttpDownloadSession::bundleUrls(uri, entry.magnetUris)
+                                                 : QStringList());
 }
 
 QString JobOrchestrator::startPluginOwnedDownload(const CatalogEntry& entry, JobKind kind,

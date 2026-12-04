@@ -8,6 +8,8 @@ namespace arachnel::core {
 
 inline QString downloadInstallArtifact(const JobEntry& job)
 {
+    if (!job.httpUrls.isEmpty() && job.artifactPath.isEmpty())
+        return {};
     const QString& path = job.artifactPath.isEmpty() ? job.savePath : job.artifactPath;
     if (path.isEmpty())
         return {};

@@ -2896,6 +2896,14 @@
 %2</translation>
     </message>
     <message>
+        <source>Could not download an archive volume</source>
+        <translation>Could not download an archive volume</translation>
+    </message>
+    <message>
+        <source>Could not publish the downloaded archive volumes</source>
+        <translation>Could not publish the downloaded archive volumes</translation>
+    </message>
+    <message>
         <source>Unsupported archive file</source>
         <translation>Unsupported archive file</translation>
     </message>

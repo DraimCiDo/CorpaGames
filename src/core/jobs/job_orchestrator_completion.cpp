@@ -94,7 +94,8 @@ QString JobOrchestrator::startAddonDownload(const CatalogEntry& parent,
             referer = addon.getfileUrl;
 
         return createJob(title, JobKind::Download, addon.id, parent.sourceId, url, saveSubdir,
-                         parent.coverUrl, libId, parent.id, true, referer);
+                         parent.coverUrl, libId, parent.id, true, referer, nullptr,
+                         HttpDownloadSession::bundleUrls(url, addon.magnetUris));
     }
 
     const QString magnet = pickMagnet(addon.magnetUris);
@@ -121,7 +122,7 @@ void JobOrchestrator::cancelJob(const QString& jobId)
     if (job.pluginDownload) {
         // CoreController/PluginHost cancel the plugin work; mark job here.
     } else if (job.httpDownload) {
-        m_http->cancel(jobId, job.savePath);
+        m_http->cancel(jobId, job.savePath, job.httpUrls);
     } else if (isJobRunning(job.status) || job.status == QStringLiteral("starting")) {
         m_torrent->cancel(jobId, true);
     } else {
@@ -209,7 +210,7 @@ void JobOrchestrator::removeJob(const QString& jobId)
 
     JobEntry job = jobFromModelRow(row);
     if (job.httpDownload) {
-        m_http->cancel(jobId, job.savePath);
+        m_http->cancel(jobId, job.savePath, job.httpUrls);
     } else if (!job.pluginDownload) {
         if (!isJobTerminal(job.status) && (isJobRunning(job.status) || job.status == QStringLiteral("starting")))
             m_torrent->cancel(jobId, false);
@@ -295,7 +296,7 @@ void JobOrchestrator::clearFinishedJobs()
         const JobEntry job = jobFromModelRow(i);
         if (isJobTerminal(job.status)) {
             if (job.httpDownload)
-                m_http->cancel(job.id, job.savePath);
+                m_http->cancel(job.id, job.savePath, job.httpUrls);
             m_jobKinds.remove(job.id);
         } else {
             remaining.append(job);
@@ -322,7 +323,7 @@ void JobOrchestrator::pruneFinishedJobs()
         if (m_keepFinishedJob && m_keepFinishedJob(job))
             continue;
         if (job.httpDownload && job.status == QStringLiteral("failed")
-            && m_http->hasPartial(job.id, job.magnetUri, job.savePath))
+            && m_http->hasPartial(job.id, job.magnetUri, job.savePath, job.httpUrls))
             continue;
 
         QDateTime done = QDateTime::fromString(job.completedAt, Qt::ISODate);

@@ -4,6 +4,7 @@
 
 #include <QAbstractListModel>
 #include <QString>
+#include <QStringList>
 #include <QVariantMap>
 
 namespace arachnel::core {
@@ -26,6 +27,7 @@ struct JobEntry {
     QString parentEntryId;
     QString referer;
     bool httpDownload = false;
+    QStringList httpUrls;
     bool pluginDownload = false;
     QString artifactPath;
     /** Remote markers captured when the job started (Steam/plugin update commit). */

@@ -25,6 +25,8 @@ private slots:
     void resumesWithValidatedRanges_data();
     void resumesWithValidatedRanges();
     void cancelDiscardsPausedData();
+    void transfersAnArchiveBundle_data();
+    void transfersAnArchiveBundle();
     void preservesTheExactArtifactAfterInterruptedInstallation();
 };
 
@@ -276,6 +278,105 @@ void HttpDownloadSessionTest::cancelDiscardsPausedData()
     QVERIFY(failed.isEmpty());
 }
 
+void HttpDownloadSessionTest::transfersAnArchiveBundle_data()
+{
+    QTest::addColumn<QString>("action");
+    QTest::newRow("network failure") << QStringLiteral("retry");
+    QTest::newRow("pause and restart") << QStringLiteral("pause");
+    QTest::newRow("cancel and restart") << QStringLiteral("cancel");
+}
+
+void HttpDownloadSessionTest::transfersAnArchiveBundle()
+{
+    QFETCH(QString, action);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+    const QString first = origin + "/Game.7z.001?token=one";
+    const QString second = origin + "/game.7z.002?token=two";
+    const QStringList urls{first, second};
+    QCOMPARE(HttpDownloadSession::bundleUrls(second, {second, first, first + "&mirror=1",
+                                                       origin + "/other.7z.003"}), urls);
+    QVERIFY(HttpDownloadSession::bundleUrls(first, {first, first + "&mirror=1"}).isEmpty());
+    QCOMPARE(HttpDownloadSession::bundleUrls(origin + "/game.r00", {origin + "/game.rar"}),
+             (QStringList{origin + "/game.rar", origin + "/game.r00"}));
+    int firstRequests = 0;
+    QList<QByteArray> secondRequests;
+    connect(&server, &QTcpServer::newConnection, &server, [&]() {
+        auto* socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        connect(socket, &QTcpSocket::readyRead, socket, [&, socket]() {
+            if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n"))
+                return;
+            const auto request = socket->readAll().toLower();
+            const bool isFirst = request.startsWith("get /game.7z.001?token=one ");
+            if (isFirst)
+                ++firstRequests;
+            else
+                secondRequests.append(request);
+            const bool initialSecond = !isFirst && secondRequests.size() == 1;
+            const bool usingRange = !isFirst && request.contains("\r\nrange: bytes=4-\r\n");
+            QByteArray response = usingRange
+                ? "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 4-7/8\r\nContent-Length: 4\r\n"
+                : "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n";
+            response += "ETag: \"volume\"\r\nContent-Disposition: attachment; filename=generic.bin\r\n\r\n";
+            response += isFirst ? "first001" : initialSecond ? "part" : usingRange ? "DONE" : "partDONE";
+            socket->write(response);
+            if (!initialSecond || action == "retry")
+                socket->disconnectFromHost();
+        });
+    });
+
+    {
+        HttpDownloadSession session;
+        QSignalSpy finished(&session, &HttpDownloadSession::httpFinished);
+        QSignalSpy failed(&session, &HttpDownloadSession::httpFailed);
+        QSignalSpy progress(&session, &HttpDownloadSession::httpProgress);
+        const QStringList gap{first, origin + "/Game.7z.003"};
+        QVERIFY(!session.addBundle("bundle", gap, {}, directory.path()));
+        QVERIFY(session.addBundle("bundle", urls, {}, directory.path()));
+        QTRY_COMPARE(secondRequests.size(), 1);
+        if (action == "retry")
+            QTRY_COMPARE(failed.size(), 1);
+        else
+            QTRY_VERIFY(!progress.isEmpty() && progress.last().at(2).toLongLong() == 12);
+        QVERIFY(finished.isEmpty());
+        QVERIFY(QDir(directory.path()).entryList(QDir::Dirs | QDir::NoDotAndDotDot).isEmpty());
+        QVERIFY(session.hasPartial("bundle", first, directory.path(), urls));
+        if (action == "pause")
+            QVERIFY(session.pause("bundle"));
+        if (action == "cancel") {
+            session.cancel("bundle", directory.path(), urls);
+            QVERIFY(!session.hasPartial("bundle", first, directory.path(), urls));
+        }
+    }
+
+    HttpDownloadSession restarted;
+    QSignalSpy finished(&restarted, &HttpDownloadSession::httpFinished);
+    QSignalSpy failed(&restarted, &HttpDownloadSession::httpFailed);
+    QVERIFY(restarted.addBundle("bundle", urls, {}, directory.path()));
+    QTRY_COMPARE(finished.size(), 1);
+    QVERIFY(failed.isEmpty());
+    QCOMPARE(firstRequests, action == "cancel" ? 2 : 1);
+    QCOMPARE(secondRequests.size(), 2);
+    QCOMPARE(secondRequests.last().contains("\r\nif-range: \"volume\"\r\n"), action != "cancel");
+    const QDir package(finished.first().at(1).toString());
+    QCOMPARE(package.entryList(QDir::Files), (QStringList{"Game.7z.001", "Game.7z.002"}));
+    QFile firstFile(package.filePath("Game.7z.001"));
+    QFile secondFile(package.filePath("Game.7z.002"));
+    QVERIFY(firstFile.open(QIODevice::ReadOnly));
+    QVERIFY(secondFile.open(QIODevice::ReadOnly));
+    QCOMPARE(firstFile.readAll(), "first001");
+    QCOMPARE(secondFile.readAll(), "partDONE");
+    QVERIFY(!restarted.hasPartial("bundle", first, directory.path(), urls));
+    QVERIFY(restarted.addBundle("bundle", urls, {}, directory.path()));
+    QCOMPARE(finished.size(), 2);
+    QCOMPARE(finished.last().at(1), finished.first().at(1));
+    QCOMPARE(secondRequests.size(), 2);
+}
+
 void HttpDownloadSessionTest::preservesTheExactArtifactAfterInterruptedInstallation()
 {
     using namespace arachnel::core;
@@ -338,6 +439,14 @@ void HttpDownloadSessionTest::preservesTheExactArtifactAfterInterruptedInstallat
     torrent.pluginDownload = true;
     torrent.status = QStringLiteral("installing");
     QVERIFY(!recoverInterruptedInstall(torrent, job.completedAt));
+    QVERIFY(job.httpUrls.isEmpty());
+    JobEntry bundle = job;
+    bundle.artifactPath.clear();
+    bundle.httpUrls = {"https://files.test/game.7z.001", "https://files.test/game.7z.002"};
+    original.setJobs({bundle});
+    restored.load();
+    QCOMPARE(restored.jobs().first().httpUrls, bundle.httpUrls);
+    QVERIFY(downloadInstallArtifact(restored.jobs().first()).isEmpty());
     QVERIFY(QDir(jobData).removeRecursively());
 }
 

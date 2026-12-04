@@ -2898,6 +2898,14 @@
 %2</translation>
     </message>
     <message>
+        <source>Could not download an archive volume</source>
+        <translation>Не удалось загрузить том архива</translation>
+    </message>
+    <message>
+        <source>Could not publish the downloaded archive volumes</source>
+        <translation>Не удалось сохранить комплект томов архива</translation>
+    </message>
+    <message>
         <source>Unsupported archive file</source>
         <translation>Формат архива не поддерживается</translation>
     </message>

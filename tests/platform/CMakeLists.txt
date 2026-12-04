@@ -35,9 +35,11 @@ qt_add_executable(http_download_session_test
     http_download_session_test.cpp
     "${core}/jobs/job_store.cpp"
     "${core}/jobs/http_download_session.cpp"
+    "${core}/install/install_analysis.cpp"
+    "${core}/install/install_heuristics.cpp"
 )
 target_compile_features(http_download_session_test PRIVATE cxx_std_20)
-target_include_directories(http_download_session_test PRIVATE "${core}/jobs")
+target_include_directories(http_download_session_test PRIVATE "${core}/jobs" "${core}/install")
 target_link_libraries(http_download_session_test PRIVATE Qt6::Core Qt6::Network Qt6::Test)
 add_test(NAME http_download_session COMMAND http_download_session_test)
 
