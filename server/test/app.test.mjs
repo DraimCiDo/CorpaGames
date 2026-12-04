@@ -3,7 +3,10 @@ import { test } from 'node:test';
 import { buildApp } from '../dist/app.js';
 
 test('liveness and OpenAPI remain available during a database outage', async (context) => {
-  const app = await buildApp({ checkDatabase: async () => { throw new Error('private database details'); } });
+  const app = await buildApp({
+    checkDatabase: async () => { throw new Error('private database details'); },
+    resolveGame: async () => null,
+  });
   context.after(() => app.close());
 
   const live = await app.inject('/health/live');
@@ -23,6 +26,7 @@ test('liveness and OpenAPI remain available during a database outage', async (co
 test('readiness reports a recovered database without an API restart', async (context) => {
   let available = false;
   const app = await buildApp({
+    resolveGame: async () => null,
     checkDatabase: async () => {
       if (!available) throw new Error('offline');
     },
@@ -34,4 +38,21 @@ test('readiness reports a recovered database without an API restart', async (con
   const ready = await app.inject('/health/ready');
   assert.equal(ready.statusCode, 200);
   assert.deepEqual(ready.json(), { status: 'ready' });
+});
+
+test('catalog lookups distinguish missing references and a database outage', async (context) => {
+  const app = await buildApp({
+    checkDatabase: async () => {},
+    resolveGame: async ({ externalId }) => {
+      if (externalId === 'outage') throw new Error('private database details');
+      return null;
+    },
+  });
+  context.after(() => app.close());
+
+  assert.equal((await app.inject('/v1/catalog/references/STEAM/123')).statusCode, 400);
+  assert.equal((await app.inject('/v1/catalog/references/steam/123')).statusCode, 404);
+  const outage = await app.inject('/v1/catalog/references/steam/outage');
+  assert.equal(outage.statusCode, 503);
+  assert.deepEqual(outage.json(), { status: 'unavailable' });
 });

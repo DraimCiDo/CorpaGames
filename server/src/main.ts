@@ -1,5 +1,6 @@
-import pg from 'pg';
 import { buildApp } from './app.js';
+import { resolveCatalogGame } from './catalog.js';
+import { checkDatabase, createPool } from './database.js';
 
 function readPort(value: string | undefined) {
   const port = Number(value ?? '3000');
@@ -9,16 +10,12 @@ function readPort(value: string | undefined) {
   return port;
 }
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error('DATABASE_URL is required');
-}
-
 const env = { host: process.env.HOST ?? '127.0.0.1', port: readPort(process.env.PORT) };
-const pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 2_000, query_timeout: 2_000 });
+const pool = createPool(process.env.DATABASE_URL);
 const app = await buildApp({
   logger: { redact: ['req.headers.authorization', 'req.headers.cookie'] },
-  checkDatabase: async () => { await pool.query('SELECT 1'); },
+  checkDatabase: () => checkDatabase(pool),
+  resolveGame: (reference) => resolveCatalogGame(pool, reference),
 });
 
 pool.on('error', () => app.log.error('Idle database connection failed'));

@@ -9,16 +9,19 @@ npm test
 docker compose up -d --wait postgres
 ```
 
-Start the API on Linux:
+Apply migrations and start the API on Linux:
 
 ```sh
-DATABASE_URL=postgres://corpagames:local-development@127.0.0.1:5432/corpagames npm start
+export DATABASE_URL=postgres://corpagames:local-development@127.0.0.1:5432/corpagames
+npm run migrate
+npm start
 ```
 
 Start it in Windows PowerShell:
 
 ```powershell
 $env:DATABASE_URL = 'postgres://corpagames:local-development@127.0.0.1:5432/corpagames'
+npm run migrate
 npm start
 ```
 
@@ -29,7 +32,23 @@ credentials and endpoint for your own deployment outside this local stack.
 | Endpoint | Behavior |
 | --- | --- |
 | `GET /health/live` | Reports that the HTTP process is responding |
-| `GET /health/ready` | Returns HTTP 200 when PostgreSQL accepts a query, HTTP 503 when it is unavailable |
+| `GET /health/ready` | Returns HTTP 200 when PostgreSQL accepts queries and has the expected schema, HTTP 503 otherwise |
+| `GET /v1/catalog/references/{namespace}/{externalId}` | Resolves a curated reference to the canonical game ID and title. Pass `editionKey` for a specific edition |
 | `GET /openapi.json` | Serves the current HTTP contract |
 
 Responses include `X-Request-Id` for lookup in the server logs.
+
+## PostgreSQL checks and backups
+
+Set `TEST_DATABASE_URL` to a PostgreSQL test connection and run `npm test`.
+The integration test creates and removes its own schema. Existing migrations
+keep their original checksums. Add a new ordered migration for schema changes.
+
+For a local test backup, stop writes and dump custom-format data from the Compose
+service. Restore into a separate empty database before trusting the backup:
+
+```sh
+docker compose exec -T postgres pg_dump -U corpagames -Fc corpagames > corpagames-test.dump
+docker compose exec -T postgres createdb -U corpagames corpagames_restore
+docker compose exec -T postgres pg_restore -U corpagames -d corpagames_restore --exit-on-error < corpagames-test.dump
+```

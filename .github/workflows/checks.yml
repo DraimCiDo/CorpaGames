@@ -58,4 +58,11 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
-      - run: npm test
+      - if: runner.os == 'Linux'
+        run: docker compose up -d --wait postgres
+      - if: runner.os == 'Linux'
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://corpagames:local-development@127.0.0.1:5432/corpagames
+      - if: runner.os == 'Windows'
+        run: npm test
