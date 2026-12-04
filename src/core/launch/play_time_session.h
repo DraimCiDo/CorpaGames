@@ -14,6 +14,7 @@ struct PlayTimeInterval {
     int ordinal = 0;
     qint64 startedAtMs = 0;
     qint64 durationMs = 0;
+    QString profileId;
 };
 
 class PlayTimeSession
@@ -21,7 +22,7 @@ class PlayTimeSession
 public:
     using Record = std::function<bool(const PlayTimeInterval&)>;
 
-    void start(QString gameId, const QUuid& sessionId);
+    void start(QString gameId, const QUuid& sessionId, const QString& profileId = {});
     void observe(bool running, qint64 monotonicMs, qint64 utcMs, const Record& record);
     void finish(const Record& record);
 

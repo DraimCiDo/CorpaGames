@@ -32,10 +32,11 @@ add_test(NAME download_completion_outbox COMMAND download_completion_outbox_test
 qt_add_executable(platform_account_test
     platform_account_test.cpp
     "${core}/platform/platform_account.cpp"
+    "${core}/library/play_time_store.cpp"
     "${core}/jobs/download_completion_outbox.cpp"
 )
 target_compile_features(platform_account_test PRIVATE cxx_std_20)
-target_include_directories(platform_account_test PRIVATE "${core}/jobs" "${core}/platform")
+target_include_directories(platform_account_test PRIVATE "${core}/jobs" "${core}/platform" "${core}/library" "${core}/launch")
 target_link_libraries(platform_account_test PRIVATE Qt6::Core Qt6::Network Qt6::Sql Qt6::Test)
 add_test(NAME platform_account COMMAND platform_account_test)
 

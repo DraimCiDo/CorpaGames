@@ -13,10 +13,15 @@ class LibraryStore;
 
 class LibraryPlatformIdentity final : public QObject
 {
+    Q_OBJECT
+
 public:
     LibraryPlatformIdentity(QUrl apiBaseUrl, LibraryStore& store, LibraryModel& model, QObject* parent = nullptr);
     bool isConfigured() const;
     void refresh(const QString& gameId);
+
+signals:
+    void identityResolved(const QString& gameId, const QString& platformGameId);
 
 private:
     QUrl m_apiBaseUrl;

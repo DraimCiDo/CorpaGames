@@ -1,6 +1,7 @@
 #include "platform_account.h"
 
 #include "download_completion_outbox.h"
+#include "play_time_store.h"
 
 #include <QHostAddress>
 #include <QJsonArray>
@@ -31,6 +32,7 @@ PlatformAccount::PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox, 
 {
     m_uploadTimer.setInterval(15000);
     connect(&m_uploadTimer, &QTimer::timeout, this, &PlatformAccount::uploadDownloadCompletions);
+    connect(&m_uploadTimer, &QTimer::timeout, this, &PlatformAccount::uploadPlayTime);
     m_tokenTimer.setSingleShot(true);
     connect(&m_tokenTimer, &QTimer::timeout, this, [this]() { reset(tr("The CorpaGames session expired. Sign in again.")); });
 }
@@ -106,11 +108,13 @@ void PlatformAccount::startSession(const QByteArray& response)
     m_displayName = profile.value(QStringLiteral("displayName")).toString();
     m_publicProfile = profile.value(QStringLiteral("visibility")).toString() == QLatin1String("public");
     m_busy = false;
+    m_downloadUploadsAllowed = true;
     m_tokenTimer.start(expires * 1000);
     emit stateChanged();
-    if (m_outbox && signedIn()) {
+    if ((m_outbox || m_playTime) && signedIn()) {
         m_uploadTimer.start();
         uploadDownloadCompletions();
+        uploadPlayTime();
     }
 }
 
@@ -133,7 +137,7 @@ QNetworkRequest PlatformAccount::apiRequest(const QString& route, bool json) con
 
 void PlatformAccount::uploadDownloadCompletions()
 {
-    if (!signedIn() || !m_outbox || m_uploadReply)
+    if (!signedIn() || !m_outbox || !m_downloadUploadsAllowed || m_uploadReply)
         return;
     const auto pending = m_outbox->pending(100);
     if (pending.isEmpty())
@@ -155,12 +159,58 @@ void PlatformAccount::uploadDownloadCompletions()
         if (status == 401) {
             reset(tr("The CorpaGames session expired. Sign in again."));
         } else if (status == 403) {
-            m_uploadTimer.stop();
+            m_downloadUploadsAllowed = false;
         } else if (status == 204 && reply->error() == QNetworkReply::NoError) {
             for (const auto& event : pending) {
                 if (!m_outbox->acknowledge(event.id))
                     qWarning("Could not acknowledge completed download");
             }
+        }
+    });
+}
+
+void PlatformAccount::uploadPlayTime()
+{
+    if (!signedIn() || !m_playTime || m_playTimeReply)
+        return;
+
+    for (const QString& gameId : m_playTime->unmapped(m_profileId))
+        emit playTimeIdentityNeeded(gameId);
+    const auto pending = m_playTime->pending(m_profileId);
+    if (pending.isEmpty())
+        return;
+
+    QJsonArray intervals;
+    for (const auto& event : pending) {
+        const auto& interval = event.interval;
+        intervals.append(QJsonObject{
+            {QStringLiteral("sessionId"), interval.sessionId.toString(QUuid::WithoutBraces)},
+            {QStringLiteral("ordinal"), interval.ordinal},
+            {QStringLiteral("gameId"), event.platformGameId},
+            {QStringLiteral("startedAtMs"), interval.startedAtMs},
+            {QStringLiteral("durationMs"), interval.durationMs},
+        });
+    }
+    const auto body = QJsonDocument(QJsonObject{{QStringLiteral("intervals"), intervals}}).toJson(QJsonDocument::Compact);
+    auto* reply = m_network.post(apiRequest(QStringLiteral("/v1/me/play-time")), body);
+    m_playTimeReply = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, pending]() {
+        reply->deleteLater();
+        if (m_playTimeReply != reply)
+            return;
+
+        m_playTimeReply.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401) {
+            reset(tr("The CorpaGames session expired. Sign in again."));
+        } else if (status == 204 && reply->error() == QNetworkReply::NoError) {
+            for (const auto& event : pending) {
+                if (!m_playTime->acknowledge(event.interval))
+                    qWarning("Could not acknowledge play time");
+            }
+        } else if (status == 422) {
+            for (const auto& event : pending)
+                m_playTime->invalidateMapping(event);
         }
     });
 }
@@ -218,6 +268,10 @@ void PlatformAccount::reset(const QString& failure)
     m_uploadReply.clear();
     if (upload)
         upload->abort();
+    auto playTime = m_playTimeReply;
+    m_playTimeReply.clear();
+    if (playTime)
+        playTime->abort();
     auto reply = m_request;
     m_request.clear();
     if (reply)

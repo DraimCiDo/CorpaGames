@@ -21,6 +21,7 @@ class PlayTimeTest : public QObject
 private slots:
     void countsOnlyConsecutiveProcessObservations();
     void persistsCheckpointsAndRetriesWrites();
+    void keepsUploadOwnershipAndLocalHistory();
     void recognizesTheActualNativeProcess();
     void requiresTheMappedExecutableForProton();
 };
@@ -94,6 +95,48 @@ void PlayTimeTest::persistsCheckpointsAndRetriesWrites()
     for (qint64 time = 0; time <= 16'500; time += 1'500)
         session.observe(true, time, utc + time, record);
     QCOMPARE(reopened.milliseconds(game), 31'500);
+}
+
+void PlayTimeTest::keepsUploadOwnershipAndLocalHistory()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString database = directory.filePath(QStringLiteral("play-time.sqlite"));
+    const QString game = QStringLiteral("game");
+    const auto accountA = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto accountB = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto canonical = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QUrl origin(QStringLiteral("https://games.example.test"));
+    const auto utc = QDateTime::currentMSecsSinceEpoch() - 3'000;
+    const auto unowned = PlayTimeInterval{QUuid::createUuid(), game, 0, utc, 1'000, {}};
+    const auto owned = PlayTimeInterval{QUuid::createUuid(), game, 0, utc, 1'000, accountA};
+    {
+        PlayTimeStore store(database, nullptr, origin);
+        QVERIFY(store.record(unowned));
+        QVERIFY(store.record(owned));
+        QCOMPARE(store.unmapped(accountA), QStringList{game});
+        QVERIFY(store.pending(accountA).isEmpty());
+        QVERIFY(store.unmapped(accountB).isEmpty());
+        store.bindGame(game, canonical);
+    }
+
+    PlayTimeStore otherServer(database, nullptr, QUrl(QStringLiteral("https://other.example.test")));
+    otherServer.bindGame(game, canonical);
+    QVERIFY(otherServer.pending(accountA).isEmpty());
+    PlayTimeStore store(database, nullptr, origin);
+    QVERIFY(store.pending(accountB).isEmpty());
+    const auto pending = store.pending(accountA);
+    QCOMPARE(pending.size(), 1);
+    QCOMPARE(pending.first().platformGameId, canonical);
+    QCOMPARE(pending.first().interval.sessionId, owned.sessionId);
+    store.invalidateMapping(pending.first());
+    QVERIFY(store.pending(accountA).isEmpty());
+    QCOMPARE(store.unmapped(accountA), QStringList{game});
+    store.bindGame(game, canonical);
+    QVERIFY(store.acknowledge(pending.first().interval));
+    QVERIFY(store.record(owned));
+    QVERIFY(store.pending(accountA).isEmpty());
+    QCOMPARE(store.milliseconds(game), 2'000);
 }
 
 void PlayTimeTest::recognizesTheActualNativeProcess()

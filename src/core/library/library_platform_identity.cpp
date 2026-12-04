@@ -67,12 +67,13 @@ void LibraryPlatformIdentity::refresh(const QString& gameId)
         if (id.isNull() || !current || current->id != externalId || current->sourceId != sourceId)
             return;
         const QString canonicalId = id.toString(QUuid::WithoutBraces);
-        if (current->platformGameId == canonicalId)
-            return;
-        LibraryGame updated = *current;
-        updated.platformGameId = canonicalId;
-        m_store.upsertGame(updated);
-        m_model.replaceGame(updated);
+        if (current->platformGameId != canonicalId) {
+            LibraryGame updated = *current;
+            updated.platformGameId = canonicalId;
+            m_store.upsertGame(updated);
+            m_model.replaceGame(updated);
+        }
+        emit identityResolved(gameId, canonicalId);
     });
 }
 

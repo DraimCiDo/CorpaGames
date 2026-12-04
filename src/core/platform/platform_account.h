@@ -9,6 +9,7 @@
 namespace arachnel::core {
 
 class DownloadCompletionOutbox;
+class PlayTimeStore;
 
 class PlatformAccount final : public QObject
 {
@@ -24,6 +25,8 @@ class PlatformAccount final : public QObject
 
 public:
     explicit PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox = nullptr, QObject* parent = nullptr);
+
+    void setPlayTimeStore(PlayTimeStore* store) { m_playTime = store; }
 
     bool configured() const { return m_configured; }
     bool busy() const { return m_busy; }
@@ -41,18 +44,22 @@ public:
 
 signals:
     void stateChanged();
+    void playTimeIdentityNeeded(const QString& gameId);
 
 private:
     void authenticate(const QString& route, const QJsonObject& input, bool registration);
     void startSession(const QByteArray& response);
     QNetworkRequest apiRequest(const QString& path, bool json = true) const;
     void uploadDownloadCompletions();
+    void uploadPlayTime();
     void reset(const QString& failure = {});
 
     QUrl m_apiUrl;
     DownloadCompletionOutbox* m_outbox;
+    PlayTimeStore* m_playTime = nullptr;
     bool m_configured;
     bool m_busy = false;
+    bool m_downloadUploadsAllowed = true;
     bool m_publicProfile = false;
     QString m_error;
     QString m_profileId;
@@ -60,6 +67,7 @@ private:
     QByteArray m_accessToken;
     QPointer<QNetworkReply> m_request;
     QPointer<QNetworkReply> m_uploadReply;
+    QPointer<QNetworkReply> m_playTimeReply;
     QTimer m_uploadTimer;
     QTimer m_tokenTimer;
     QNetworkAccessManager m_network;

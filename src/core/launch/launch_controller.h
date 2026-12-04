@@ -51,6 +51,7 @@ public:
     void setGameSelectedLaunchOption(const QString& gameId, const QString& optionId);
     void stopRunningGame();
     void finishPlayTime();
+    void setPlayTimeProfile(const QString& profileId);
 
 signals:
     void runningGameChanged();
@@ -89,6 +90,7 @@ private:
     QElapsedTimer m_playClock;
     QByteArray m_playToken;
     QString m_playExecutable;
+    QString m_playProfileId;
     qint64 m_playLaunchedAtMs = 0;
     bool m_playUsesProton = false;
     QString m_lastSessionGameId;

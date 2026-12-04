@@ -475,9 +475,12 @@ void CoreController::initializeServices()
     m_gameUpdates = new GameUpdateService(&m_libraryStore, &m_settings, m_pluginHost,
                                           m_jobOrchestrator, &m_catalogCache, std::move(updateHooks));
 
+    const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL",
+                                                  QStringLiteral(CORPAGAMES_DEFAULT_API_URL)));
     LaunchController::Hooks launchHooks;
     if (!appData.isEmpty()) {
-        m_playTimeStore = new PlayTimeStore(QDir(appData).filePath(QStringLiteral("play-time.sqlite")), this);
+        m_playTimeStore = new PlayTimeStore(QDir(appData).filePath(QStringLiteral("play-time.sqlite")),
+                                            this, platformApiUrl);
         launchHooks.recordPlayTime = [this](const PlayTimeInterval& interval) {
             if (!m_playTimeStore->record(interval)) {
                 qWarning("Could not save an interval of CorpaGames play time");
@@ -528,14 +531,20 @@ void CoreController::initializeServices()
                 }
                 emit launchOptionSelectionRequested(gameId, list);
             });
-    const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL",
-                                                  QStringLiteral(CORPAGAMES_DEFAULT_API_URL)));
+    m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
+    m_platformAccount->setPlayTimeStore(m_playTimeStore);
+    connect(m_platformAccount, &PlatformAccount::stateChanged, m_launchController,
+            [this]() { m_launchController->setPlayTimeProfile(m_platformAccount->profileId()); });
     if (!platformApiUrl.isEmpty()) {
         auto* platformIdentity = new LibraryPlatformIdentity(platformApiUrl, m_libraryStore, m_library, this);
         connect(m_launchController, &LaunchController::runningGameChanged, platformIdentity,
                 [this, platformIdentity]() { platformIdentity->refresh(m_launchController->runningGameId()); });
+        connect(m_platformAccount, &PlatformAccount::playTimeIdentityNeeded,
+                platformIdentity, &LibraryPlatformIdentity::refresh);
+        if (m_playTimeStore)
+            connect(platformIdentity, &LibraryPlatformIdentity::identityResolved,
+                    m_playTimeStore, &PlayTimeStore::bindGame);
     }
-    m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
     m_socialController = new SocialController(this);
     connect(m_socialController, &SocialController::noticeRequested, this,
             [this](const QString& message) { showNotice(message); });

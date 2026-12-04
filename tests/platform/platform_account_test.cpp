@@ -1,7 +1,9 @@
 #include "download_completion_outbox.h"
 #include "job_model.h"
 #include "platform_account.h"
+#include "play_time_store.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -16,6 +18,8 @@
 using arachnel::core::DownloadCompletionOutbox;
 using arachnel::core::JobEntry;
 using arachnel::core::PlatformAccount;
+using arachnel::core::PlayTimeInterval;
+using arachnel::core::PlayTimeStore;
 
 namespace {
 
@@ -68,11 +72,11 @@ class PlatformAccountTest : public QObject
     Q_OBJECT
 
 private slots:
-    void registersAndRetriesUnacknowledgedDownload();
+    void registersAndRetriesUnacknowledgedEvents();
     void rejectsInsecureRemoteEndpoint();
 };
 
-void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
+void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
 {
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
@@ -94,6 +98,15 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
     QByteArray registration;
     int revocations = 0;
     QList<QByteArray> batches;
+    QList<QByteArray> playBatches;
+    const auto canonical = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto otherProfile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto before = QDateTime::currentMSecsSinceEpoch() - 3'000;
+    PlayTimeStore playTime(directory.filePath(QStringLiteral("play-time.sqlite")), nullptr, QUrl(origin));
+    const auto interval = PlayTimeInterval{QUuid::createUuid(), job.entryId, 0, before, 2'000, profileId};
+    QVERIFY(playTime.record(interval));
+    QVERIFY(playTime.record({QUuid::createUuid(), job.entryId, 0, before, 2'000, otherProfile}));
+    playTime.bindGame(job.entryId, canonical);
     respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
         if (line.startsWith("POST /v1/auth/register ")) {
             registration = body;
@@ -105,6 +118,10 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
             if (line.startsWith("POST /v1/download-completions ")) {
                 batches.append(body);
                 return {batches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
+            }
+            if (line.startsWith("POST /v1/me/play-time ")) {
+                playBatches.append(body);
+                return {playBatches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
             }
             if (line.startsWith("PATCH /v1/me/profile ")
                 && QJsonDocument::fromJson(body).object().value("visibility").toString() == "private") {
@@ -119,6 +136,7 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
     });
 
     PlatformAccount account(QUrl(origin), &outbox);
+    account.setPlayTimeStore(&playTime);
     QVERIFY(account.configured());
     QVERIFY(account.publicProfileUrl().isEmpty());
     account.registerAccount("player@example.test", "a-test-password", "Player");
@@ -136,6 +154,15 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedDownload()
     QTRY_COMPARE_WITH_TIMEOUT(batches.size(), 2, 17500);
     QCOMPARE(batches[0], batches[1]);
     QTRY_VERIFY(outbox.pending(10).isEmpty());
+    QTRY_COMPARE(playBatches.size(), 2);
+    QCOMPARE(playBatches[0], playBatches[1]);
+    const auto uploaded = QJsonDocument::fromJson(playBatches[0]).object().value("intervals").toArray();
+    QCOMPARE(uploaded.size(), 1);
+    QCOMPARE(uploaded.first().toObject().value("sessionId").toString(), interval.sessionId.toString(QUuid::WithoutBraces));
+    QCOMPARE(uploaded.first().toObject().value("gameId").toString(), canonical);
+    QTRY_VERIFY(playTime.pending(profileId).isEmpty());
+    QCOMPARE(playTime.pending(otherProfile).size(), 1);
+    QCOMPARE(playTime.milliseconds(job.entryId), 4'000);
     account.signOut();
     QVERIFY(!account.signedIn());
     QVERIFY(account.publicProfileUrl().isEmpty());

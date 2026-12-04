@@ -224,7 +224,7 @@ void LaunchController::markRunning(const LibraryGame& game, qint64 processId,
                                    const QUuid& playSession, qint64 launchedAtMs)
 {
     finishPlayTime();
-    m_playTime.start(game.id, playSession);
+    m_playTime.start(game.id, playSession, m_playProfileId);
     m_playClock.start();
     m_playToken = playSession.toByteArray(QUuid::WithoutBraces);
     m_playExecutable = executable;
@@ -588,6 +588,18 @@ bool LaunchController::hasLaunchLog(const QString& gameId) const
         return true;
     const QString path = launchLogFilePath(gameId);
     return !path.isEmpty() && QFileInfo::exists(path) && QFileInfo(path).size() > 0;
+}
+
+void LaunchController::setPlayTimeProfile(const QString& profileId)
+{
+    if (m_playProfileId == profileId)
+        return;
+
+    m_playProfileId = profileId;
+    if (m_playClock.isValid()) {
+        m_playTime.finish(m_hooks.recordPlayTime);
+        m_playTime.start(m_gameId, QUuid::createUuid(), profileId);
+    }
 }
 
 void LaunchController::finishPlayTime()

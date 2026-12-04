@@ -11,9 +11,9 @@ constexpr qint64 maxClockDriftMs = 1'500;
 
 }
 
-void PlayTimeSession::start(QString gameId, const QUuid& sessionId)
+void PlayTimeSession::start(QString gameId, const QUuid& sessionId, const QString& profileId)
 {
-    m_interval = {sessionId, std::move(gameId)};
+    m_interval = {sessionId, std::move(gameId), 0, 0, 0, profileId};
     m_confirmed = false;
 }
 
