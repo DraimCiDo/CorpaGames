@@ -57,7 +57,9 @@ bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
 
     install.downloadPath = second;
     install.targetPath = root + "/split-selected";
-    if (!write(download + "/unrelated.rar", "not an archive"))
+    if (!write(download + "/unrelated.rar", "not an archive")
+        || !write(download + "/unrelated.IsO", "not an image")
+        || plugin.analyzeDownload(install).methodId != "portable-archive")
         return false;
     const auto selected = plugin.installFromDownload(install);
     return selected.success && QFileInfo::exists(install.targetPath + "/Game.exe");
@@ -117,15 +119,21 @@ int main(int argc, char** argv)
         const auto failed = p->installFromDownload(ctx);
         ok = ok && !failed.success && QFileInfo::exists(target + "/Old.exe")
             && QFileInfo::exists(target + "/save.dat");
-        const auto image = tmp.path() + "/download-iso/game.iso";
+        const auto image = tmp.path() + "/download-iso/game.IsO";
         QDir().mkpath(QFileInfo(image).absolutePath());
         ok = ok && QFile::copy(QString::fromLocal8Bit(argv[2]), image);
         ctx.downloadPath = QFileInfo(image).absolutePath();
         const auto analysis = p->analyzeDownload(ctx);
-        ok = ok && analysis.canInstall && analysis.kind == InstallKind::Installer;
+        ok = ok && analysis.canInstall && analysis.kind == InstallKind::Installer
+            && !p->analyzeFileNames({"game.IsO", "disc2.iso"}).canInstall;
         const auto installed = p->installFromDownload(ctx);
         ok = ok && installed.success && QFileInfo::exists(target + "/Game.exe")
             && !QFileInfo::exists(target + "/Old.exe");
+        ok = ok && write(ctx.downloadPath + "/disc2.iso", "second image")
+            && !p->analyzeDownload(ctx).canInstall && !p->installFromDownload(ctx).success
+            && QFileInfo::exists(target + "/Game.exe");
+        ctx.downloadPath = image;
+        ok = ok && p->analyzeDownload(ctx).canInstall && p->installFromDownload(ctx).success;
     }
 #if defined(Q_OS_LINUX)
     if (ok) {
