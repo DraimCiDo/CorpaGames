@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import { profileVisibilities, provisionAccount, readAccount, readPublicProfile, updateOwnProfile } from './accounts.js';
 import type { ProfilePatch } from './accounts.js';
 import type { AccountAuthenticator, AccountIdentity } from './oidc.js';
+import { playTimeIntervalSchema, playTimeSummarySchema, readPlayTime, recordPlayTime } from './play-time.js';
+import type { PlayTimeInterval } from './play-time.js';
 
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
@@ -62,6 +64,39 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       patch.displayName = name;
     }
     return updateOwnProfile(pool, identity, patch);
+  }));
+
+  app.get('/v1/me/play-time', {
+    schema: { security: ownProfileResponse.security, response: { 200: playTimeSummarySchema } },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const profile = await readAccount(pool, identity);
+    return profile && readPlayTime(pool, profile.profileId);
+  }));
+
+  app.post<{ Body: { intervals: PlayTimeInterval[] } }>('/v1/me/play-time', {
+    bodyLimit: 16_384,
+    schema: {
+      security: ownProfileResponse.security,
+      body: {
+        type: 'object', additionalProperties: false, required: ['intervals'],
+        properties: { intervals: { type: 'array', minItems: 1, maxItems: 64, items: playTimeIntervalSchema } },
+      },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const profile = await readAccount(pool, identity);
+    if (!profile) return null;
+    const latestEnd = Date.now() + 5 * 60_000;
+    const intervals = request.body.intervals;
+    if (intervals.some(({ startedAtMs, durationMs }) => startedAtMs + durationMs > latestEnd))
+      return reply.code(400).send({ status: 'invalid_play_time' });
+    try {
+      await recordPlayTime(pool, profile.profileId, intervals);
+    } catch (error) {
+      if (typeof error === 'object' && error && 'code' in error && error.code === '23503')
+        return reply.code(422).send({ status: 'unknown_catalog_game' });
+      throw error;
+    }
+    return reply.code(204).send();
   }));
 
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
