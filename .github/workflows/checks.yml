@@ -105,6 +105,7 @@ jobs:
           NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/corpagames-ca.crt
           TEST_WEB_ORIGIN: https://localhost
         run: |
+          docker compose restart status
           node --test ../status/https.test.mjs
           docker compose stop web
           docker compose restart status

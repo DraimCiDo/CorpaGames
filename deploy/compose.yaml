@@ -57,6 +57,7 @@ services:
 
   status:
     image: corpagames-status:local
+    init: true
     build:
       context: ../status
       dockerfile: ../deploy/status.Dockerfile
