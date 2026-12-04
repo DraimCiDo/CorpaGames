@@ -30,6 +30,7 @@ export async function buildApp({
   accounts,
   nativeAuthPool,
   logger = false,
+  trustProxy = false,
 }: {
   checkDatabase: () => Promise<void>;
   resolveGame: (reference: GameReference) => Promise<CatalogGame | null>;
@@ -38,8 +39,9 @@ export async function buildApp({
   accounts?: { pool: Pool; authenticate: AccountAuthenticator };
   nativeAuthPool?: Pool;
   logger?: FastifyServerOptions['logger'];
+  trustProxy?: FastifyServerOptions['trustProxy'];
 }) {
-  const app = fastify({ logger, genReqId: () => randomUUID() });
+  const app = fastify({ logger, trustProxy, genReqId: () => randomUUID() });
 
   await app.register(swagger, {
     openapi: {

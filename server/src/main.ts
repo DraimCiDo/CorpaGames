@@ -15,9 +15,14 @@ function readPort(value: string | undefined) {
 }
 
 const env = { host: process.env.HOST ?? '127.0.0.1', port: readPort(process.env.PORT) };
+const trustProxy = process.env.TRUST_PROXY_HOPS ?? '0';
+if (trustProxy !== '0' && trustProxy !== '1') {
+  throw new Error('TRUST_PROXY_HOPS must be 0 or 1');
+}
 const pool = createPool(process.env.DATABASE_URL);
 const authenticate = createNativeAuthenticator(pool, configuredOidcAuthenticator(process.env));
 const app = await buildApp({
+  trustProxy: trustProxy === '1' ? 1 : false,
   logger: { redact: ['req.headers.authorization', 'req.headers.cookie'] },
   checkDatabase: () => checkDatabase(pool),
   resolveGame: (reference) => resolveCatalogGame(pool, reference),

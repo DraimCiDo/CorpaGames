@@ -1,0 +1,13 @@
+{$CORPAGAMES_DOMAIN} {
+	@api path /v1/* /health/live /health/ready /openapi.json
+	handle @api {
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+}
