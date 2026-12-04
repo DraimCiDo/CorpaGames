@@ -1,0 +1,22 @@
+{
+  "name": "@corpagames/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --enable-source-maps dist/main.js",
+    "test": "npm run build && node --test"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.9.5",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.0.0",
+    "typescript": "~6.0.0"
+  }
+}
