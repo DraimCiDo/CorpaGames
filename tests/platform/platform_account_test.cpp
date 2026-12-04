@@ -337,6 +337,7 @@ void PlatformAccountTest::synchronizesDirectMessagesAndRetriesWithTheSameId()
     };
     QString lastRead = QStringLiteral("0");
     QList<QJsonObject> submissions;
+    QJsonObject report;
     bool sessionAuthenticated = true;
     bool blocked = false;
     bool loseHistory = false;
@@ -345,6 +346,11 @@ void PlatformAccountTest::synchronizesDirectMessagesAndRetriesWithTheSameId()
     respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray& body) -> Response {
         if (line.startsWith("POST /v1/auth/login "))
             return {"200 OK", session};
+        if (line.startsWith("POST /v1/me/chat-reports/10 ")) {
+            sessionAuthenticated &= valueOfHeader(headers, "Authorization") == "Bearer " + token;
+            report = QJsonDocument::fromJson(body).object();
+            return {"204 No Content", {}};
+        }
         if (!line.contains(path))
             return {"204 No Content", {}};
 
@@ -388,6 +394,10 @@ void PlatformAccountTest::synchronizesDirectMessagesAndRetriesWithTheSameId()
     QTRY_COMPARE(chat.messages().size(), 2);
     QCOMPARE(chat.messages().first().toMap().value("id").toString(), QStringLiteral("2"));
     QVERIFY(!chat.hasOlder());
+
+    chat.reportMessage(QStringLiteral("10"), QStringLiteral("spam"));
+    QTRY_VERIFY(!chat.reportStatus().isEmpty());
+    QCOMPARE(report.value("reason").toString(), QStringLiteral("spam"));
 
     chat.send("  Hello  ");
     QTRY_VERIFY(!chat.error().isEmpty());

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 
 import Qcm.Material as MD
 
@@ -60,12 +61,42 @@ MD.Dialog {
                 width: messages.width
                 spacing: MD.Token.spacing.extra_small
 
-                MD.Label {
+                RowLayout {
                     Layout.fillWidth: true
-                    text: message.modelData.senderId === root.ownerId ? qsTr("You") : root.peerName
-                    textFormat: Text.PlainText
-                    color: MD.Token.color.on_surface_variant
-                    elide: Text.ElideRight
+                    MD.Label {
+                        Layout.fillWidth: true
+                        text: message.modelData.senderId === root.ownerId ? qsTr("You") : root.peerName
+                        textFormat: Text.PlainText
+                        color: MD.Token.color.on_surface_variant
+                        elide: Text.ElideRight
+                    }
+                    MD.Button {
+                        id: reportButton
+                        visible: message.modelData.senderId !== root.ownerId
+                        enabled: !root.chat.busy
+                        text: qsTr("Report")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: reportMenu.popup(reportButton, 0, reportButton.height)
+
+                        QQC.Menu {
+                            id: reportMenu
+                            QQC.MenuItem {
+                                text: qsTr("Report harassment")
+                                enabled: !root.chat.busy
+                                onTriggered: root.chat.reportMessage(message.modelData.id, "harassment")
+                            }
+                            QQC.MenuItem {
+                                text: qsTr("Report spam")
+                                enabled: !root.chat.busy
+                                onTriggered: root.chat.reportMessage(message.modelData.id, "spam")
+                            }
+                            QQC.MenuItem {
+                                text: qsTr("Report for another reason")
+                                enabled: !root.chat.busy
+                                onTriggered: root.chat.reportMessage(message.modelData.id, "other")
+                            }
+                        }
+                    }
                 }
                 MD.Label {
                     Layout.fillWidth: true
@@ -82,6 +113,13 @@ MD.Dialog {
                 text: root.chat.ready ? qsTr("No messages yet.") : qsTr("Loading messages…")
                 color: MD.Token.color.on_surface_variant
             }
+        }
+
+        MD.Label {
+            Layout.fillWidth: true
+            visible: !!root.chat.reportStatus
+            text: root.chat.reportStatus
+            wrapMode: Text.Wrap
         }
 
         MD.Label {

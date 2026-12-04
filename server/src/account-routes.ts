@@ -14,6 +14,9 @@ import type { FriendAction } from './friends.js';
 import { markDirectMessagesRead, readDirectMessages, sendDirectMessage } from './direct-messages.js';
 import type { MessageDraft, MessagePage } from './direct-messages.js';
 
+import { reportChatMessage, reportReasons } from './chat-moderation.js';
+import type { ReportReason } from './chat-moderation.js';
+
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
 const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
@@ -263,6 +266,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     });
     if (!result) return null;
     if (result.status === 'client_id_conflict') return reply.code(409).send({ status: result.status });
+    if (result.status === 'chat_suspended') return reply.code(403).send({ status: result.status });
     if (result.status === 'rate_limited') return reply.header('retry-after', '60').code(429).send({ status: result.status });
     if (result.status === 'created') notifyChat(owner.profileId, request.params.profileId.toLowerCase());
     return reply.code(result.status === 'created' ? 201 : 200).send(result.message);
@@ -286,6 +290,28 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     notifyChat(owner.profileId);
     return reply.code(204).send();
   }));
+
+  app.post<{ Params: { messageId: string }; Body: { reason: ReportReason } }>(
+    '/v1/me/chat-reports/:messageId', {
+      bodyLimit: 256,
+      schema: {
+        security: ownProfileResponse.security,
+        params: { type: 'object', required: ['messageId'], properties: { messageId: messageCursor } },
+        body: {
+          type: 'object', required: ['reason'], additionalProperties: false,
+          properties: { reason: { type: 'string', enum: reportReasons } },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      if (!owner) return null;
+      const result = await reportChatMessage(pool, owner.profileId, request.params.messageId, request.body.reason);
+      if (result === 'not_found') return null;
+      if (result === 'rate_limited')
+        return reply.header('retry-after', '86400').code(429).send({ status: result });
+      return reply.code(204).send();
+    }),
+  );
 
   app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
     schema: {

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import pg from 'pg';
+import { listChatReports, readChatReport, resolveChatReport } from '../dist/chat-moderation.js';
 import { buildApp } from '../dist/app.js';
 import { migrateDatabase } from '../dist/database.js';
 import { createNativeAuthenticator } from '../dist/native-auth.js';
@@ -155,4 +156,44 @@ test('direct messages recover by cursor, deduplicate sends and synchronize reads
   assert.equal((await history(alice, bob)).statusCode, 404);
   assert.equal((await act(bob, alice, 'unblock')).statusCode, 204);
   assert.equal((await history(bob, alice)).statusCode, 404);
+
+  const report = (user, messageId, reason = 'harassment') =>
+    request('POST', '/v1/me/chat-reports/' + messageId, { reason }, user && token(user));
+  assert.equal((await report(null, first.id)).statusCode, 401);
+  assert.equal((await report(bob, first.id, 'unsupported')).statusCode, 400);
+  assert.equal((await report(chris, first.id)).statusCode, 404);
+  assert.equal((await report(alice, first.id)).statusCode, 404);
+  const copiesOfReport = await Promise.all(Array.from({ length: 5 }, () => report(bob, first.id)));
+  assert.ok(copiesOfReport.every(({ statusCode }) => statusCode === 204));
+  assert.equal((await listChatReports(pool)).length, 1);
+  assert.equal((await readChatReport(pool, first.id)).body, 'Hello!');
+
+  const extraMessages = burst.filter(({ statusCode }) => statusCode === 201).map((response) => response.json());
+  const reported = await Promise.all(extraMessages.slice(0, 10).map(({ id: messageId }) => report(bob, messageId)));
+  assert.equal(reported.filter(({ statusCode }) => statusCode === 204).length, 9);
+  assert.equal(reported.filter(({ statusCode }) => statusCode === 429).length, 1);
+  assert.equal((await report(bob, first.id, 'spam')).statusCode, 204);
+  assert.equal((await readChatReport(pool, first.id)).reason, 'harassment');
+
+  assert.equal((await report(alice, second.id, 'other')).statusCode, 204);
+  const [dismissed, duplicateDismissal] = await Promise.all([
+    resolveChatReport(pool, second.id, 'operator'),
+    resolveChatReport(pool, second.id, 'operator'),
+  ]);
+  assert.equal([dismissed, duplicateDismissal].filter((result) => result?.resolution === 'dismiss').length, 1);
+  assert.equal([dismissed, duplicateDismissal].filter((result) => result === null).length, 1);
+
+  assert.equal((await act(bob, alice, 'request')).statusCode, 204);
+  const friendship = (await get(alice))[0].relationshipId;
+  assert.equal((await act(alice, bob, 'accept', friendship)).statusCode, 204);
+  assert.equal((await resolveChatReport(pool, first.id, 'operator', 2)).resolution, 'suspend');
+  const denied = await send(alice, bob, 'A new message');
+  assert.equal(denied.statusCode, 403);
+  assert.equal(denied.json().status, 'chat_suspended');
+  assert.equal((await send(alice, bob, 'Hello!', firstClientId)).statusCode, 200);
+  assert.equal((await history(alice, bob)).statusCode, 200);
+  assert.equal((await listChatReports(pool)).length, 9);
+  await pool.query("UPDATE accounts SET chat_send_suspended_until = now() - interval '1 second' WHERE profile_id = $1", [id(alice)]);
+  await pool.query("UPDATE direct_messages SET sent_at = now() - interval '2 minutes' WHERE sender_id = $1", [id(alice)]);
+  assert.equal((await send(alice, bob, 'Suspension expired')).statusCode, 201);
 });

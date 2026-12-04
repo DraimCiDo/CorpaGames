@@ -48,6 +48,12 @@ export function sendDirectMessage(pool: Pool, owner: string, peer: string, draft
       return { status: 'replayed', message: prior } as const;
     }
 
+    const { rows: [account] } = await client.query<{ suspended: boolean }>(
+      'SELECT chat_send_suspended_until > statement_timestamp() AS suspended FROM accounts WHERE profile_id = $1',
+      [owner],
+    );
+    if (account.suspended) return { status: 'chat_suspended' } as const;
+
     const { rowCount } = await client.query(`
       SELECT 1 FROM direct_messages
       WHERE sender_id = $1 AND sent_at > statement_timestamp() - interval '1 minute'

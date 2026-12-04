@@ -209,3 +209,27 @@ their existing cursor. The friends list includes `unreadMessages` per contact.
 Clients also refresh on connection and periodically, covering missed events
 and changes handled by another API instance. The socket accepts no application
 commands. Session validity is checked before notifications and on heartbeat.
+
+### Chat moderation
+
+A recipient can report an incoming message in the launcher or call
+`POST /v1/me/chat-reports/:messageId` with a JSON object containing reason
+(harassment, spam, or other). Reports are accepted after blocking or removing
+the sender. Each recipient can submit 10 new reports per 24 hours. Repeating
+a report preserves the original reason and returns the same 204 response.
+
+Run the moderation commands from a trusted deployment shell with the API
+database connection configured. With Compose, prefix each command with
+`docker compose exec api`.
+
+    npm run chat:moderate -- list
+    npm run chat:moderate -- show 123
+    npm run chat:moderate -- dismiss 123 operator-name
+    npm run chat:moderate -- suspend 123 operator-name 7
+
+The queue shows up to 100 pending reports. The show command displays the
+reported message for review. Keep that output in the restricted operator
+session. Decisions record the operator and time. A suspension lasts 1–30 days
+and prevents new messages across all conversations. The sender retains access
+to chat history and can retry a previously accepted submission. Overlapping
+suspensions preserve the latest expiry.

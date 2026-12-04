@@ -20,6 +20,7 @@ class PlatformChat final : public QObject
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
     Q_PROPERTY(bool hasOlder READ hasOlder NOTIFY changed)
     Q_PROPERTY(QString pendingText READ pendingText NOTIFY changed)
+    Q_PROPERTY(QString reportStatus READ reportStatus NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
 
 public:
@@ -31,6 +32,7 @@ public:
     bool ready() const { return m_loaded; }
     bool hasOlder() const { return m_hasOlder; }
     QString pendingText() const { return m_pending.value(m_peer).text; }
+    QString reportStatus() const { return m_reportStatus; }
     QString error() const { return m_error; }
 
     void open(const QString& profileId);
@@ -41,6 +43,7 @@ public:
     Q_INVOKABLE void send(const QString& text);
     Q_INVOKABLE void retry();
     Q_INVOKABLE void discard();
+    Q_INVOKABLE void reportMessage(const QString& id, const QString& reason);
 
 signals:
     void changed();
@@ -48,7 +51,7 @@ signals:
     void pageAdded(int count, bool older);
 
 private:
-    enum class Request { Latest, CatchUp, Older, Send, MarkRead };
+    enum class Request { Latest, CatchUp, Older, Send, MarkRead, Report };
     struct Draft { QString id; QString text; };
     QString path() const;
     void fetch(Request type, const QString& query);
@@ -65,6 +68,7 @@ private:
     QString m_peer;
     QString m_owner;
     QString m_error;
+    QString m_reportStatus;
     QString m_readThrough;
     QString m_lastRead;
     bool m_refreshPending = false;

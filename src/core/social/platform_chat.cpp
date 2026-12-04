@@ -57,6 +57,7 @@ void PlatformChat::close()
     m_messages.clear();
     emit messagesChanged();
     m_error.clear();
+    m_reportStatus.clear();
     m_lastRead.clear();
     m_readThrough.clear();
     m_loaded = false;
@@ -137,6 +138,18 @@ void PlatformChat::discard()
     }
 }
 
+void PlatformChat::reportMessage(const QString& id, const QString& reason)
+{
+    if (!m_account || !m_loaded || busy() || id.toLongLong() <= 0)
+        return;
+
+    m_reportStatus.clear();
+    const QJsonObject data{{QStringLiteral("reason"), reason}};
+    const QString route = QStringLiteral("/v1/me/chat-reports/") + QString::number(id.toLongLong());
+    observe(m_network.post(m_account->apiRequest(route), QJsonDocument(data).toJson(QJsonDocument::Compact)),
+            Request::Report);
+}
+
 void PlatformChat::markRead()
 {
     if (m_messages.isEmpty() || messageId(m_messages.constLast()).toLongLong() <= m_lastRead.toLongLong())
@@ -190,7 +203,14 @@ void PlatformChat::observe(QNetworkReply* reply, Request type)
             return;
         }
 
-        if (status == 404) {
+        if (type == Request::Report) {
+            if (status == 204)
+                m_reportStatus = tr("Message reported.");
+            else if (status == 429)
+                m_reportStatus = tr("Daily report limit reached. Try again later.");
+            else
+                m_reportStatus = tr("Could not report this message.");
+        } else if (status == 404) {
             m_timer.stop();
             m_pending.remove(m_peer);
             m_messages.clear();
@@ -203,8 +223,12 @@ void PlatformChat::observe(QNetworkReply* reply, Request type)
             m_error.clear();
             refresh();
         } else if (type == Request::Send) {
-            m_error = status == 429 ? tr("Too many messages. Try again in a minute.")
-                                    : tr("Could not confirm delivery. Try again.");
+            if (status == 403 && data.value("status").toString() == QLatin1String("chat_suspended"))
+                m_error = tr("Sending messages is temporarily suspended for this account.");
+            else if (status == 429)
+                m_error = tr("Too many messages. Try again in a minute.");
+            else
+                m_error = tr("Could not confirm delivery. Try again.");
         } else if (type == Request::MarkRead && status == 204) {
             m_lastRead = m_readThrough;
         } else if (status == 200 && data.value(QStringLiteral("messages")).isArray()) {
