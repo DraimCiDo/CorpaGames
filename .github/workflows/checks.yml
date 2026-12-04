@@ -93,6 +93,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           $sevenZip | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - run: python tests/test_onlinefix.py
       - run: cmake -S sources/igruha -B build-installation -A x64
       - run: cmake --build build-installation --config Release --parallel 2
       - run: ctest --test-dir build-installation -C Release --output-on-failure

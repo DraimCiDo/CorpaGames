@@ -12,6 +12,17 @@ import uuid
 PASSWORD = 'online-fix.me'
 
 
+def seven_zip_executable():
+    program = shutil.which('7zz') or shutil.which('7z')
+    if program:
+        return program
+    if os.name == 'nt' and (program_files := os.environ.get('ProgramFiles')):
+        installed = Path(program_files) / '7-Zip' / '7z.exe'
+        if installed.is_file():
+            return str(installed)
+    return None
+
+
 def run_7z(program, args):
     result = subprocess.run([program, *args], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -33,14 +44,40 @@ def validate_listing(listing):
             raise ValueError('Archive links are not supported: ' + name)
 
 
-def first_volume(path):
-    name = path.name.lower()
-    part = re.search(r'\.part(\d+)\.rar$', name)
+def first_volume_name(path):
+    name = path.name
+    part = re.fullmatch(r'(.+\.part)([0-9]+)(\.rar)', name, re.IGNORECASE)
     if part:
-        return int(part.group(1)) == 1
-    if re.search(r'\.(?:7z|zip)\.\d+$', name):
-        return name.endswith('.001')
-    return path.suffix.lower() in ('.rar', '.zip', '.7z')
+        prefix, number, extension = part.groups()
+        return prefix + '1'.zfill(len(number)) + extension
+    part = re.fullmatch(r'(.+\.(?:7z|zip)\.)([0-9]{3,})', name, re.IGNORECASE)
+    if part:
+        prefix, number = part.groups()
+        return prefix + '1'.zfill(len(number))
+    if re.search(r'\.r[0-9]{2}$', name, re.IGNORECASE):
+        return name[:-4] + '.rar'
+    return name if path.suffix.lower() in ('.rar', '.zip', '.7z') else None
+
+
+def archive_entries(source):
+    candidates = [source] if source.is_file() else source.rglob('*')
+    entries = set()
+    for path in candidates:
+        if not path.is_file() or any('fix repair' in part.lower() for part in path.relative_to(source.parent).parts):
+            continue
+        start = first_volume_name(path)
+        if start is None:
+            continue
+        entry = path.with_name(start)
+        if not entry.is_file():
+            matches = [p for p in path.parent.iterdir() if p.name.casefold() == start.casefold() and p.is_file()]
+            if len(matches) != 1:
+                raise ValueError('Missing or ambiguous first archive volume: ' + start)
+            entry = matches[0]
+        if entry.is_symlink():
+            raise ValueError('Symbolic links are not supported: ' + str(entry))
+        entries.add(entry)
+    return sorted(entries)
 
 
 def validate_tree(root):
@@ -69,15 +106,13 @@ def install(source, target):
         raise ValueError('Choose a dedicated game installation directory')
     if source.is_dir():
         validate_tree(source)
-    candidates = [source] if source.is_file() else list(source.rglob('*'))
-    archives = sorted(p for p in candidates if p.is_file() and first_volume(p)
-                      and not any('fix repair' in part.lower() for part in p.relative_to(source.parent).parts))
+    archives = archive_entries(source)
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.corpagames-install-', dir=target.parent) as temp:
         stage = Path(temp) / 'game'
         stage.mkdir()
         if archives:
-            program = shutil.which('7zz') or shutil.which('7z')
+            program = seven_zip_executable()
             if not program:
                 raise ValueError('Install 7-Zip (7zz or 7z) to extract Online-Fix archives')
             for archive in archives:
