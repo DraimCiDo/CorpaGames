@@ -295,6 +295,11 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
         auto request = m_platformAccount->apiRequest(route);
         request.setTransferTimeout(30000);
         auto* reply = m_platformAccount->m_network.put(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+        connect(reply, &QNetworkReply::uploadProgress, this, [this, gameId, token](qint64 sent, qint64 total) {
+            if (m_platformAccount->m_accessToken == token && m_cloudSaveBusyGame == gameId
+                && total > 0 && sent >= 0 && sent <= total)
+                emit cloudSaveTransferProgress(gameId, sent, total);
+        });
         emit cloudSaveChanged(gameId, QStringLiteral("uploading"));
         connect(reply, &QNetworkReply::finished, this, [reply, selection, id, generation, base, contentHash, afterReset, repeat, complete]() {
             reply->deleteLater();
@@ -620,6 +625,10 @@ void CoreController::restoreCloudSave(const QString& gameId, const QString& revi
         download.setTransferTimeout(15000);
         auto* network = new QNetworkAccessManager(this);
         auto* object = network->get(download);
+        connect(object, &QNetworkReply::downloadProgress, this, [this, gameId, size, stillSelected](qint64 received, qint64) {
+            if (stillSelected() && received >= 0 && received <= size)
+                emit cloudSaveTransferProgress(gameId, received, size);
+        });
         consumeResponse(object, size, this,
                         [this, gameId, id, selection, manifest, size, generation, stillSelected, complete, network](
                              bool ok, int code, QByteArray bytes) {

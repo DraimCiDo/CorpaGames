@@ -261,6 +261,10 @@ MD.ApplicationWindow {
                 cloudLaunchDialog.close()
             }
         }
+        function onCloudSaveTransferProgress(gameId, transferred, total) {
+            if (cloudLaunchDialog.restoring && cloudLaunchDialog.gameId === gameId)
+                cloudLaunchDialog.transferFraction = total > 0 ? Math.min(1, transferred / total) : -1
+        }
         function onActivationRequested() {
             root.raiseMainWindow()
         }
@@ -1056,10 +1060,14 @@ MD.ApplicationWindow {
         property bool canRestore: false
         property bool restoring: false
         property bool finished: false
+        property real transferFraction: -1
         title: qsTr("Check saves before playing")
         modal: true
         width: Math.min(440, root.width - 32)
-        onAboutToShow: finished = false
+        onAboutToShow: {
+            finished = false
+            transferFraction = -1
+        }
         onAboutToHide: {
             if (!finished)
                 Core.resolveCloudSaveLaunch(false)
@@ -1087,6 +1095,13 @@ MD.ApplicationWindow {
                 visible: cloudLaunchDialog.canRestore
                 wrapMode: Text.WordWrap
                 text: qsTr("Restoring replaces the local save files. The previous folder is kept as a backup.")
+            }
+            ProgressBar {
+                Layout.fillWidth: true
+                visible: cloudLaunchDialog.restoring
+                indeterminate: cloudLaunchDialog.transferFraction < 0
+                value: Math.max(0, cloudLaunchDialog.transferFraction)
+                Accessible.name: qsTr("Cloud save transfer progress")
             }
             MD.Button {
                 text: qsTr("Play with local saves")

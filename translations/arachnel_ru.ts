@@ -144,6 +144,10 @@
         <source>Restoring replaces the local save files. The previous folder is kept as a backup.</source>
         <translation>Восстановление заменит локальные сохранения. Прежняя папка останется как резервная копия.</translation>
     </message>
+    <message>
+        <source>Cloud save transfer progress</source>
+        <translation>Ход передачи облачного сохранения</translation>
+    </message>
 </context>
 <context>
     <name>BookmarksPage</name>
@@ -6964,6 +6968,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Deleting the selected version…</source>
         <translation>Удаляем выбранную версию…</translation>
+    </message>
+    <message>
+        <source>%1% transferred</source>
+        <translation>Передано %1%</translation>
+    </message>
+    <message>
+        <source>Cloud save transfer progress</source>
+        <translation>Ход передачи облачного сохранения</translation>
     </message>
 </context>
 <context>

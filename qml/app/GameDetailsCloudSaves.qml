@@ -12,6 +12,7 @@ DetailsSection {
     required property int revision
     property int saveRevision: 0
     property string status: ""
+    property real transferFraction: -1
     property var history: ({})
     readonly property var versions: (history.versions ?? []).map(version => {
         const date = new Date(version.createdAt)
@@ -32,11 +33,14 @@ DetailsSection {
 
     onGameIdChanged: {
         status = ""
+        transferFraction = -1
         history = ({})
         restoreDialog.close()
         deleteDialog.close()
     }
     onHistoryScopeChanged: {
+        status = ""
+        transferFraction = -1
         history = ({})
         restoreDialog.close()
         deleteDialog.close()
@@ -56,9 +60,15 @@ DetailsSection {
     Connections {
         target: Core
         function onCloudSaveChanged(gameId, status) {
-            if (root.gameId === gameId)
+            if (root.gameId === gameId) {
                 root.status = status
+                root.transferFraction = -1
+            }
             root.saveRevision++
+        }
+        function onCloudSaveTransferProgress(gameId, transferred, total) {
+            if (root.gameId === gameId && Core.account.signedIn)
+                root.transferFraction = total > 0 ? Math.min(1, transferred / total) : -1
         }
         function onCloudSaveHistoryChanged(gameId, history) {
             if (root.gameId === gameId && Core.account.signedIn)
@@ -189,6 +199,21 @@ DetailsSection {
         text: root.save.paused ? qsTr("Automatic backup needs your attention. Review the cloud versions before continuing.")
             : root.save.pending ? qsTr("A backup is waiting. It will upload after the game closes and a connection is available.")
             : qsTr("Saves upload automatically after the game closes.")
+    }
+
+    MD.Label {
+        Layout.fillWidth: true
+        visible: Core.account.signedIn && (root.status === "uploading" || root.status === "downloading_save")
+            && root.transferFraction >= 0
+        text: qsTr("%1% transferred").arg(Math.floor(root.transferFraction * 100))
+    }
+
+    QQC.ProgressBar {
+        Layout.fillWidth: true
+        visible: Core.account.signedIn && (root.status === "uploading" || root.status === "downloading_save")
+        indeterminate: root.transferFraction < 0
+        value: Math.max(0, root.transferFraction)
+        Accessible.name: qsTr("Cloud save transfer progress")
     }
 
     MD.Label {
