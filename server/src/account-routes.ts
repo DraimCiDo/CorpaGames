@@ -10,6 +10,7 @@ import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibili
 import type { ActivityVisibility } from './profile-activity.js';
 import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
 import { compareLocalProgress, publishLocalProgress, unpublishLocalProgress } from './local-achievements.js';
+import { readAchievementWallet } from './achievement-wallet.js';
 import type { FriendAction } from './friends.js';
 
 import { markDirectMessagesRead, readDirectMessages, sendDirectMessage } from './direct-messages.js';
@@ -93,6 +94,36 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
 
   app.get('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
     ownProfile(request, reply, (identity) => readAccount(pool, identity)));
+
+  app.get<{ Querystring: { before?: string } }>('/v1/me/wallet', {
+    schema: {
+      security: ownProfileResponse.security,
+      querystring: { type: 'object', properties: { before: { type: 'string', pattern: '^[1-9][0-9]{0,18}$' } } },
+      response: { 200: {
+        type: 'object',
+        required: ['balance', 'entries', 'nextBefore'],
+        properties: {
+          balance: { type: 'string' },
+          nextBefore: { type: ['string', 'null'] },
+          entries: { type: 'array', items: {
+            type: 'object',
+            required: ['id', 'delta', 'recordedAt', 'achievement', 'game', 'reversesId', 'policyVersion'],
+            properties: {
+              id: { type: 'string' }, delta: { type: 'integer' }, recordedAt: { type: 'string', format: 'date-time' },
+              achievement: { type: 'string' }, game: { type: 'string' }, reversesId: { type: ['string', 'null'] },
+              policyVersion: { type: 'integer' },
+            },
+          } },
+        },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const { before } = request.query;
+    if (before && BigInt(before) > 9223372036854775807n)
+      return reply.code(400).send({ status: 'invalid_cursor' });
+    const owner = await readAccount(pool, identity);
+    return owner ? readAchievementWallet(pool, owner.profileId, before) : null;
+  }));
 
   const progressPath = '/v1/me/achievement-progress/steam/:appId';
   const progressSchema = {

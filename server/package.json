@@ -13,7 +13,8 @@
     "migrate": "node --enable-source-maps dist/migrate.js",
     "start": "node --enable-source-maps dist/main.js",
     "test": "npm run build && node --test",
-    "chat:moderate": "node --enable-source-maps dist/moderate-chat.js"
+    "chat:moderate": "node --enable-source-maps dist/moderate-chat.js",
+    "wallet:manage": "node --enable-source-maps dist/manage-wallet.js"
   },
   "dependencies": {
     "@fastify/rate-limit": "^10.3.0",

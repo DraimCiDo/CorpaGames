@@ -1,3 +1,5 @@
+import { achievementPoints } from './reward-policy.js';
+
 type Rarity = { percent: number; points: number };
 type Rarities = Record<string, Rarity>;
 type Snapshot = { rarity: Rarities; rarityUpdatedAt: string };
@@ -35,7 +37,7 @@ export function createSteamRarityLookup(request = fetch, clock = Date.now) {
             if (!row || typeof row.name !== 'string' || row.name.length < 1 || row.name.length > 250
                 || typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100)
               continue;
-            values[row.name] = { percent, points: Math.max(1, Math.ceil((100 - percent) / 10)) };
+            values[row.name] = { percent, points: achievementPoints(percent) };
           }
           const fetchedAt = clock();
           const result = { rarity: values, rarityUpdatedAt: new Date(fetchedAt).toISOString() };

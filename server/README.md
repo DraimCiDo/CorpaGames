@@ -38,6 +38,7 @@ credentials and endpoint for your own deployment outside this local stack.
 | `GET /v1/catalog/references/{namespace}/{externalId}` | Resolves a curated reference to the canonical game ID and title. Pass `editionKey` for a specific edition |
 | `GET /v1/catalog/games/{gameId}` | Resolves a canonical UUID, including redirects from merged cards |
 | `GET /v1/achievements/steam/{appId}?lang=english` | Returns Steam achievement metadata for a configured pilot AppID |
+| `GET /v1/me/wallet?before={id}` | Returns the signed-in user's achievement balance and up to 25 ledger entries |
 | `GET /openapi.json` | Serves the current HTTP contract |
 
 Responses include `X-Request-Id` for lookup in the server logs.
@@ -100,6 +101,36 @@ The desktop client reads local Goldberg/GSE progress. The authenticated route
 snapshot with accepted friends. Use `PUT` with an `unlockedIds` array to share
 or update, `DELETE` to revoke, and `GET` to compare. Private profiles and
 blocks suppress access. This feature tracks local score only.
+
+## Verified achievement wallet
+
+The personal account page displays the balance and its signed operations. The
+API requires a bearer token with the `profile` scope and returns a decimal string
+balance, newest-first entries, and a nullable `nextBefore` cursor. Send that cursor
+as `before` to read older entries. Each page shows the current balance.
+
+After building and migrating the API, use
+`npm run wallet:manage -- <map|link|award|reverse> <trusted-input.json>` with
+the server's `DATABASE_URL`. Each command reads a single JSON object.
+
+| Command | Required JSON fields |
+| --- | --- |
+| `map` | `id` (stable achievement UUID), `gameId` (catalog UUID), `title`, and `references` with `provider`, `externalGameId`, and `externalAchievementId` for each verified equivalent |
+| `link` | `profileId`, `provider`, and a verified provider `subject` |
+| `award` | `provider`, `subject`, `externalGameId`, `externalAchievementId`, provider-unique `evidenceId`, UTC ISO 8601 `unlockedAt`, and numeric `rarityPercent` from 0 to 100 |
+| `reverse` | `awardId` (decimal string), `operator`, and `reason` |
+
+Use the management command only with operator-verified inputs or a trusted
+game-server adapter. It assumes identity ownership, mappings and evidence
+authenticity were established by the caller. A live provider adapter still
+needs to be connected. Local progress sharing cannot write to the ledger.
+
+Policy v1 awards 1–10 points using the rarity formula above and stores the
+rarity and policy version with the entry. Only openings at or after the original
+verified link timestamp qualify. Repeated evidence, or matching openings from
+another mapped provider, cannot create a second award. Corrections append a
+matching negative entry and keep the original award and evidence. The CLI
+reports `awarded`, `already_recorded`, or `ineligible` for award inputs.
 
 ## Native accounts and profiles
 
