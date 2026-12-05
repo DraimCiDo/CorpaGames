@@ -11,6 +11,8 @@ import type { ActivityVisibility } from './profile-activity.js';
 import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
 import { compareLocalProgress, publishLocalProgress, unpublishLocalProgress } from './local-achievements.js';
 import { readAchievementWallet } from './achievement-wallet.js';
+import { registerCloudSaves } from './cloud-save-routes.js';
+import type { SaveStorage } from './cloud-save-storage.js';
 import type { FriendAction } from './friends.js';
 
 import { markDirectMessagesRead, readDirectMessages, sendDirectMessage } from './direct-messages.js';
@@ -77,7 +79,7 @@ async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup:
 }
 
 export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator,
-  notifyChat: (...owners: string[]) => void,
+  notifyChat: (...owners: string[]) => void, saveStorage?: SaveStorage,
 ) {
   async function ownProfile(
     request: FastifyRequest, reply: FastifyReply, operation: (identity: AccountIdentity) => Promise<unknown>,
@@ -88,6 +90,8 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
     if (!identity.scopes.includes('profile')) return reply.code(403).send({ status: 'forbidden' });
     return sendProfile(request, reply, () => operation(identity));
   }
+
+  if (saveStorage) registerCloudSaves(app, pool, saveStorage, ownProfile);
 
   app.put('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
     ownProfile(request, reply, (identity) => provisionAccount(pool, identity)));

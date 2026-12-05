@@ -7,6 +7,7 @@ import { createNativeAuthenticator } from './native-auth.js';
 import { recordDownloadCompletions } from './download-events.js';
 import { configuredSteamAchievementCatalog } from './steam-achievements.js';
 import { createSteamRarityLookup } from './steam-rarity.js';
+import { configuredSaveStorage } from './cloud-save-storage.js';
 
 function readPort(value: string | undefined) {
   const port = Number(value ?? '3000');
@@ -33,6 +34,7 @@ const app = await buildApp({
   accounts: { pool, authenticate },
   steamAchievements: configuredSteamAchievementCatalog(process.env),
   steamRarity: createSteamRarityLookup(),
+  saveStorage: configuredSaveStorage(process.env),
   downloads: {
     authorize: createDownloadAuthorizer(authenticate),
     record: (events) => recordDownloadCompletions(pool, events),

@@ -132,6 +132,52 @@ another mapped provider, cannot create a second award. Corrections append a
 matching negative entry and keep the original award and evidence. The CLI
 reports `awarded`, `already_recorded`, or `ineligible` for award inputs.
 
+## Cloud save pilot
+
+Set `CLOUD_SAVE_S3_BUCKET` to enable the cloud save routes. Use a private
+S3 bucket without object versioning or retention locks for this pilot. Grant the
+API access to upload, read, and delete objects under `corpagames/saves/`.
+Set `CLOUD_SAVE_S3_REGION` when needed. For an S3-compatible service, set
+`CLOUD_SAVE_S3_ENDPOINT` to its origin. Set
+`CLOUD_SAVE_S3_DOWNLOAD_ENDPOINT` to the client-facing HTTPS origin when it
+differs. Both endpoints must serve the same bucket and preserve signed hosts,
+paths and query parameters. `CLOUD_SAVE_S3_ACCESS_KEY` and
+`CLOUD_SAVE_S3_SECRET_KEY` override the AWS SDK credential chain.
+
+All routes below are relative to `/v1/me/saves/{catalogGameId}/{slot}` and
+require an authenticated profile. A slot identifies one save format. Use a
+different slot for incompatible editions or file layouts. Arbitrary paths sent
+by the client never become server filesystem paths or object keys.
+
+| Method and suffix | Behavior |
+| --- | --- |
+| `GET` | Returns `generation`, `head`, newest-first versions and quota. Both tokens start at `null`. |
+| `PUT /versions/{revisionId}` | Upload with `generation`, `baseRevision`, `device`, and `files`. Each file contains a relative `path`, byte `size`, lowercase hexadecimal `sha256`, and standard base64 `data`. |
+| `GET /versions/{revisionId}` | Returns metadata, an ordered `manifest` and a private, signed `downloadUrl` valid for 120 seconds. The object contains the raw bytes of each file concatenated in manifest order. |
+| `PUT /restores/{revisionId}` | Publish an existing `sourceRevision` as a new head. Send `generation`, the current head in `baseRevision`, and `device`. |
+| `DELETE /versions/{revisionId}` | Delete a noncurrent version. Pass `?generation={uuid}` after a clear. |
+| `POST /clear` | Remove the slot's versions. Send `generation`, the current head in `baseRevision`, and a fresh UUID `requestId`. |
+
+Use a unique UUID for each revision and resend the same UUID and body on retry.
+An upload from the current base publishes atomically. An upload from a stale
+base returns HTTP 409 with `conflict_saved` and the saved revision. Both versions
+are available for a manual restore. Restore and clear check the current head,
+including on an empty slot. Clearing changes the generation so an old offline
+upload cannot re-create the deleted saves. Clients must verify every downloaded
+file's length and SHA-256 before applying a snapshot.
+
+The pilot limits each snapshot to 256 files and 8 MiB of decoded data. It
+allows 20 retained versions per slot and 128 versions or 128 MiB of live objects
+per account, whichever limit is reached first. Quota errors return HTTP 413.
+The metadata remains readable during an object-store outage. Failed uploads
+preserve the previous head.
+
+Schedule `npm run saves:cleanup` with the same database and S3 configuration.
+It deletes up to 100 unreferenced objects per run and is safe to retry. Deletions
+wait five minutes for previously issued download URLs to expire. Abandoned
+uploads become eligible after one hour. Back up the database and bucket
+together. Qt profile selection, syncing and local recovery are tracked in CG-08.
+
 ## Native accounts and profiles
 
 Set `CORPAGAMES_API_URL` before launching the desktop application. Use HTTPS for
