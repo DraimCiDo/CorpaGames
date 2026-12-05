@@ -3033,6 +3033,18 @@
         <source>Could not restore cloud saves. Launch was cancelled.</source>
         <translation>Не удалось восстановить облачные сохранения. Запуск отменён.</translation>
     </message>
+    <message>
+        <source>The cloud save version was deleted.</source>
+        <translation>Версия облачного сохранения удалена.</translation>
+    </message>
+    <message>
+        <source>The cloud save changed. Refresh the versions before deleting.</source>
+        <translation>Облачное сохранение изменилось. Обновите список версий перед удалением.</translation>
+    </message>
+    <message>
+        <source>Could not delete the cloud save version.</source>
+        <translation>Не удалось удалить облачную версию.</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>
@@ -6932,6 +6944,26 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Checking cloud saves before launch…</source>
         <translation>Проверяем облачные сохранения перед запуском…</translation>
+    </message>
+    <message>
+        <source>%1 of %2 stored versions</source>
+        <translation>Сохранено версий: %1 из %2</translation>
+    </message>
+    <message>
+        <source>Delete selected cloud version</source>
+        <translation>Удалить выбранную облачную версию</translation>
+    </message>
+    <message>
+        <source>Delete this cloud version?</source>
+        <translation>Удалить эту облачную версию?</translation>
+    </message>
+    <message>
+        <source>This removes the selected backup from cloud history and frees space for another version.</source>
+        <translation>Выбранная копия будет удалена из облачной истории и освободит место для новой версии.</translation>
+    </message>
+    <message>
+        <source>Deleting the selected version…</source>
+        <translation>Удаляем выбранную версию…</translation>
     </message>
 </context>
 <context>

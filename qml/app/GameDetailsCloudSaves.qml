@@ -34,10 +34,12 @@ DetailsSection {
         status = ""
         history = ({})
         restoreDialog.close()
+        deleteDialog.close()
     }
     onHistoryScopeChanged: {
         history = ({})
         restoreDialog.close()
+        deleteDialog.close()
     }
 
     Connections {
@@ -46,6 +48,7 @@ DetailsSection {
             if (!Core.account.signedIn) {
                 root.history = ({})
                 restoreDialog.close()
+                deleteDialog.close()
             }
         }
     }
@@ -148,6 +151,39 @@ DetailsSection {
 
     MD.Label {
         Layout.fillWidth: true
+        visible: !!root.save.enabled && Core.account.signedIn && !!root.history.quota
+        text: qsTr("%1 of %2 stored versions").arg(root.versions.length).arg(root.history.quota?.slotVersions ?? 0)
+    }
+
+    MD.Button {
+        visible: !!root.save.enabled && Core.account.signedIn && root.versions.length > 0
+        enabled: !root.save.busy && !!versionPicker.currentValue && versionPicker.currentValue !== root.history.head
+        text: qsTr("Delete selected cloud version")
+        onClicked: {
+            deleteDialog.revisionId = versionPicker.currentValue
+            deleteDialog.generation = root.history.generation ?? ""
+            deleteDialog.open()
+        }
+    }
+
+    MD.Dialog {
+        id: deleteDialog
+        property string revisionId: ""
+        property string generation: ""
+        title: qsTr("Delete this cloud version?")
+        modal: true
+        width: Math.min(420, root.width)
+        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
+        onAccepted: Core.deleteCloudSaveVersion(root.gameId, revisionId, generation)
+        MD.Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: qsTr("This removes the selected backup from cloud history and frees space for another version.")
+        }
+    }
+
+    MD.Label {
+        Layout.fillWidth: true
         visible: !!root.save.enabled && Core.account.signedIn
         wrapMode: Text.WordWrap
         text: root.save.paused ? qsTr("Automatic backup needs your attention. Review the cloud versions before continuing.")
@@ -163,6 +199,7 @@ DetailsSection {
             switch (root.status) {
             case "capturing": return qsTr("Checking local saves…")
             case "uploading": return qsTr("Uploading saves…")
+            case "deleting_version": return qsTr("Deleting the selected version…")
             case "loading_history": return qsTr("Loading cloud versions…")
             case "checking_before_launch": return qsTr("Checking cloud saves before launch…")
             case "history_ready": return root.versions.length === 0 ? qsTr("There are no cloud versions yet.") : ""

@@ -16,6 +16,7 @@
 #include <QNetworkReply>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrlQuery>
 #include <QUuid>
 #include <QtConcurrent>
 #include <memory>
@@ -509,6 +510,51 @@ void CoreController::loadCloudSaveHistory(const QString& gameId)
         }
         emit cloudSaveHistoryChanged(gameId, response.toVariantMap());
         emit cloudSaveChanged(gameId, QStringLiteral("history_ready"));
+    });
+}
+
+void CoreController::deleteCloudSaveVersion(const QString& gameId, const QString& revisionId, const QString& generation)
+{
+    const auto selection = configuredCloudSave(gameId);
+    const auto revision = QUuid::fromString(revisionId);
+    const auto epoch = QUuid::fromString(generation);
+    if (selection.settingsKey.isEmpty() || revision.isNull() || (!generation.isEmpty() && epoch.isNull())
+        || !m_cloudSaveBusyGame.isEmpty() || !m_cloudLaunchGame.isEmpty()
+        || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
+        return;
+    const auto token = m_platformAccount->m_accessToken;
+    const auto id = revision.toString(QUuid::WithoutBraces);
+    auto request = m_platformAccount->apiRequest(cloudSaveRoute(selection.profile) + QStringLiteral("/versions/") + id, false);
+    if (!epoch.isNull()) {
+        auto url = request.url();
+        QUrlQuery query;
+        query.addQueryItem(QStringLiteral("generation"), epoch.toString(QUuid::WithoutBraces));
+        url.setQuery(query);
+        request.setUrl(url);
+    }
+    m_cloudSaveBusyGame = gameId;
+    emit cloudSaveChanged(gameId, QStringLiteral("deleting_version"));
+    auto* reply = m_platformAccount->m_network.deleteResource(request);
+    consumeResponse(reply, maxSaveMetadataBytes, this,
+                    [this, gameId, token, key = selection.settingsKey](bool ok, int code, QByteArray bytes) {
+        m_cloudSaveBusyGame.clear();
+        if (m_platformAccount->m_accessToken != token || configuredCloudSave(gameId).settingsKey != key) {
+            emit cloudSaveChanged(gameId, QStringLiteral("cancelled"));
+            return;
+        }
+        const auto status = QJsonDocument::fromJson(bytes).object().value(QStringLiteral("status")).toString();
+        if (ok && code == 200 && status == QLatin1String("deleted")) {
+            emit cloudSaveChanged(gameId, QStringLiteral("deleted_version"));
+            showNotice(QCoreApplication::translate("Core", "The cloud save version was deleted."));
+            loadCloudSaveHistory(gameId);
+            return;
+        }
+        emit cloudSaveChanged(gameId, code == 409 ? QStringLiteral("delete_conflict") : QStringLiteral("delete_failed"));
+        showNotice(code == 409
+            ? QCoreApplication::translate("Core", "The cloud save changed. Refresh the versions before deleting.")
+            : QCoreApplication::translate("Core", "Could not delete the cloud save version."));
+        if (code == 409 || code == 404)
+            loadCloudSaveHistory(gameId);
     });
 }
 
