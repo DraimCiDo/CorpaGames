@@ -160,9 +160,21 @@ jobs:
           version: '6.8.3'
           modules: qtwebsockets
           arch: win64_msvc2022_64
+          tools: tools_opensslv3_x64
           cache: true
       - run: cmake -S tests/platform -B build-platform -A x64
       - run: cmake --build build-platform --config Release --parallel 2
+      - name: Stage OpenSSL for cloud save signature tests
+        shell: pwsh
+        run: |
+          $qtVersion = Split-Path $env:QT_ROOT_DIR
+          $roots = @($env:IQTA_TOOLS, (Join-Path $qtVersion 'Tools'), (Join-Path (Split-Path $qtVersion) 'Tools')) |
+            Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+          $crypto = $roots | ForEach-Object {
+            Get-ChildItem -LiteralPath $_ -Recurse -Filter 'libcrypto-3-x64.dll' -File
+          } | Select-Object -First 1
+          if (!$crypto) { throw 'OpenSSL 3 runtime was not installed' }
+          Copy-Item $crypto.FullName build-platform/Release/
       - run: ctest --test-dir build-platform -C Release --output-on-failure
       - name: Locate 7-Zip
         shell: pwsh

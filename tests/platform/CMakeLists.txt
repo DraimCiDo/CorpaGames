@@ -81,3 +81,13 @@ if(WIN32)
     target_link_libraries(play_time_test PRIVATE user32)
 endif()
 add_test(NAME play_time COMMAND play_time_test)
+
+qt_add_executable(cloud_save_profile_test
+    cloud_save_profile_test.cpp
+    "${core}/platform/cloud_save_profile.cpp"
+    "${core}/platform/cloud_save_snapshot.cpp"
+)
+target_compile_features(cloud_save_profile_test PRIVATE cxx_std_20)
+target_include_directories(cloud_save_profile_test PRIVATE "${core}/platform")
+target_link_libraries(cloud_save_profile_test PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME cloud_save_profile COMMAND cloud_save_profile_test)

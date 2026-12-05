@@ -707,6 +707,13 @@ Item {
                     appId: Core.achievementAppId(page.gameId, String(page.info.steamAppId ?? ""))
                 }
 
+                GameDetailsCloudSaves {
+                    Layout.fillWidth: true
+                    gameId: page.gameId
+                    revision: page.detailsRevision
+                    visible: page.installed
+                }
+
                 // ================= Media =================
                 DetailsSection {
                     id: mediaCard

@@ -27,6 +27,9 @@ set(ARACHNEL_APP_SOURCES
     src/core/platform/platform_account.cpp
     src/core/platform/steam_achievement_catalog.cpp
     src/core/platform/local_achievements.cpp
+    src/core/platform/cloud_save_profile.cpp
+    src/core/platform/cloud_save_snapshot.cpp
+    src/core/facade/core_cloud_saves.cpp
     src/core/social/platform_friends.cpp
     src/core/social/platform_chat.cpp
     src/core/platform/platform_account.h

@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 60
     env:
       CORPAGAMES_DEFAULT_API_URL: ${{ vars.CORPAGAMES_DEFAULT_API_URL }}
+      CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY: ${{ vars.CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY }}
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_MAXSIZE: 1G
       BUILD_JOBS: 4

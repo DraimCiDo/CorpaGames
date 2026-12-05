@@ -122,6 +122,17 @@ endif()
 target_compile_definitions(arachnel_app PRIVATE
     CORPAGAMES_DEFAULT_API_URL="${CORPAGAMES_DEFAULT_API_URL}")
 
+set(CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY "$ENV{CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY}" CACHE STRING
+    "Unpadded base64url Ed25519 public key for cloud save profiles")
+if(NOT CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY STREQUAL "")
+    string(LENGTH "${CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY}" _save_key_length)
+    if(NOT _save_key_length EQUAL 43 OR NOT CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY MATCHES "^[A-Za-z0-9_-]+$")
+        message(FATAL_ERROR "CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY must encode 32 bytes as unpadded base64url")
+    endif()
+endif()
+set_source_files_properties(src/core/facade/core_cloud_saves.cpp PROPERTIES
+    COMPILE_DEFINITIONS "CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY=\"${CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY}\"")
+
 if(WIN32)
     set_target_properties(arachnel_app PROPERTIES WIN32_EXECUTABLE TRUE)
 

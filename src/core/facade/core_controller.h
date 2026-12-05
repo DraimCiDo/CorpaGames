@@ -33,6 +33,7 @@ namespace arachnel::core {
 
 struct GameMetadata;
 struct GameLaunchTarget;
+struct ConfiguredCloudSave;
 
 class CatalogFilterService;
 class CatalogDiscoveryService;
@@ -200,6 +201,7 @@ public:
 #include "core_controller_api.h"
 
 signals:
+    void cloudSaveChanged(const QString& gameId, const QString& status);
     void userNoticeChanged();
     void pendingDeepLinkChanged();
     void deepLinkRequested(const QString& gameId);

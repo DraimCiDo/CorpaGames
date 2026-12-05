@@ -129,7 +129,9 @@ CoreController* CoreController::create(QQmlEngine* engine, QJSEngine* scriptEngi
 {
     Q_UNUSED(engine)
     Q_UNUSED(scriptEngine)
-    return &instance();
+    auto& controller = instance();
+    QQmlEngine::setObjectOwnership(&controller, QQmlEngine::CppOwnership);
+    return &controller;
 }
 
 CoreController& CoreController::instance()

@@ -6679,4 +6679,91 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Не удалось обновить контакты CorpaGames.</translation>
     </message>
 </context>
+<context>
+    <name>GameDetailsCloudSaves</name>
+    <message>
+        <source>Cloud saves</source>
+        <translation>Облачные сохранения</translation>
+    </message>
+    <message>
+        <source>This installation has no verified save profile.</source>
+        <translation>Для этой установки пока нет проверенного профиля сохранений.</translation>
+    </message>
+    <message>
+        <source>Sign in to back up this game's saves.</source>
+        <translation>Войдите в аккаунт, чтобы создать резервную копию сохранений.</translation>
+    </message>
+    <message>
+        <source>The save folder is unavailable. Play the game and check again.</source>
+        <translation>Папка сохранений недоступна. Запустите игру и проверьте снова.</translation>
+    </message>
+    <message>
+        <source>Close the game before uploading its saves.</source>
+        <translation>Закройте игру перед загрузкой сохранений.</translation>
+    </message>
+    <message>
+        <source>Allow cloud backup for this installation</source>
+        <translation>Разрешить облачное копирование для этой установки</translation>
+    </message>
+    <message>
+        <source>Back up after cloud reset</source>
+        <translation>Создать копию после сброса облака</translation>
+    </message>
+    <message>
+        <source>Upload saves</source>
+        <translation>Загрузить сохранения</translation>
+    </message>
+    <message>
+        <source>Checking local saves…</source>
+        <translation>Проверяем локальные сохранения…</translation>
+    </message>
+    <message>
+        <source>Uploading saves…</source>
+        <translation>Загружаем сохранения…</translation>
+    </message>
+    <message>
+        <source>Cloud backup saved.</source>
+        <translation>Резервная копия сохранена в облаке.</translation>
+    </message>
+    <message>
+        <source>The local saves match the last uploaded copy.</source>
+        <translation>Локальные сохранения совпадают с последней загруженной копией.</translation>
+    </message>
+    <message>
+        <source>Both versions are in the cloud. The previous current version is still active.</source>
+        <translation>В облаке сохранены обе версии. Текущей осталась прежняя версия.</translation>
+    </message>
+    <message>
+        <source>The cloud saves were reset. You can upload a new backup.</source>
+        <translation>Облачные сохранения сброшены. Можно загрузить новую копию.</translation>
+    </message>
+    <message>
+        <source>The previous cloud copy was deleted. Upload again to create a backup.</source>
+        <translation>Прежняя облачная копия удалена. Повторите загрузку, чтобы создать новую.</translation>
+    </message>
+    <message>
+        <source>The saves changed while they were being read. Try again after the game closes.</source>
+        <translation>Сохранения изменились при чтении. Повторите попытку после закрытия игры.</translation>
+    </message>
+    <message>
+        <source>No matching save files were found.</source>
+        <translation>Подходящие файлы сохранений не найдены.</translation>
+    </message>
+    <message>
+        <source>The save folder contains an unsupported file or link.</source>
+        <translation>В папке сохранений обнаружен неподдерживаемый файл или ссылка.</translation>
+    </message>
+    <message>
+        <source>The backup exceeds the cloud save limits.</source>
+        <translation>Резервная копия превышает лимит облачных сохранений.</translation>
+    </message>
+    <message>
+        <source>The backup was cancelled because the game or account changed.</source>
+        <translation>Резервное копирование отменено из-за смены установки или аккаунта.</translation>
+    </message>
+    <message>
+        <source>The backup could not be uploaded. Try again.</source>
+        <translation>Не удалось загрузить копию. Повторите попытку.</translation>
+    </message>
+</context>
 </TS>

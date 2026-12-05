@@ -18,6 +18,7 @@ permissions:
 
 env:
   CORPAGAMES_DEFAULT_API_URL: ${{ vars.CORPAGAMES_DEFAULT_API_URL }}
+  CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY: ${{ vars.CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY }}
   # Match local Windows kit: D:\Qt\6.11.1\mingw_64
   QT_VERSION: "6.11.1"
   BUILD_TYPE: Release
