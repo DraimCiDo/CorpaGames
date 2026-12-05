@@ -16,11 +16,12 @@ qt_add_executable(library_platform_identity_test
     "${core}/library/library_model.cpp"
     "${core}/library/library_collections.cpp"
     "${core}/library/library_platform_identity.cpp"
+    "${core}/platform/steam_achievement_catalog.cpp"
     "${core}/library/library_store.cpp"
 )
 target_compile_features(library_platform_identity_test PRIVATE cxx_std_20)
 target_include_directories(library_platform_identity_test PRIVATE
-    "${core}/catalog" "${core}/install" "${core}/jobs" "${core}/library")
+    "${core}/catalog" "${core}/install" "${core}/jobs" "${core}/library" "${core}/platform")
 target_link_libraries(library_platform_identity_test PRIVATE Qt6::Core Qt6::Network Qt6::Test)
 add_test(NAME library_platform_identity COMMAND library_platform_identity_test)
 

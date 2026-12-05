@@ -3404,6 +3404,53 @@
     </message>
 </context>
 <context>
+    <name>GameDetailsAchievements</name>
+    <message>
+        <source>Steam achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading achievements…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steam achievements are temporarily unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Steam achievements are unavailable for this game</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing saved achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This game has no Steam achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden achievement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>GameDetailsContent</name>
     <message>
         <source>Played on this device: less than a minute</source>

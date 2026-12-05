@@ -37,6 +37,7 @@ credentials and endpoint for your own deployment outside this local stack.
 | `GET /health/ready` | Returns HTTP 200 when PostgreSQL accepts queries and has the expected schema, HTTP 503 otherwise |
 | `GET /v1/catalog/references/{namespace}/{externalId}` | Resolves a curated reference to the canonical game ID and title. Pass `editionKey` for a specific edition |
 | `GET /v1/catalog/games/{gameId}` | Resolves a canonical UUID, including redirects from merged cards |
+| `GET /v1/achievements/steam/{appId}?lang=english` | Returns Steam achievement metadata for a configured pilot AppID |
 | `GET /openapi.json` | Serves the current HTTP contract |
 
 Responses include `X-Request-Id` for lookup in the server logs.
@@ -73,6 +74,24 @@ resolves the stored library record `id` in its `sourceId` namespace. The resolve
 UUID is cached as `platformGameId`. The original `id`, `libraryId` and install
 path remain the keys for local operations. An unavailable API leaves local
 launching and the cached identity available.
+
+## Steam achievement catalog
+
+Set `STEAM_WEB_API_KEY` on the API server and put the verified pilot AppIDs in
+`STEAM_ACHIEVEMENT_APPS` as a comma-separated list. The launcher sends an AppID
+and optionally `lang=russian` (the default is `english`). The API reads
+`ISteamUserStats/GetSchemaForGame` over HTTPS. The key stays on the server.
+
+The response status is `available`, `stale`, `not_supported`, or `unavailable`.
+Available and stale responses include `updatedAt` and an `achievements` array
+with Steam's external ID, localized name and description, and a hidden flag.
+The API suppresses hidden names and descriptions. An empty array in an available
+response means the game has no achievements. Successful responses are fresh for
+six hours, and dated copies serve as a fallback for up to seven days. The desktop
+client keeps its own copy per API origin, AppID, and language.
+
+This route serves title metadata. Verifying player unlocks requires a separate
+connection to the player's Steam account and access to their game details.
 
 ## Native accounts and profiles
 

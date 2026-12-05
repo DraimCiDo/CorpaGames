@@ -701,6 +701,11 @@ Item {
                     RevealIn { target: aboutCard; flickable: flick; delay: 60 }
                 }
 
+                GameDetailsAchievements {
+                    Layout.fillWidth: true
+                    appId: String(page.info.steamAppId ?? "")
+                }
+
                 // ================= Media =================
                 DetailsSection {
                     id: mediaCard

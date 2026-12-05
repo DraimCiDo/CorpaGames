@@ -12,6 +12,8 @@ import type { AccountAuthenticator } from './oidc.js';
 import type { CatalogGame, GameReference } from './catalog.js';
 import { registerDownloadEvents } from './download-events.js';
 import type { DownloadEvents } from './download-events.js';
+import { registerSteamAchievements } from './steam-achievements.js';
+import type { createSteamAchievementCatalog } from './steam-achievements.js';
 
 const gameSchema = {
   type: 'object',
@@ -32,6 +34,7 @@ export async function buildApp({
   downloads,
   accounts,
   nativeAuthPool,
+  steamAchievements,
   logger = false,
   trustProxy = false,
 }: {
@@ -41,6 +44,7 @@ export async function buildApp({
   downloads?: DownloadEvents;
   accounts?: { pool: Pool; authenticate: AccountAuthenticator };
   nativeAuthPool?: Pool;
+  steamAchievements?: ReturnType<typeof createSteamAchievementCatalog>;
   logger?: FastifyServerOptions['logger'];
   trustProxy?: FastifyServerOptions['trustProxy'];
 }) {
@@ -101,6 +105,7 @@ export async function buildApp({
   }, async (request, reply) => sendGameLookup(request, reply, () => resolveGameById(request.params.gameId)));
 
   if (downloads) registerDownloadEvents(app, downloads);
+  if (steamAchievements) registerSteamAchievements(app, steamAchievements);
   if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
   if (accounts) {
     const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);

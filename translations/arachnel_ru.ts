@@ -3406,6 +3406,53 @@
     </message>
 </context>
 <context>
+    <name>GameDetailsAchievements</name>
+    <message>
+        <source>Steam achievements</source>
+        <translation>Достижения Steam</translation>
+    </message>
+    <message>
+        <source>Hide achievements</source>
+        <translation>Скрыть достижения</translation>
+    </message>
+    <message>
+        <source>Show achievements</source>
+        <translation>Показать достижения</translation>
+    </message>
+    <message>
+        <source>Loading achievements…</source>
+        <translation>Загружаются достижения…</translation>
+    </message>
+    <message>
+        <source>Steam achievements are temporarily unavailable</source>
+        <translation>Достижения Steam временно недоступны</translation>
+    </message>
+    <message>
+        <source>Steam achievements are unavailable for this game</source>
+        <translation>Достижения Steam для этой игры недоступны</translation>
+    </message>
+    <message>
+        <source>Showing saved achievements</source>
+        <translation>Показаны сохранённые данные о достижениях</translation>
+    </message>
+    <message>
+        <source>This game has no Steam achievements</source>
+        <translation>У этой игры нет достижений Steam</translation>
+    </message>
+    <message>
+        <source>Hidden achievement</source>
+        <translation>Скрытое достижение</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Показать ещё</translation>
+    </message>
+    <message>
+        <source>Retry</source>
+        <translation>Повторить</translation>
+    </message>
+</context>
+<context>
     <name>GameDetailsContent</name>
     <message>
         <source>Played on this device: less than a minute</source>

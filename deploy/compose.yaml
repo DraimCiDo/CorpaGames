@@ -36,6 +36,8 @@ services:
       DATABASE_URL: postgres://corpagames:${POSTGRES_PASSWORD:?Set a hex POSTGRES_PASSWORD}@postgres:5432/corpagames
       HOST: 0.0.0.0
       TRUST_PROXY_HOPS: "1"
+      STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
+      STEAM_ACHIEVEMENT_APPS: ${STEAM_ACHIEVEMENT_APPS:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

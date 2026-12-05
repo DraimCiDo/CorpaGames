@@ -54,6 +54,7 @@ class GameUpdateService;
 class LaunchController;
 class PlatformAccount;
 class PlatformFriends;
+class SteamAchievementCatalog;
 class PlayTimeStore;
 class PluginHost;
 class ProtonManager;
@@ -118,6 +119,7 @@ class CoreController : public QObject
     Q_PROPERTY(QObject* social READ social CONSTANT)
     Q_PROPERTY(QObject* account READ account CONSTANT)
     Q_PROPERTY(QObject* platformFriends READ platformFriends CONSTANT)
+    Q_PROPERTY(QObject* steamAchievements READ steamAchievements CONSTANT)
     Q_PROPERTY(QString pendingDeepLinkGameId READ pendingDeepLinkGameId NOTIFY pendingDeepLinkChanged)
 
 public:
@@ -138,6 +140,7 @@ public:
     QObject* social() { return m_socialController; }
     QObject* account() const;
     QObject* platformFriends() const;
+    QObject* steamAchievements() const;
 
     QString userNotice() const { return m_userNotice; }
     int userNoticeSerial() const { return m_userNoticeSerial; }

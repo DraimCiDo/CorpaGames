@@ -19,6 +19,7 @@
 #include "library_platform_identity.h"
 #include "platform_account.h"
 #include "platform_friends.h"
+#include "steam_achievement_catalog.h"
 #include "play_time_store.h"
 #include "social_controller.h"
 
@@ -32,6 +33,11 @@ QObject* CoreController::account() const
 QObject* CoreController::platformFriends() const
 {
     return m_platformFriends;
+}
+
+QObject* CoreController::steamAchievements() const
+{
+    return m_steamAchievements;
 }
 
 qint64 CoreController::playedMilliseconds(const QString& gameId) const
@@ -488,6 +494,8 @@ void CoreController::initializeServices()
 
     const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL",
                                                   QStringLiteral(CORPAGAMES_DEFAULT_API_URL)));
+    m_steamAchievements = new SteamAchievementCatalog(
+        platformApiUrl, QStandardPaths::writableLocation(QStandardPaths::CacheLocation), this);
     LaunchController::Hooks launchHooks;
     if (!appData.isEmpty()) {
         m_playTimeStore = new PlayTimeStore(QDir(appData).filePath(QStringLiteral("play-time.sqlite")),

@@ -5,10 +5,15 @@
 #include "job_install_artifact.h"
 #include "job_store.h"
 #include "library_maintenance_service.h"
+#include "steam_achievement_catalog.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QHostAddress>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -31,8 +36,57 @@ private slots:
     void filtersAndRestoresLocalCollections();
     void importsExecutableWithoutChangingFiles();
     void importsSteamManifestsWithoutManagingFiles();
+    void loadsSteamAchievementsFromCacheAfterRestart();
     void recoversPublishedUpdateUsingPersistedLibraryVersion();
 };
+
+void LibraryPlatformIdentityTest::loadsSteamAchievementsFromCacheAfterRestart()
+{
+    using arachnel::core::SteamAchievementCatalog;
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto url = QUrl(QStringLiteral("http://127.0.0.1:%1/test/").arg(server.serverPort()));
+    QCOMPARE(server.serverAddress(), QHostAddress(QHostAddress::LocalHost));
+    QTemporaryDir cache;
+    QVERIFY(cache.isValid());
+    QByteArray target;
+    const QJsonObject snapshot{
+        {QStringLiteral("status"), QStringLiteral("available")},
+        {QStringLiteral("updatedAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+        {QStringLiteral("achievements"), QJsonArray{QJsonObject{{QStringLiteral("id"), QStringLiteral("FIRST")}}}},
+    };
+    const auto payload = QJsonDocument(snapshot).toJson(QJsonDocument::Compact);
+    connect(&server, &QTcpServer::newConnection, this, [&]() {
+        auto* socket = server.nextPendingConnection();
+        connect(socket, &QTcpSocket::readyRead, socket, [&, socket]() {
+            if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n"))
+                return;
+            target = socket->readAll().split(' ').value(1);
+            socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(payload.size()) + "\r\n\r\n" + payload);
+            socket->disconnectFromHost();
+        });
+    });
+    {
+        SteamAchievementCatalog catalog(url, cache.path());
+        QSignalSpy changed(&catalog, &SteamAchievementCatalog::catalogChanged);
+        QCOMPARE(catalog.load("440", "russian").value("status").toString(), QStringLiteral("loading"));
+        QTRY_COMPARE(changed.size(), 1);
+        QCOMPARE(target, QByteArray("/test/v1/achievements/steam/440?lang=russian"));
+        QCOMPARE(changed.first().at(2).toMap().value("status").toString(), QStringLiteral("available"));
+    }
+
+    server.close();
+    SteamAchievementCatalog reopened(url, cache.path());
+    QSignalSpy changed(&reopened, &SteamAchievementCatalog::catalogChanged);
+    const auto cached = reopened.load("440", "russian");
+    QCOMPARE(cached.value("status").toString(), QStringLiteral("stale"));
+    QCOMPARE(cached.value("achievements").toList().size(), 1);
+    QCOMPARE(reopened.load("0440", "russian").value("status").toString(), QStringLiteral("not_supported"));
+    QTRY_COMPARE(changed.size(), 1);
+    QCOMPARE(changed.first().at(2).toMap(), cached);
+    QCOMPARE(reopened.load("440", "english").value("status").toString(), QStringLiteral("loading"));
+}
 
 void LibraryPlatformIdentityTest::importsSteamManifestsWithoutManagingFiles()
 {
