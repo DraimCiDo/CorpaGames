@@ -6,6 +6,8 @@ This is an initial implementation, not a verified multiplayer release. Full cata
 
 [Self-hosting the CorpaGames website and platform API](docs/SELF_HOSTING.md) (Russian)
 
+[Testing the platform, achievements and cloud saves](docs/TESTING_PLATFORM.md) (Russian)
+
 ## Linux AppImage
 
 Download the x86_64 AppImage from [GitHub Releases](https://github.com/DraimCiDo/CorpaGames/releases), allow it to run as an executable, and launch it. Qt, Python, archive tools, and all three source plugins are bundled. The host needs glibc 2.35+ and working graphics drivers; native Steam is required for Steam-based features.
