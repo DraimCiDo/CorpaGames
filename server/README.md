@@ -389,6 +389,10 @@ All routes require an account token with the `profile` scope.
 | `POST /v1/lobbies` | Create one room per owner with `gameId`, `mode`, `visibility` and `capacity` from 2 to 16. An identical retry returns the existing ID. |
 | `GET /v1/lobbies/<id>` | Read the roster and readiness as a member. Display names follow profile visibility. |
 | `POST /v1/lobbies/<id>/invitations` | As the owner of a private room, generate a code valid for 10 minutes while the room is active. Issuing a new code replaces the old one. |
+| `POST /v1/lobbies/<id>/friend-invitations` | As the owner, send a personal invitation to a current friend with `{ "recipientId": "..." }`. An identical retry keeps the current invitation and expiry. |
+| `GET /v1/me/lobby-invitations` | Read your active incoming invitations. |
+| `PUT /v1/me/lobby-invitations/<id>` | Accept an incoming invitation. Returns the room ID if a place is available. |
+| `DELETE /v1/me/lobby-invitations/<id>` | Decline an incoming invitation. |
 | `PUT /v1/lobbies/<id>/members/me` | Join a public room with an empty JSON object or a private room with `{ "code": "..." }`. A full room returns HTTP 409. |
 | `PATCH /v1/lobbies/<id>/members/me` | Set readiness with `{ "ready": true }` or `false`. |
 | `DELETE /v1/lobbies/<id>/members/me` | Leave as a member or close as the owner. |
@@ -396,7 +400,9 @@ All routes require an account token with the `profile` scope.
 
 Share a private invitation as the room ID plus its code. The API stores only the code's SHA-256 hash. Send the owner's heartbeat about every 30 seconds. Once the lease expires, the room disappears and the owner can create a new room. Blocking an account hides rooms shared with that account and prevents joining rooms that contain it. Membership explicitly allows another participant to block the account even when the profile is private.
 
-In the launcher, open the lobby dialog from a game card to find or create a room. Open Game lobbies from Friends to resume a room or paste an invitation. The owner app keeps renewing its room while signed in even when the dialog is closed. The dialog checks room state over HTTP while open. Game connection adapters, room chat and delivering invitations to friends are tracked in CG-07.
+In the launcher, open the lobby dialog from a game card to find or create a room. The owner can invite a friend from the room and the recipient can accept or decline in Game lobbies under Friends. Migration `018-lobby-invitations.sql` stores personal invitations for up to 10 minutes while the room is active. Access is checked again on acceptance, including friendship, blocks and room capacity. The notification socket sends `lobby_invitations_changed` so clients can refresh their inbox over HTTPS. Incoming invitations remain available after reconnecting.
+
+The owner app keeps renewing its room while signed in even when the dialog is closed. The dialog checks room state over HTTP while open. Game connection adapters and room chat are tracked in CG-07.
 
 ## Public platform metrics
 
