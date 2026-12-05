@@ -215,6 +215,9 @@ visibility through the authenticated profile API.
 | --- | --- |
 | `POST /v1/auth/register` | Creates an account and returns its profile and a session token |
 | `POST /v1/auth/login` | Verifies the password and returns a fresh session |
+| `GET /v1/auth/sessions` | Lists this account’s active sessions, opaque IDs, device names, timestamps and the current-session marker, without credentials |
+| `DELETE /v1/auth/sessions/{sessionId}` | Revokes one of this account’s sessions. Repeating the request or using an ID from another account returns 204 without affecting it |
+| `DELETE /v1/auth/sessions` | Revokes every other session and preserves the caller |
 | `DELETE /v1/auth/session` | Revokes the supplied native bearer session |
 | `GET /v1/me` | Reads the authenticated account's profile |
 | `PATCH /v1/me/profile` | Sets `displayName` and/or `visibility` (`private`, `friends`, `public`) for the authenticated account |
@@ -222,6 +225,11 @@ visibility through the authenticated profile API.
 
 Passwords use salted scrypt. The server stores hashes of session tokens. Native
 sessions expire after 24 hours, and the launcher keeps its token in memory.
+Registration and login accept an optional `deviceName` of up to 80 characters.
+The launcher supplies its operating system name and shows signed-in devices in
+account settings. Activity timestamps update at most once per five minutes.
+Revoking this device also clears the launcher session. Revoked devices lose API
+access immediately and clear their session on their next authenticated request.
 Signing out revokes the token when the API is reachable. Remaining sessions
 expire server-side. Local game installations and unfinished download events
 survive sign-out.

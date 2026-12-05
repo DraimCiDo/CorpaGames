@@ -11,6 +11,7 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QUuid>
+#include <QSysInfo>
 
 #include <utility>
 
@@ -70,9 +71,11 @@ void PlatformAccount::authenticate(const QString& route, const QJsonObject& inpu
 {
     if (!configured() || busy() || signedIn())
         return;
+    auto sessionInput = input;
+    sessionInput.insert(QStringLiteral("deviceName"), QSysInfo::prettyProductName().left(80));
     m_error.clear();
     m_busy = true;
-    auto* reply = m_network.post(apiRequest(route), QJsonDocument(input).toJson(QJsonDocument::Compact));
+    auto* reply = m_network.post(apiRequest(route), QJsonDocument(sessionInput).toJson(QJsonDocument::Compact));
     m_request = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply, registration]() {
         reply->deleteLater();
@@ -325,6 +328,66 @@ void PlatformAccount::signOut()
     reset();
 }
 
+void PlatformAccount::refreshDevices()
+{
+    requestDevices("GET", QStringLiteral("/v1/auth/sessions"));
+}
+
+void PlatformAccount::revokeDevice(const QString& sessionId)
+{
+    const QUuid id(sessionId);
+    if (!id.isNull())
+        requestDevices("DELETE", QStringLiteral("/v1/auth/sessions/") + id.toString(QUuid::WithoutBraces),
+                       id.toString(QUuid::WithoutBraces));
+}
+
+void PlatformAccount::revokeOtherDevices()
+{
+    requestDevices("DELETE", QStringLiteral("/v1/auth/sessions"));
+}
+
+void PlatformAccount::requestDevices(const QByteArray& method, const QString& path, const QString& revokeId)
+{
+    if (!signedIn() || m_deviceRequest)
+        return;
+    m_devicesError.clear();
+    auto* reply = m_network.sendCustomRequest(apiRequest(path, false), method);
+    m_deviceRequest = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, method, revokeId]() {
+        reply->deleteLater();
+        if (m_deviceRequest != reply)
+            return;
+        m_deviceRequest.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401) {
+            reset(tr("The CorpaGames session expired. Sign in again."));
+            return;
+        }
+        if (reply->error() == QNetworkReply::NoError && method == "GET" && status == 200
+            && reply->bytesAvailable() <= 1024 * 1024) {
+            const auto response = QJsonDocument::fromJson(reply->readAll()).object();
+            if (response.value("sessions").isArray()) {
+                m_devices = response.value("sessions").toArray().toVariantList();
+            } else {
+                m_devicesError = tr("Could not load signed-in devices. Try again.");
+            }
+        } else if (reply->error() == QNetworkReply::NoError && method == "DELETE" && status == 204) {
+            for (const auto& device : std::as_const(m_devices)) {
+                const auto entry = device.toMap();
+                if (entry.value("id").toString() == revokeId && entry.value("current").toBool()) {
+                    reset();
+                    return;
+                }
+            }
+            refreshDevices();
+        } else {
+            m_devicesError = tr("Could not update signed-in devices. Try again.");
+        }
+        emit devicesChanged();
+    });
+    emit devicesChanged();
+}
+
 void PlatformAccount::reset(const QString& failure)
 {
     m_uploadTimer.stop();
@@ -346,6 +409,13 @@ void PlatformAccount::reset(const QString& failure)
     m_request.clear();
     if (reply)
         reply->abort();
+    auto deviceRequest = m_deviceRequest;
+    m_deviceRequest.clear();
+    if (deviceRequest)
+        deviceRequest->abort();
+    m_devices.clear();
+    m_devicesError.clear();
+    emit devicesChanged();
     m_accessToken.clear();
     m_profileId.clear();
     m_profileVisibility = QStringLiteral("private");

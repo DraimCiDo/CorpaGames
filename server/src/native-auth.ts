@@ -27,15 +27,15 @@ export function nativeSessionHash(header: string | undefined) {
   return token ? hashToken(token) : null;
 }
 
-async function issueSession(db: Database, account: AccountRow) {
+async function issueSession(db: Database, account: AccountRow, deviceName = 'CorpaGames') {
   const accessToken = `cg_${randomBytes(32).toString('base64url')}`;
-  await db.query(`INSERT INTO account_sessions (token_hash, account_id, expires_at)
-    VALUES ($1, $2, now() + $3 * interval '1 second')`, [hashToken(accessToken), account.id, sessionSeconds]);
+  await db.query(`INSERT INTO account_sessions (token_hash, account_id, expires_at, device_name)
+    VALUES ($1, $2, now() + $3 * interval '1 second', $4)`, [hashToken(accessToken), account.id, sessionSeconds, deviceName]);
   const { profileId, displayName, visibility } = account;
   return { accessToken, expiresIn: sessionSeconds, profile: { profileId, displayName, visibility } };
 }
 
-export async function registerNativeAccount(pool: Pool, email: string, password: string, name: string | null) {
+export async function registerNativeAccount(pool: Pool, email: string, password: string, name: string | null, deviceName = 'CorpaGames') {
   const salt = randomBytes(16);
   const key = await derivePassword(password, salt);
   const client = await pool.connect();
@@ -45,7 +45,7 @@ export async function registerNativeAccount(pool: Pool, email: string, password:
       VALUES ($1, $2, $3) RETURNING ${profileFields}`, [nativeIssuer, randomUUID(), name]);
     await client.query(`INSERT INTO account_credentials (account_id, email, password_salt, password_hash)
       VALUES ($1, $2, $3, $4)`, [rows[0].id, email, salt, key]);
-    const reply = await issueSession(client, rows[0]);
+    const reply = await issueSession(client, rows[0], deviceName);
     await client.query('COMMIT');
     return reply;
   } catch (error) {
@@ -58,7 +58,7 @@ export async function registerNativeAccount(pool: Pool, email: string, password:
   }
 }
 
-export async function signInNativeAccount(pool: Pool, email: string, password: string) {
+export async function signInNativeAccount(pool: Pool, email: string, password: string, deviceName = 'CorpaGames') {
   const { rows } = await pool.query<AccountRow & { password_salt: Buffer; password_hash: Buffer }>(`
     SELECT ${profileFields}, password_salt, password_hash
     FROM account_credentials JOIN accounts ON accounts.id = account_credentials.account_id WHERE email = $1`, [email]);
@@ -66,7 +66,7 @@ export async function signInNativeAccount(pool: Pool, email: string, password: s
   const key = await derivePassword(password, account?.password_salt ?? Buffer.alloc(16));
   if (!timingSafeEqual(account?.password_hash ?? Buffer.alloc(32), key) || !account) return null;
   await pool.query('DELETE FROM account_sessions WHERE account_id = $1 AND expires_at <= now()', [account.id]);
-  return issueSession(pool, account);
+  return issueSession(pool, account, deviceName);
 }
 
 export function createNativeAuthenticator(pool: Pool, fallback?: AccountAuthenticator): AccountAuthenticator {
@@ -76,6 +76,8 @@ export function createNativeAuthenticator(pool: Pool, fallback?: AccountAuthenti
     const { rows } = await pool.query<{ subject: string }>(`SELECT accounts.subject
       FROM account_sessions JOIN accounts ON accounts.id = account_sessions.account_id
       WHERE token_hash = $1 AND expires_at > now()`, [digest]);
+    if (rows[0]) await pool.query(`UPDATE account_sessions SET last_used_at = clock_timestamp()
+      WHERE token_hash = $1 AND last_used_at < clock_timestamp() - interval '5 minutes'`, [digest]);
     return rows[0] ? { issuer: nativeIssuer, subject: rows[0].subject, scopes: ['profile', 'downloads:write'] } : null;
   };
 }
@@ -85,4 +87,41 @@ export async function revokeNativeSession(pool: Pool, header: string | undefined
   if (!digest) return false;
   await pool.query('DELETE FROM account_sessions WHERE token_hash = $1', [digest]);
   return true;
+}
+
+export async function listNativeSessions(pool: Pool, header: string | undefined) {
+  const digest = nativeSessionHash(header);
+  if (!digest) return null;
+  const { rows } = await pool.query(`SELECT session.id, session.device_name AS "deviceName",
+      session.created_at AS "createdAt", session.last_used_at AS "lastUsedAt",
+      session.expires_at AS "expiresAt", session.token_hash = $1 AS current
+    FROM account_sessions AS session
+    JOIN account_sessions AS caller ON caller.account_id = session.account_id
+    WHERE caller.token_hash = $1 AND caller.expires_at > clock_timestamp()
+      AND session.expires_at > clock_timestamp()
+    ORDER BY session.created_at DESC, session.id`, [digest]);
+  // Distinguish an expired caller from a valid account with one or more sessions.
+  return rows.length ? { sessions: rows } : null;
+}
+
+export async function revokeNativeDevice(pool: Pool, header: string | undefined, sessionId?: string) {
+  const digest = nativeSessionHash(header);
+  if (!digest) return false;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Lock the account to serialize device actions from concurrent sessions.
+    const caller = await client.query(`SELECT account.id FROM accounts AS account
+      JOIN account_sessions AS session ON session.account_id = account.id
+      WHERE session.token_hash = $1 AND session.expires_at > clock_timestamp() FOR UPDATE OF account`, [digest]);
+    if (!caller.rowCount) { await client.query('COMMIT'); return false; }
+    await client.query(`DELETE FROM account_sessions WHERE account_id = $1
+      AND (($2::uuid IS NOT NULL AND id = $2) OR ($2::uuid IS NULL AND token_hash <> $3))`,
+    [caller.rows[0].id, sessionId ?? null, digest]);
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
 }

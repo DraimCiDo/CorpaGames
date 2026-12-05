@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QTimer>
 #include <QUrl>
+#include <QVariantList>
 
 namespace arachnel::core {
 
@@ -28,6 +29,9 @@ class PlatformAccount final : public QObject
     Q_PROPERTY(bool publicProfile READ publicProfile NOTIFY stateChanged)
     Q_PROPERTY(QUrl publicProfileUrl READ publicProfileUrl NOTIFY stateChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
+    Q_PROPERTY(bool devicesBusy READ devicesBusy NOTIFY devicesChanged)
+    Q_PROPERTY(QString devicesError READ devicesError NOTIFY devicesChanged)
 
 public:
     explicit PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox = nullptr, QObject* parent = nullptr);
@@ -45,15 +49,22 @@ public:
     bool publicProfile() const { return m_profileVisibility == QLatin1String("public"); }
     QUrl publicProfileUrl() const;
     QString error() const { return m_error; }
+    QVariantList devices() const { return m_devices; }
+    bool devicesBusy() const { return bool(m_deviceRequest); }
+    QString devicesError() const { return m_devicesError; }
 
     Q_INVOKABLE void signIn(const QString& email, const QString& password);
     Q_INVOKABLE void registerAccount(const QString& email, const QString& password, const QString& displayName);
     Q_INVOKABLE void signOut();
+    Q_INVOKABLE void refreshDevices();
+    Q_INVOKABLE void revokeDevice(const QString& sessionId);
+    Q_INVOKABLE void revokeOtherDevices();
     Q_INVOKABLE void setPublicProfile(bool isPublic);
     Q_INVOKABLE void setProfileVisibility(const QString& visibility);
 
 signals:
     void stateChanged();
+    void devicesChanged();
     void playTimeIdentityNeeded(const QString& gameId);
     void presenceGameIdentityNeeded();
 
@@ -70,6 +81,7 @@ private:
     void uploadPlayTime();
     void publishPresence();
     void reset(const QString& failure = {});
+    void requestDevices(const QByteArray& method, const QString& path, const QString& revokeId = {});
 
     QUrl m_apiUrl;
     DownloadCompletionOutbox* m_outbox;
@@ -84,6 +96,9 @@ private:
     QByteArray m_accessToken;
     QString m_presenceGameId;
     QPointer<QNetworkReply> m_request;
+    QPointer<QNetworkReply> m_deviceRequest;
+    QVariantList m_devices;
+    QString m_devicesError;
     QPointer<QNetworkReply> m_uploadReply;
     QPointer<QNetworkReply> m_playTimeReply;
     QPointer<QNetworkReply> m_presenceReply;

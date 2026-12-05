@@ -86,6 +86,7 @@ private slots:
     void exchangesMessagesOnLivePlatform();
     void clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog();
     void sharesAndRecoversLobbyOnLivePlatform();
+    void managesDevicesOnLivePlatform();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -686,6 +687,50 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     QTRY_VERIFY(aliceLobbies.room().isEmpty() && aliceLobbies.myRooms().isEmpty() && !aliceLobbies.busy());
     QTRY_VERIFY(!bobLobbies.busy());
     QTRY_VERIFY_WITH_TIMEOUT(bobLobbies.room().isEmpty() && bobLobbies.myRooms().isEmpty(), 3500);
+}
+
+void PlatformAccountTest::managesDevicesOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty())
+        QSKIP("Set TEST_PLATFORM_API_ORIGIN for the live device scenario");
+    PlatformAccount owner(origin);
+    PlatformAccount peer(origin);
+    const auto email = QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    const auto password = QStringLiteral("a-test-password");
+    owner.registerAccount(email, password, QStringLiteral("Devices"));
+    QTRY_VERIFY(owner.signedIn());
+    peer.signIn(email, password);
+    QTRY_VERIFY(peer.signedIn());
+    owner.refreshDevices();
+    QTRY_COMPARE(owner.devices().size(), 2);
+    QTRY_VERIFY(!owner.devicesBusy());
+    QCOMPARE(owner.devicesError(), QString());
+    QString peerId;
+    QString ownId;
+    for (const auto& device : owner.devices()) {
+        const auto entry = device.toMap();
+        QVERIFY(!entry.value("deviceName").toString().isEmpty());
+        if (entry.value("current").toBool()) ownId = entry.value("id").toString();
+        else peerId = entry.value("id").toString();
+    }
+    QVERIFY(!peerId.isEmpty() && !ownId.isEmpty());
+    owner.revokeDevice(peerId);
+    QTRY_COMPARE(owner.devices().size(), 1);
+    QTRY_VERIFY(!owner.devicesBusy());
+    peer.refreshDevices();
+    QTRY_VERIFY(!peer.signedIn());
+    QVERIFY(peer.devices().isEmpty());
+    peer.signIn(email, password);
+    QTRY_VERIFY(peer.signedIn());
+    owner.revokeOtherDevices();
+    QTRY_VERIFY(!owner.devicesBusy());
+    peer.refreshDevices();
+    QTRY_VERIFY(!peer.signedIn());
+    QVERIFY(owner.signedIn());
+    owner.revokeDevice(ownId);
+    QTRY_VERIFY(!owner.signedIn());
+    QVERIFY(owner.devices().isEmpty() && owner.devicesError().isEmpty());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

@@ -96,6 +96,55 @@ Flickable {
             }
 
             SettingsRow {
+                visible: !!root.account && root.account.signedIn
+                title: qsTr("Signed-in devices")
+                subtitle: root.account ? root.account.devicesError : ""
+                below: ColumnLayout {
+                    Layout.fillWidth: true
+                    RowLayout {
+                        MD.Button {
+                            text: qsTr("Refresh devices")
+                            enabled: !!root.account && !root.account.devicesBusy
+                            onClicked: root.account.refreshDevices()
+                        }
+                        MD.Button {
+                            text: qsTr("Sign out other devices")
+                            enabled: !!root.account && !root.account.devicesBusy
+                            onClicked: root.account.revokeOtherDevices()
+                        }
+                    }
+                    Repeater {
+                        model: root.account ? root.account.devices : []
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                MD.Label {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.WordWrap
+                                    text: modelData.deviceName + (modelData.current ? qsTr(" (this device)") : "")
+                                }
+                                MD.Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: qsTr("Last active %1 · expires %2")
+                                        .arg(new Date(modelData.lastUsedAt).toLocaleString())
+                                        .arg(new Date(modelData.expiresAt).toLocaleString())
+                                }
+                            }
+                            MD.Button {
+                                text: qsTr("Sign out")
+                                enabled: !!root.account && !root.account.devicesBusy
+                                onClicked: root.account.revokeDevice(modelData.id)
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsRow {
                 visible: root.account && !root.account.signedIn
                 title: root.registering ? qsTr("Create account") : qsTr("Sign in to CorpaGames")
                 subtitle: root.account ? root.account.error : ""
