@@ -33,7 +33,12 @@ MD.Dialog {
         }
     }
 
-    onOpened: lobbies.setActive(true)
+    onInRoomChanged: if (scroll.contentItem) scroll.contentItem.contentY = 0
+    onOpened: {
+        if (scroll.contentItem)
+            scroll.contentItem.contentY = 0
+        lobbies.setActive(true)
+    }
     onClosed: {
         lobbies.setActive(false)
         invitation.clear()
@@ -176,28 +181,6 @@ MD.Dialog {
                     wrapMode: Text.WordWrap
                 }
 
-                Repeater {
-                    model: root.room.members ?? []
-                    RowLayout {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        MD.Label {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            text: modelData.profileId === Core.account.profileId ? qsTr("You")
-                                  : (modelData.displayName || qsTr("Player %1").arg(modelData.profileId.slice(0, 8)))
-                        }
-                        MD.Label {
-                            visible: modelData.profileId === root.room.ownerId
-                            text: qsTr("Host")
-                        }
-                        MD.Label {
-                            text: modelData.ready ? qsTr("Ready") : qsTr("Not ready")
-                        }
-                    }
-                }
-
                 Flow {
                     Layout.fillWidth: true
                     spacing: MD.Token.spacing.small
@@ -237,6 +220,28 @@ MD.Dialog {
                             inviteCode.selectAll()
                             inviteCode.copy()
                             inviteCode.deselect()
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: root.room.members ?? []
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            text: modelData.profileId === Core.account.profileId ? qsTr("You")
+                                  : (modelData.displayName || qsTr("Player %1").arg(modelData.profileId.slice(0, 8)))
+                        }
+                        MD.Label {
+                            visible: modelData.profileId === root.room.ownerId
+                            text: qsTr("Host")
+                        }
+                        MD.Label {
+                            text: modelData.ready ? qsTr("Ready") : qsTr("Not ready")
                         }
                     }
                 }
