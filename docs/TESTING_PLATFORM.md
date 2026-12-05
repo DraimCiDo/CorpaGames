@@ -94,7 +94,7 @@ PORT=3204 node server/dist/main.js
 ```bash
 export TEST_PLATFORM_API_ORIGIN=http://127.0.0.1:3204
 curl --fail "$TEST_PLATFORM_API_ORIGIN/health/ready"
-build-platform/platform_account_test exchangesMessagesOnLivePlatform sharesAndRecoversLobbyOnLivePlatform managesDevicesOnLivePlatform
+build-platform/platform_account_test exchangesMessagesOnLivePlatform sharesAndRecoversLobbyOnLivePlatform managesDevicesOnLivePlatform exportsAndDeletesAccountOnLivePlatform
 ```
 
 В Windows имя программы — `build-platform/Release/platform_account_test.exe`.
@@ -183,6 +183,23 @@ unset TEST_CLOUD_SAVE_S3
 `account-recovery.test.mjs` сайта дополнительно запускается с
 `TEST_ACCOUNT_MAILBOX_URL` только для закрытой локальной фикстуры доставки.
 В production API чтения почтовых кодов отсутствует.
+
+В настройках аккаунта выберите экспорт и сохраните `.jsonl`. На сайте тот же
+файл доступен в безопасности аккаунта. Проверьте начальную строку `header`,
+UUID профиля и конечную строку `end`: `records` равен числу строк данных между
+ними. Файл содержит собственные данные и не содержит паролей, токенов или кодов.
+Повторите выгрузку поверх существующего файла при разрыве связи — прежний файл
+должен сохраниться. Прерванный экспорт освобождает соединение PostgreSQL.
+
+Удаление проверяйте на отдельном тестовом аккаунте с ненужной перепиской и
+тестовыми облачными версиями. Сначала выгрузите его данные. Неверный пароль
+сохраняет аккаунт, несовпадение подтверждаемого UUID также отклоняется. После
+ввода правильного пароля и `DELETE` аккаунт удаляется, все устройства теряют
+доступ, старый пароль не создаёт новый аккаунт при попытке входа. У другого
+аккаунта сохраняется вход. Локальные установки и сохранённый экспорт остаются.
+Проверьте сборщик `npm run saves:cleanup`: удалённые облачные версии теряют ссылки
+сразу, содержимое удаляется после пяти минут и следующего запуска сборщика.
+Откат при ошибке базы и конкурентный вход в удаляемое лобби проверяет серверный тест.
 
 В настройках аккаунта нажмите «Обновить устройства». Войдите тем же аккаунтом
 во втором клиенте и обновите список. Должны появиться две сессии, одна отмечена

@@ -9,11 +9,12 @@ const errors: Record<string, string> = {
   service: 'Сервер аккаунтов временно недоступен. Попробуйте позже.',
 };
 
-export default function AuthForm({ registration, error, passwordReset }: { registration: boolean; error?: string; passwordReset?: boolean }) {
+export default function AuthForm({ registration, error, passwordReset, deleted }: { registration: boolean; error?: string; passwordReset?: boolean; deleted?: boolean }) {
   return <section className="surface auth" aria-labelledby="auth-title">
     <h1 id="auth-title">{registration ? 'Создать аккаунт' : 'Вход в CorpaGames'}</h1>
     <p className="muted">{registration ? 'Один аккаунт для сайта и лаунчера. Новый профиль открыт, видимость можно изменить.' : 'Используйте ту же почту и пароль, что и в лаунчере.'}</p>
     {error && Object.hasOwn(errors, error) && <p className="feedback error" role="alert">{errors[error]}</p>}
+    {deleted && <p className="feedback" role="status">Аккаунт удалён. Локальные установки игр сохранены.</p>}
     {passwordReset && <p className="feedback" role="status">Пароль изменён. Войдите с новым паролем.</p>}
     <form action={registration ? register : login}>
       {registration && <label>Имя в профиле<input name="displayName" autoComplete="nickname" maxLength={64} /></label>}

@@ -1,4 +1,3 @@
-import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { listNativeSessions, registerNativeAccount, revokeNativeDevice, revokeNativeSession, signInNativeAccount } from './native-auth.js';
@@ -12,7 +11,6 @@ const credentials = { email, password, deviceName: { type: 'string', minLength: 
 type Credentials = { email: string; password: string; displayName?: string; deviceName?: string };
 
 export async function registerNativeAuth(app: FastifyInstance, pool: Pool, sendEmail?: SendAccountEmail) {
-  await app.register(rateLimit, { global: false });
   let passwordOperations = 0;
   const recoveryMail = new Set<Promise<void>>();
   app.addHook('onClose', async () => { await Promise.allSettled([...recoveryMail]); });

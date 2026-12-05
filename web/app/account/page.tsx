@@ -48,6 +48,6 @@ export default async function AccountPage({ searchParams }: {
     <AccountPlayTime />
     <AchievementWallet before={walletBefore} />
     <ActivityVisibility saved={saved === 'activity'} failed={error === 'activity'} />
-    <AccountSecurity notice={security} />
+    <AccountSecurity notice={security} profileId={profile.profileId} />
   </section>;
 }

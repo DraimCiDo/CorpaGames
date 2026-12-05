@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
+import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import fastify from 'fastify';
 import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
@@ -63,6 +64,7 @@ export async function buildApp({
 }) {
   const app = fastify({ logger, trustProxy, genReqId: () => randomUUID() });
 
+  if (accounts || nativeAuthPool) await app.register(rateLimit, { global: false });
   if (accounts) await app.register(websocket, { options: { maxPayload: 256 } });
 
   await app.register(swagger, {

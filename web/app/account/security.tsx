@@ -1,4 +1,4 @@
-import { confirmAccountEmail, requestEmailConfirmation, revokeAccountDevice } from '../actions';
+import { confirmAccountEmail, deleteAccount, requestEmailConfirmation, revokeAccountDevice } from '../actions';
 import { platform, profileIdPattern, sessionToken } from '../platform';
 
 type Device = { id: string; deviceName: string; createdAt: string; lastUsedAt: string; expiresAt: string; current: boolean };
@@ -9,9 +9,11 @@ const notices: Record<string, string> = {
   code: 'Код неверен, уже использован или срок его действия истёк.',
   input: 'Проверьте введённые данные.',
   limit: 'Слишком много запросов. Подождите перед следующей попыткой.',
-  service: 'Сервис временно недоступен. Попробуйте позже.',
+  service: 'Сервис временно недоступен. Проверьте состояние аккаунта перед повтором запроса.',
+  password: 'Пароль неверен. Аккаунт сохранён.',
+  identity: 'Не удалось подтвердить аккаунт. Используйте его пароль CorpaGames.',
 };
-export default async function AccountSecurity({ notice }: { notice?: string }) {
+export default async function AccountSecurity({ notice, profileId }: { notice?: string; profileId: string }) {
   const token = await sessionToken();
   if (!token) return null;
   const headers = { authorization: `Bearer ${token}` };
@@ -42,5 +44,18 @@ export default async function AccountSecurity({ notice }: { notice?: string }) {
       </li>)}</ul>
       <form action={revokeAccountDevice}><button className="secondary" type="submit">Выйти со всех остальных устройств</button></form>
     </> : <p>Не удалось загрузить список устройств.</p>}
+    <h3>Данные аккаунта</h3>
+    <p className="muted">Экспорт включает профиль, игровые часы, доступную переписку и метаданные облачных сохранений. Файлы игровых сохранений можно скачать отдельно в лаунчере.</p>
+    <p><a href="/account/export" download>Скачать экспорт аккаунта (.jsonl)</a></p>
+    <details>
+      <summary>Удалить аккаунт</summary>
+      <p>Профиль {profileId}, его сообщения, достижения и облачные сохранения будут удалены. Все устройства выйдут из аккаунта. Локальные установки игр сохранятся. Если нужна копия данных, сначала скачайте экспорт.</p>
+      <form action={deleteAccount}>
+        <input type="hidden" name="profileId" value={profileId} />
+        <label>Пароль CorpaGames<input type="password" name="password" autoComplete="current-password" minLength={12} maxLength={128} required /></label>
+        <label>Введите DELETE для подтверждения<input name="confirmation" pattern="DELETE" maxLength={6} required autoComplete="off" /></label>
+        <button className="secondary" type="submit">Удалить аккаунт навсегда</button>
+      </form>
+    </details>
   </section>;
 }

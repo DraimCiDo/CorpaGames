@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs as NativeDialogs
+import QtQuick.Controls as QQC
 
 import Arachnel.Core 1.0
 import Qcm.Material as MD
@@ -22,6 +24,8 @@ Flickable {
         if (resetEmail) resetEmail.clear()
         if (accountEmail) accountEmail.clear()
         root.recovering = false
+        if (deleteAccountDialog) deleteAccountDialog.close()
+        if (exportAccountDialog) exportAccountDialog.close()
     }
 
     function saveIdentity() {
@@ -50,6 +54,82 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
+
+    NativeDialogs.FileDialog {
+        id: exportAccountDialog
+        title: qsTr("Export account data")
+        fileMode: NativeDialogs.FileDialog.SaveFile
+        nameFilters: [qsTr("JSON Lines (*.jsonl)")]
+        defaultSuffix: "jsonl"
+        onAccepted: root.account.exportAccount(selectedFile)
+    }
+
+    MD.Dialog {
+        id: deleteAccountDialog
+        property string confirmedProfile: ""
+        width: Math.min(520, root.width - 40)
+        title: qsTr("Delete CorpaGames account")
+        modal: true
+        closePolicy: root.account.securityBusy ? QQC.Popup.NoAutoClose : QQC.Popup.CloseOnEscape
+        onOpened: {
+            confirmedProfile = root.account.profileId
+            deletionPassword.clear()
+            deletionConfirmation.clear()
+        }
+        onClosed: {
+            deletionPassword.clear()
+            deletionConfirmation.clear()
+        }
+        ColumnLayout {
+            width: deleteAccountDialog.availableWidth
+            spacing: MD.Token.spacing.medium
+            MD.Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                text: qsTr("Permanently delete profile %1, its messages, achievements and cloud saves. All devices will be signed out. Local game installations stay on this computer. Export your data first if you need a copy.")
+                    .arg(deleteAccountDialog.confirmedProfile)
+            }
+            MD.Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                text: root.account ? root.account.securityError : ""
+                visible: text.length > 0
+                color: MD.Token.color.error
+            }
+            AppTextField {
+                id: deletionPassword
+                Layout.fillWidth: true
+                placeholderText: qsTr("CorpaGames password")
+                echoMode: TextInput.Password
+                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                maximumLength: 128
+            }
+            AppTextField {
+                id: deletionConfirmation
+                Layout.fillWidth: true
+                placeholderText: qsTr("Type DELETE to confirm")
+                maximumLength: 6
+                inputMethodHints: Qt.ImhNoPredictiveText
+            }
+        }
+        footer: MD.DialogButtonBox {
+            MD.Button {
+                text: qsTr("Cancel")
+                enabled: !root.account.securityBusy
+                onClicked: deleteAccountDialog.close()
+            }
+            MD.Button {
+                text: qsTr("Permanently delete account")
+                enabled: !root.account.securityBusy && deletionConfirmation.text === "DELETE" && deletionPassword.text.length >= 12
+                onClicked: {
+                    root.account.deleteAccount(deleteAccountDialog.confirmedProfile, deletionPassword.text)
+                    deletionPassword.clear()
+                }
+            }
+        }
+    }
 
     SettingsColumn {
         id: body
@@ -103,6 +183,27 @@ Flickable {
                 MD.Button {
                     text: qsTr("Open on website")
                     onClicked: Qt.openUrlExternally(root.account.profileUrl)
+                }
+            }
+
+            SettingsRow {
+                visible: !!root.account && root.account.signedIn
+                title: qsTr("Account data")
+                subtitle: root.account ? root.account.securityError || root.account.securityNotice : ""
+                below: Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+                    MD.Button {
+                        text: qsTr("Export account data")
+                        enabled: !!root.account && !root.account.securityBusy
+                        onClicked: exportAccountDialog.open()
+                    }
+                    MD.Button {
+                        text: qsTr("Delete account")
+                        enabled: !!root.account && !root.account.securityBusy
+                        mdState.type: MD.Enum.BtText
+                        onClicked: deleteAccountDialog.open()
+                    }
                 }
             }
 
@@ -253,6 +354,12 @@ Flickable {
                         }
                     }
                 }
+            }
+
+            SettingsRow {
+                visible: !!root.account && !root.account.signedIn && !root.recovering && subtitle.length > 0
+                title: qsTr("Account status")
+                subtitle: root.account ? root.account.securityError || root.account.securityNotice : ""
             }
 
             SettingsRow {

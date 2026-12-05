@@ -56,6 +56,7 @@ add_test(NAME http_download_session COMMAND http_download_session_test)
 qt_add_executable(platform_account_test
     platform_account_test.cpp
     "${core}/platform/platform_account.cpp"
+    "${core}/platform/platform_account_data.cpp"
     "${core}/social/platform_friends.cpp"
     "${core}/social/platform_lobbies.cpp"
     "${core}/social/platform_chat.cpp"

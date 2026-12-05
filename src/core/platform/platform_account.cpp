@@ -489,6 +489,10 @@ void PlatformAccount::reset(const QString& failure)
     m_request.clear();
     if (reply)
         reply->abort();
+    auto dataRequest = m_dataRequest;
+    m_dataRequest.clear();
+    if (dataRequest)
+        dataRequest->abort();
     auto securityRequest = m_securityRequest;
     m_securityRequest.clear();
     if (securityRequest)

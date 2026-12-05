@@ -58,7 +58,7 @@ public:
     bool devicesBusy() const { return bool(m_deviceRequest); }
     QString devicesError() const { return m_devicesError; }
     bool emailVerified() const { return m_emailVerified; }
-    bool securityBusy() const { return bool(m_securityRequest); }
+    bool securityBusy() const { return bool(m_securityRequest) || bool(m_dataRequest); }
     QString securityNotice() const { return m_securityNotice; }
     QString securityError() const { return m_securityError; }
 
@@ -66,6 +66,8 @@ public:
     Q_INVOKABLE void registerAccount(const QString& email, const QString& password, const QString& displayName);
     Q_INVOKABLE void signOut();
     Q_INVOKABLE void refreshDevices();
+    Q_INVOKABLE void exportAccount(const QUrl& destination);
+    Q_INVOKABLE void deleteAccount(const QString& profileId, const QString& password);
     Q_INVOKABLE void refreshEmailStatus();
     Q_INVOKABLE void requestEmailVerification();
     Q_INVOKABLE void confirmEmail(const QString& code);
@@ -117,6 +119,7 @@ private:
     QVariantList m_devices;
     QString m_devicesError;
     QPointer<QNetworkReply> m_securityRequest;
+    QPointer<QNetworkReply> m_dataRequest;
     bool m_emailVerified = false;
     QString m_securityNotice;
     QString m_securityError;

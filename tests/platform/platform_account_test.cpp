@@ -7,6 +7,7 @@
 #include "play_time_store.h"
 
 #include <QDateTime>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -33,6 +34,7 @@ namespace {
 struct Response {
     QByteArray status;
     QByteArray body;
+    QByteArray contentType = "application/json";
 };
 
 QByteArray valueOfHeader(const QByteArray& header, const QByteArray& name)
@@ -65,7 +67,7 @@ void respond(QTcpServer& server, const std::function<Response(const QByteArray&,
                 return;
             socket->readAll();
             const auto result = handler(header.left(header.indexOf("\r\n")), header, bytes.sliced(end + 4, length));
-            socket->write("HTTP/1.1 " + result.status + "\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+            socket->write("HTTP/1.1 " + result.status + "\r\nContent-Type: " + result.contentType + "\r\nConnection: close\r\nContent-Length: "
                           + QByteArray::number(result.body.size()) + "\r\n\r\n" + result.body);
             socket->disconnectFromHost();
         });
@@ -88,6 +90,8 @@ private slots:
     void sharesAndRecoversLobbyOnLivePlatform();
     void managesDevicesOnLivePlatform();
     void confirmsEmailAndRecoversPassword();
+    void preservesTheDestinationForIncompleteAccountExports();
+    void exportsAndDeletesAccountOnLivePlatform();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -816,6 +820,78 @@ void PlatformAccountTest::confirmsEmailAndRecoversPassword()
     account.signIn("player@example.test", "a-new-test-password");
     QTRY_VERIFY(account.signedIn());
     QVERIFY(account.emailVerified() && account.securityNotice().isEmpty());
+}
+
+void PlatformAccountTest::preservesTheDestinationForIncompleteAccountExports()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto path = directory.filePath(QStringLiteral("account.jsonl"));
+    { QFile previous(path); QVERIFY(previous.open(QIODevice::WriteOnly)); previous.write("previous export"); }
+    const auto original = [&]() { QFile file(path); if (!file.open(QIODevice::ReadOnly)) return QByteArray(); return file.readAll(); };
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto profile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    respond(server, [&](const QByteArray& line, const QByteArray&, const QByteArray&) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", QJsonDocument(QJsonObject{{"accessToken", "cg_" + QString(43, u'x')}, {"expiresIn", 120},
+                {"profile", QJsonObject{{"profileId", profile}, {"visibility", "public"}}}}).toJson()};
+        if (line.startsWith("GET /v1/me/export "))
+            return {"200 OK", R"({"kind":"header","format":"corpagames-account","version":1,"profileId":")" + profile.toUtf8()
+                + R"("}
+{"kind":"profile","data":{}}
+)", "application/x-ndjson"};
+        return {"204 No Content", {}};
+    });
+    PlatformAccount account(QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort())));
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    account.exportAccount(QUrl::fromLocalFile(path));
+    QTRY_VERIFY(!account.securityBusy());
+    QVERIFY(!account.securityError().isEmpty());
+    QCOMPARE(original(), QByteArray("previous export"));
+    account.exportAccount(QUrl::fromLocalFile(path));
+    account.signOut();
+    QTRY_VERIFY(!account.securityBusy() && !account.signedIn());
+    QCOMPARE(original(), QByteArray("previous export"));
+}
+
+void PlatformAccountTest::exportsAndDeletesAccountOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty())
+        QSKIP("Set TEST_PLATFORM_API_ORIGIN for the live account data scenario");
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto path = directory.filePath(QStringLiteral("account.jsonl"));
+    PlatformAccount account(origin);
+    const auto email = QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    const auto password = QStringLiteral("a-test-password");
+    account.registerAccount(email, password, QStringLiteral("Data export"));
+    QTRY_VERIFY(account.signedIn());
+    const auto profile = account.profileId();
+    account.exportAccount(QUrl::fromLocalFile(path));
+    QTRY_VERIFY(!account.securityBusy());
+    QCOMPARE(account.securityError(), QString());
+    QCOMPARE(account.securityNotice(), QStringLiteral("Account export saved."));
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto rows = file.readAll().trimmed().split('\n');
+    QVERIFY(rows.size() >= 3);
+    QCOMPARE(QJsonDocument::fromJson(rows.first()).object().value("profileId").toString(), profile);
+    QCOMPARE(QJsonDocument::fromJson(rows.last()).object().value("kind").toString(), "end");
+    account.deleteAccount(QUuid::createUuid().toString(QUuid::WithoutBraces), password);
+    QVERIFY(account.signedIn() && !account.securityError().isEmpty());
+    account.deleteAccount(profile, QStringLiteral("a-wrong-password"));
+    QTRY_VERIFY(!account.securityBusy());
+    QVERIFY(account.signedIn() && !account.securityError().isEmpty());
+    account.deleteAccount(profile, password);
+    QTRY_VERIFY(!account.signedIn() && !account.securityBusy());
+    QVERIFY(account.securityNotice().contains("Account deleted"));
+    QVERIFY(file.exists());
+    account.signIn(email, password);
+    QTRY_VERIFY(!account.busy());
+    QVERIFY(!account.signedIn());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { authenticationHeaders, platform, sessionCookie, sessionToken, validSession } from './platform';
+import { authenticationHeaders, platform, profileIdPattern, sessionCookie, sessionToken, validSession } from './platform';
 
 async function openSession(form: FormData, registration: boolean) {
   const route = registration ? '/register' : '/login';
@@ -122,7 +122,7 @@ export async function revokeAccountDevice(form: FormData) {
   const token = await sessionToken();
   if (!token) redirect('/login');
   const id = String(form.get('sessionId') ?? '');
-  if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) redirect('/account?security=input');
+  if (id && !profileIdPattern.test(id)) redirect('/account?security=input');
   const response = await platform('/v1/auth/sessions' + (id ? '/' + id : ''), {
     method: 'DELETE', headers: { authorization: `Bearer ${token}` },
   });
@@ -135,4 +135,26 @@ export async function revokeAccountDevice(form: FormData) {
   }
   if (response.status === 401) redirect('/login');
   redirect(`/account?security=${response.status === 204 ? 'devices-updated' : 'service'}`);
+}
+
+export async function deleteAccount(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const profileId = String(form.get('profileId') ?? '');
+  const password = String(form.get('password') ?? '');
+  const confirmation = form.get('confirmation');
+  if (!profileIdPattern.test(profileId) || password.length < 12 || password.length > 128 || confirmation !== 'DELETE')
+    redirect('/account?security=input');
+  const headers = await authenticationHeaders();
+  headers.set('authorization', `Bearer ${token}`);
+  const response = await platform('/v1/me', { method: 'DELETE', headers, body: JSON.stringify({ profileId, password }) });
+  if (response.status === 204) {
+    (await cookies()).delete(sessionCookie);
+    redirect('/login?deleted=1');
+  }
+  if (response.status === 401) {
+    (await cookies()).delete(sessionCookie);
+    redirect('/login');
+  }
+  redirect(`/account?security=${response.status === 403 ? 'password' : response.status === 409 ? 'identity' : response.status === 429 ? 'limit' : 'service'}`);
 }

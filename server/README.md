@@ -248,6 +248,50 @@ still serve existing integrations, including `PUT /v1/me` for a verified externa
 identity. Native registration always creates a separate account. Migration of an
 external profile to native credentials is planned separately.
 
+### Account export and deletion
+
+`GET /v1/me/export` downloads `corpagames-<profileId>.jsonl` with
+`application/x-ndjson`, `Content-Disposition: attachment` and `Cache-Control: no-store`.
+The site exposes the download at `/account/export`; the launcher lets the user
+choose a local file from account settings. It commits that file only after checking
+the header, every JSON record and the final record count. A failed, interrupted or
+cancelled export preserves any previous destination file.
+
+The first line has `kind: "header"`, `format: "corpagames-account"`, `version: 1`,
+`profileId` and `exportedAt`. Each data line has a dataset `kind` and a `data` object.
+The last line has `kind: "end"` and the number of data records in `records`. Datasets
+include profile and email settings, session metadata, play-time intervals, contacts,
+blocks, authored messages and currently accessible friend conversations, read markers,
+authored reports, contact-transfer metadata, achievements, provider links, wallet
+history, cloud version metadata and the account's lobby data. Cloud file contents
+remain available through the existing version download API. Download counters have
+no account association. Password hashes and salts, session tokens and hashes, email
+codes, transfer tokens and lobby invitation codes are excluded.
+
+The API streams bounded cursor pages from one repeatable-read snapshot and permits
+one export at a time per account on each API instance. Disconnecting cancels the
+cursor and rolls back its read-only transaction. Other users' private data is not
+included. This file contains private account data and is saved with owner permissions
+where supported by the selected filesystem.
+
+`DELETE /v1/me` takes `{ profileId, password }`. The supplied profile must match the
+signed-in native account and the password must still be current when deletion commits.
+The site and launcher require the user to type `DELETE` as an additional UI confirmation.
+Wrong passwords return 403 without signing out, a mismatched account returns 409 and
+successful deletion returns 204. Attempts are limited to six per IP per hour and two
+concurrent password checks per API instance. External OIDC identities require their
+own confirmation flow and return 409 from this native password flow.
+
+Deletion atomically removes the account, credentials, sessions, friendships, messages,
+reports, activity, achievements, wallet links/history, cloud version references and
+lobby ownership/membership. Peers receive content-free refresh hints. All old devices
+lose access, the website clears its cookie and the launcher clears its account state.
+Local installations, game saves and independent download counters remain. The existing
+cloud-object cleanup trigger schedules newly unreferenced objects for collection after
+a five-minute grace period; continue running `npm run saves:cleanup` with the configured
+S3 storage. A database failure rolls back the deletion. The short transaction serializes
+lobby changes to keep admission and cascade deletion from acquiring locks in opposite order.
+
 ### Account email delivery
 
 Set both `ACCOUNT_EMAIL_API_KEY` (a Resend API key) and `ACCOUNT_EMAIL_FROM` (a

@@ -27,7 +27,7 @@ export async function platform(path: string, init?: RequestInit) {
       ...init,
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(6000),
+      signal: init?.signal ?? AbortSignal.timeout(6000),
     });
   } catch {
     return new Response(null, { status: 503 });
