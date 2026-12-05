@@ -396,7 +396,7 @@ All routes require an account token with the `profile` scope.
 
 Share a private invitation as the room ID plus its code. The API stores only the code's SHA-256 hash. Send the owner's heartbeat about every 30 seconds. Once the lease expires, the room disappears and the owner can create a new room. Blocking an account hides rooms shared with that account and prevents joining rooms that contain it. Membership explicitly allows another participant to block the account even when the profile is private.
 
-These endpoints coordinate players in the launcher. Game connection adapters, lobby UI and room chat are tracked in CG-07.
+In the launcher, open the lobby dialog from a game card to find or create a room. Open Game lobbies from Friends to resume a room or paste an invitation. The owner app keeps renewing its room while signed in even when the dialog is closed. The dialog checks room state over HTTP while open. Game connection adapters, room chat and delivering invitations to friends are tracked in CG-07.
 
 ## Public platform metrics
 
