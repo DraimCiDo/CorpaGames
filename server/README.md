@@ -375,6 +375,29 @@ that was later removed. The local contact records stay available during
 migration. If either saved record is missing or cannot be matched, send a
 new account friend request by profile ID or profile link.
 
+## Game lobbies
+
+Migration `017-lobbies.sql` adds a catalog allowlist in `catalog_lobby_modes` and stores lobby membership in PostgreSQL. Record a mode for the canonical game ID only after checking the publisher's supported modes. The allowed values are `online_multiplayer`, `online_coop`, `lan`, and `local_coop`. A catalog entry without a configured mode cannot host a lobby.
+
+All routes require an account token with the `profile` scope.
+
+| Route | Behavior |
+| --- | --- |
+| `GET /v1/lobbies/modes?gameId=<id>` | List the configured modes for the game. |
+| `GET /v1/lobbies?gameId=<id>` | Find active public rooms for the game. |
+| `GET /v1/me/lobbies` | Find active public and private rooms the account joined. |
+| `POST /v1/lobbies` | Create one room per owner with `gameId`, `mode`, `visibility` and `capacity` from 2 to 16. An identical retry returns the existing ID. |
+| `GET /v1/lobbies/<id>` | Read the roster and readiness as a member. Display names follow profile visibility. |
+| `POST /v1/lobbies/<id>/invitations` | As the owner of a private room, generate a code valid for 10 minutes while the room is active. Issuing a new code replaces the old one. |
+| `PUT /v1/lobbies/<id>/members/me` | Join a public room with an empty JSON object or a private room with `{ "code": "..." }`. A full room returns HTTP 409. |
+| `PATCH /v1/lobbies/<id>/members/me` | Set readiness with `{ "ready": true }` or `false`. |
+| `DELETE /v1/lobbies/<id>/members/me` | Leave as a member or close as the owner. |
+| `PUT /v1/lobbies/<id>/heartbeat` | As the owner, extend the room lease to 90 seconds from the request. |
+
+Share a private invitation as the room ID plus its code. The API stores only the code's SHA-256 hash. Send the owner's heartbeat about every 30 seconds. Once the lease expires, the room disappears and the owner can create a new room. Blocking an account hides rooms shared with that account and prevents joining rooms that contain it. Membership explicitly allows another participant to block the account even when the profile is private.
+
+These endpoints coordinate players in the launcher. Game connection adapters, lobby UI and room chat are tracked in CG-07.
+
 ## Public platform metrics
 
 GET /v1/platform-metrics returns four totals and UTC collection and snapshot
