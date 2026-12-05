@@ -15,7 +15,10 @@ const noBlockedMembers = `NOT EXISTS (
 
 const active = `lobby.expires_at > clock_timestamp()
   AND EXISTS (SELECT 1 FROM catalog_games WHERE id = lobby.game_id AND merged_into IS NULL)`;
-const fields = `lobby.id, lobby.game_id AS "gameId", lobby.mode, lobby.visibility, lobby.capacity,
+const fields = `lobby.id, lobby.game_id AS "gameId",
+  (SELECT title FROM catalog_games WHERE id = lobby.game_id) AS "gameTitle",
+  lobby.mode, lobby.visibility, lobby.capacity,
+  (SELECT count(*)::int FROM game_lobby_members WHERE lobby_id = lobby.id) AS "memberCount",
   lobby.expires_at AS "expiresAt"`;
 
 const inviteHash = (code: string) => createHash('sha256').update(code).digest();
@@ -45,13 +48,13 @@ export async function listLobbyModes(pool: Pool, gameId: string) {
 
 export async function listLobbies(pool: Pool, viewer: string, gameId?: string) {
   const { rows } = await pool.query(`
-    SELECT ${fields}, (SELECT count(*)::int FROM game_lobby_members WHERE lobby_id = lobby.id) AS "memberCount"
+    SELECT ${fields}, (lobby.owner_id = $1) AS owned
     FROM game_lobbies AS lobby
-    WHERE ${active} AND ${noBlockedMembers} AND (
-      (lobby.game_id = $2 AND lobby.visibility = 'public')
+    WHERE ${active} AND (
+      (lobby.game_id = $2 AND lobby.visibility = 'public' AND ${noBlockedMembers})
       OR ($2::uuid IS NULL AND EXISTS (
         SELECT 1 FROM game_lobby_members WHERE lobby_id = lobby.id AND profile_id = $1
-      ))
+      ) AND (lobby.owner_id = $1 OR ${noBlockedMembers}))
     )
     ORDER BY lobby.created_at DESC, lobby.id LIMIT 50
   `, [viewer, gameId ?? null]);
@@ -96,9 +99,13 @@ export async function readLobby(pool: Pool, viewer: string, lobbyId: string) {
           )) THEN account.display_name ELSE NULL END
       ) ORDER BY member.joined_at, account.profile_id)
       FROM game_lobby_members AS member JOIN accounts AS account USING (profile_id)
-      WHERE member.lobby_id = lobby.id
+      WHERE member.lobby_id = lobby.id AND NOT EXISTS (
+        SELECT 1 FROM account_blocks AS block
+        WHERE (block.blocker_id = $1 AND block.blocked_id = member.profile_id)
+          OR (block.blocker_id = member.profile_id AND block.blocked_id = $1)
+      )
     ) AS members
-    FROM game_lobbies AS lobby WHERE lobby.id = $2 AND ${active} AND ${noBlockedMembers}
+    FROM game_lobbies AS lobby WHERE lobby.id = $2 AND ${active} AND (lobby.owner_id = $1 OR ${noBlockedMembers})
       AND EXISTS (SELECT 1 FROM game_lobby_members WHERE lobby_id = lobby.id AND profile_id = $1)
   `, [viewer, lobbyId]);
   return rows[0] ?? null;
@@ -149,7 +156,7 @@ export async function setLobbyReady(pool: Pool, viewer: string, lobbyId: string,
   const result = await pool.query(`
     UPDATE game_lobby_members AS member SET ready = $3 FROM game_lobbies AS lobby
     WHERE lobby.id = $2 AND member.lobby_id = lobby.id AND member.profile_id = $1
-      AND ${active} AND ${noBlockedMembers}
+      AND ${active} AND (lobby.owner_id = $1 OR ${noBlockedMembers})
   `, [viewer, lobbyId, ready]);
   return result.rowCount === 1;
 }

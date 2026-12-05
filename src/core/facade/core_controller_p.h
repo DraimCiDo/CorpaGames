@@ -114,6 +114,7 @@
     SocialController* m_socialController = nullptr;
     PlatformAccount* m_platformAccount = nullptr;
     PlatformFriends* m_platformFriends = nullptr;
+    PlatformLobbies* m_platformLobbies = nullptr;
     SteamAchievementCatalog* m_steamAchievements = nullptr;
     AppUpdater* m_appUpdater = nullptr;
     PluginCatalogService* m_pluginCatalog = nullptr;

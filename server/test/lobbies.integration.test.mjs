@@ -80,6 +80,8 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   assert.equal((await request('POST', `/v1/me/friends/${joined.profile.profileId}`, owner, { action: 'block' })).statusCode, 204);
   assert.equal((await request('GET', room, joined)).statusCode, 404);
   assert.deepEqual((await request('GET', discovery, joined)).json(), { lobbies: [] });
+  assert.deepEqual((await request('GET', '/v1/me/lobbies', owner)).json().lobbies.map(({ id, owned }) => [id, owned]), [[id, true]]);
+  assert.deepEqual((await request('GET', room, owner)).json().members.map(({ profileId }) => profileId), [owner.profile.profileId]);
   assert.equal((await request('DELETE', membership, joined)).statusCode, 204);
   assert.equal((await request('DELETE', membership, owner)).statusCode, 204);
   assert.equal((await request('GET', room, owner)).statusCode, 404);

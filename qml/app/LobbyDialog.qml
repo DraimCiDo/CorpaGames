@@ -1,0 +1,277 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC
+
+import Arachnel.Core 1.0
+import Qcm.Material as MD
+
+MD.Dialog {
+    id: root
+
+    required property real scrollHeight
+    readonly property var lobbies: Core.platformLobbies
+    readonly property bool signedIn: Core.account.signedIn
+    readonly property var room: lobbies.room
+    readonly property bool inRoom: !!room.id
+    readonly property bool ownsRoom: inRoom && room.ownerId === Core.account.profileId
+    readonly property var localPlayer: (room.members ?? []).find(
+        member => member.profileId === Core.account.profileId)
+    readonly property var publicRooms: lobbies.publicRooms.filter(
+        lobby => !lobbies.myRooms.some(joined => joined.id === lobby.id))
+
+    modal: true
+    title: inRoom ? (room.gameTitle || qsTr("Game lobby"))
+                  : (lobbies.gameTitle || qsTr("Game lobbies"))
+
+    function modeLabel(mode) {
+        switch (mode) {
+        case "online_multiplayer": return qsTr("Online multiplayer")
+        case "online_coop": return qsTr("Online co-op")
+        case "local_coop": return qsTr("Local co-op")
+        case "lan": return qsTr("LAN")
+        default: return qsTr("Game lobby")
+        }
+    }
+
+    onOpened: lobbies.setActive(true)
+    onClosed: {
+        lobbies.setActive(false)
+        invitation.clear()
+    }
+
+    Connections {
+        target: root.lobbies
+        function onShowRequested() { root.open() }
+    }
+
+    QQC.ScrollView {
+        id: scroll
+        width: root.availableWidth
+        height: Math.min(root.scrollHeight, content.implicitHeight)
+        contentWidth: availableWidth
+        clip: true
+        QQC.ScrollBar.horizontal.policy: QQC.ScrollBar.AlwaysOff
+
+        ColumnLayout {
+            id: content
+            width: scroll.availableWidth
+            spacing: MD.Token.spacing.medium
+
+            MD.Label {
+                Layout.fillWidth: true
+                visible: !root.signedIn
+                wrapMode: Text.WordWrap
+                text: qsTr("Sign in to your CorpaGames account to use lobbies.")
+            }
+
+            MD.Label {
+                Layout.fillWidth: true
+                visible: root.signedIn && text.length > 0
+                wrapMode: Text.WordWrap
+                text: root.lobbies.error
+                color: MD.Token.color.error
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.signedIn && !root.inRoom
+                spacing: MD.Token.spacing.medium
+
+                MD.Label {
+                    Layout.fillWidth: true
+                    visible: root.lobbies.gameTitle.length > 0
+                    text: root.lobbies.modes.length > 0
+                          ? qsTr("Create a lobby")
+                          : root.lobbies.busy ? qsTr("Checking available game modes…")
+                                              : qsTr("No lobby mode is configured for this game.")
+                    wrapMode: Text.WordWrap
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.lobbies.modes.length > 0
+
+                    QQC.ComboBox {
+                        id: gameMode
+                        Layout.fillWidth: true
+                        model: root.lobbies.modes.map(mode => ({ value: mode, label: root.modeLabel(mode) }))
+                        textRole: "label"
+                        valueRole: "value"
+                        Accessible.name: qsTr("Game mode")
+                    }
+                    QQC.SpinBox {
+                        id: seats
+                        from: 2
+                        to: 16
+                        value: 4
+                        Accessible.name: qsTr("Player limit")
+                    }
+                    QQC.CheckBox {
+                        id: privateRoom
+                        text: qsTr("Private")
+                    }
+                    MD.Button {
+                        text: qsTr("Create")
+                        enabled: !root.lobbies.busy && gameMode.currentIndex >= 0
+                        onClicked: root.lobbies.createRoom(gameMode.currentValue, privateRoom.checked, seats.value)
+                    }
+                }
+
+                MD.Label {
+                    visible: root.publicRooms.length > 0
+                    text: qsTr("Open lobbies")
+                    typescale: MD.Token.typescale.title_medium
+                }
+
+                MD.Label {
+                    visible: root.lobbies.modes.length > 0 && !root.lobbies.busy && root.publicRooms.length === 0
+                    text: qsTr("No open lobbies for this game.")
+                }
+
+                Repeater {
+                    model: root.publicRooms
+                    RoomRow { joined: false }
+                }
+
+                MD.Label {
+                    visible: root.lobbies.myRooms.length > 0
+                    text: qsTr("My lobbies")
+                    typescale: MD.Token.typescale.title_medium
+                }
+
+                Repeater {
+                    model: root.lobbies.myRooms
+                    RoomRow { joined: true }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    AppTextField {
+                        id: invitation
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Paste an invitation")
+                        Accessible.name: placeholderText
+                        selectByMouse: true
+                        maximumLength: 100
+                        onAccepted: if (!root.lobbies.busy && text.trim().length) root.lobbies.joinInvitation(text)
+                    }
+                    MD.Button {
+                        text: qsTr("Join")
+                        enabled: !root.lobbies.busy && invitation.text.trim().length > 0
+                        onClicked: root.lobbies.joinInvitation(invitation.text)
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.signedIn && root.inRoom
+                spacing: MD.Token.spacing.medium
+
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("%1 · %2/%3 players").arg(root.modeLabel(root.room.mode))
+                        .arg(root.room.memberCount ?? (root.room.members ?? []).length).arg(root.room.capacity ?? 0)
+                    wrapMode: Text.WordWrap
+                }
+
+                Repeater {
+                    model: root.room.members ?? []
+                    RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            text: modelData.profileId === Core.account.profileId ? qsTr("You")
+                                  : (modelData.displayName || qsTr("Player %1").arg(modelData.profileId.slice(0, 8)))
+                        }
+                        MD.Label {
+                            visible: modelData.profileId === root.room.ownerId
+                            text: qsTr("Host")
+                        }
+                        MD.Label {
+                            text: modelData.ready ? qsTr("Ready") : qsTr("Not ready")
+                        }
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+                    MD.Button {
+                        enabled: !root.lobbies.busy && !!root.localPlayer
+                        text: root.localPlayer?.ready ? qsTr("Mark not ready") : qsTr("Mark ready")
+                        onClicked: root.lobbies.setReady(!root.localPlayer.ready)
+                    }
+                    MD.Button {
+                        visible: root.ownsRoom && root.room.visibility === "private"
+                        enabled: !root.lobbies.busy
+                        text: qsTr("Generate invitation")
+                        onClicked: root.lobbies.issueInvitation()
+                    }
+                    MD.Button {
+                        enabled: !root.lobbies.busy
+                        text: root.ownsRoom ? qsTr("Close lobby") : qsTr("Leave lobby")
+                        mdState.type: MD.Enum.BtText
+                        onClicked: root.lobbies.leaveRoom()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.lobbies.invite.length > 0
+                    AppTextField {
+                        id: inviteCode
+                        Layout.fillWidth: true
+                        text: root.lobbies.invite
+                        readOnly: true
+                        selectByMouse: true
+                        Accessible.name: qsTr("Lobby invitation")
+                    }
+                    MD.Button {
+                        text: qsTr("Copy")
+                        onClicked: {
+                            inviteCode.selectAll()
+                            inviteCode.copy()
+                            inviteCode.deselect()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    footer: MD.DialogButtonBox {
+        MD.Button {
+            visible: root.inRoom
+            enabled: !root.lobbies.busy
+            text: qsTr("Back to lobbies")
+            onClicked: root.lobbies.backToRooms()
+        }
+        MD.Button {
+            text: qsTr("Close")
+            onClicked: root.close()
+        }
+    }
+
+    component RoomRow: RowLayout {
+        id: row
+        required property var modelData
+        required property bool joined
+        Layout.fillWidth: true
+        MD.Label {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: qsTr("%1 · %2 · %3/%4").arg(row.modelData.gameTitle || qsTr("Game lobby"))
+                .arg(root.modeLabel(row.modelData.mode)).arg(row.modelData.memberCount).arg(row.modelData.capacity)
+        }
+        MD.Button {
+            enabled: !root.lobbies.busy && (row.joined || row.modelData.memberCount < row.modelData.capacity)
+            text: row.joined ? qsTr("Open") : qsTr("Join")
+            onClicked: row.joined ? root.lobbies.showRoom(row.modelData.id) : root.lobbies.joinRoom(row.modelData.id)
+        }
+    }
+}

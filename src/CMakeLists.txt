@@ -32,6 +32,7 @@ set(ARACHNEL_APP_SOURCES
     src/core/platform/cloud_save_restore.cpp
     src/core/facade/core_cloud_saves.cpp
     src/core/social/platform_friends.cpp
+    src/core/social/platform_lobbies.cpp
     src/core/social/platform_chat.cpp
     src/core/platform/platform_account.h
     src/core/settings/settings_store.cpp

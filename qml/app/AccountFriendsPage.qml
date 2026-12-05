@@ -59,10 +59,17 @@ Flickable {
 
         DisplayTitle { text: qsTr("Friends") }
 
-        MD.Button {
-            text: qsTr("Contacts by code")
-            mdState.type: MD.Enum.BtText
-            onClicked: root.openLegacy()
+        RowLayout {
+            MD.Button {
+                text: qsTr("Contacts by code")
+                mdState.type: MD.Enum.BtText
+                onClicked: root.openLegacy()
+            }
+            MD.Button {
+                visible: root.signedIn
+                text: qsTr("Game lobbies")
+                onClicked: Core.platformLobbies.openPersonal()
+            }
         }
 
         MD.Label {

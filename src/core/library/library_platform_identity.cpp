@@ -1,5 +1,6 @@
 #include "library_platform_identity.h"
 
+#include "catalog_reference_path.h"
 #include "library_store.h"
 
 #include <QHostAddress>
@@ -7,7 +8,6 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QRegularExpression>
 #include <QUuid>
 
 #include <utility>
@@ -35,21 +35,19 @@ void LibraryPlatformIdentity::refresh(const QString& gameId)
         return;
 
     const LibraryGame* game = m_store.gameById(gameId);
-    static const QRegularExpression sourceNamespace(QStringLiteral("\\A[a-z][a-z0-9_-]{0,31}\\z"));
-    if (!game || game->isLocalImport() || !sourceNamespace.match(game->sourceId).hasMatch()
-        || game->id.isEmpty() || game->id.size() > 200
-        || game->id == QStringLiteral(".") || game->id == QStringLiteral(".."))
+    if (!game || game->isLocalImport())
         return;
 
     const QString sourceId = game->sourceId;
     const QString externalId = game->id;
+    const auto reference = catalogReferencePath(sourceId, externalId);
+    if (reference.isEmpty())
+        return;
     QUrl lookupUrl = m_apiBaseUrl;
     QString basePath = lookupUrl.path(QUrl::FullyEncoded);
     if (basePath.endsWith(QLatin1Char('/')))
         basePath.chop(1);
-    lookupUrl.setPath(basePath + QStringLiteral("/v1/catalog/references/%1/%2")
-                                     .arg(sourceId, QString::fromLatin1(QUrl::toPercentEncoding(externalId))),
-                      QUrl::StrictMode);
+    lookupUrl.setPath(basePath + reference, QUrl::StrictMode);
     QNetworkRequest request(lookupUrl);
     request.setTransferTimeout(3000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);

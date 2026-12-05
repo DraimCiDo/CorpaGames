@@ -3507,6 +3507,14 @@
 <context>
     <name>GameDetailsContent</name>
     <message>
+        <source>Game lobbies</source>
+        <translation>Игровые лобби</translation>
+    </message>
+    <message>
+        <source>Find or create a lobby</source>
+        <translation>Найти или создать лобби</translation>
+    </message>
+    <message>
         <source>Played on this device: less than a minute</source>
         <translation>На этом устройстве: меньше минуты</translation>
     </message>
@@ -6548,6 +6556,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>AccountFriendsPage</name>
     <message>
+        <source>Game lobbies</source>
+        <translation>Игровые лобби</translation>
+    </message>
+    <message>
         <source>Friends</source>
         <translation>Друзья</translation>
     </message>
@@ -6856,6 +6868,180 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Cloud saves restored. The previous folder was kept as a local backup.</source>
         <translation>Сохранения восстановлены. Прежняя папка оставлена как локальная копия.</translation>
+    </message>
+</context>
+<context>
+    <name>LobbyDialog</name>
+    <message>
+        <source>%1 · %2 · %3/%4</source>
+        <translation>%1 · %2 · %3/%4</translation>
+    </message>
+    <message>
+        <source>%1 · %2/%3 players</source>
+        <translation>%1 · %2/%3 игроков</translation>
+    </message>
+    <message>
+        <source>Back to lobbies</source>
+        <translation>К списку лобби</translation>
+    </message>
+    <message>
+        <source>Checking available game modes…</source>
+        <translation>Проверяем доступные режимы…</translation>
+    </message>
+    <message>
+        <source>Close lobby</source>
+        <translation>Закрыть лобби</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Create a lobby</source>
+        <translation>Создать лобби</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Game lobbies</source>
+        <translation>Игровые лобби</translation>
+    </message>
+    <message>
+        <source>Game lobby</source>
+        <translation>Игровое лобби</translation>
+    </message>
+    <message>
+        <source>Game mode</source>
+        <translation>Режим игры</translation>
+    </message>
+    <message>
+        <source>Generate invitation</source>
+        <translation>Создать приглашение</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>Присоединиться</translation>
+    </message>
+    <message>
+        <source>LAN</source>
+        <translation>Локальная сеть</translation>
+    </message>
+    <message>
+        <source>Leave lobby</source>
+        <translation>Покинуть лобби</translation>
+    </message>
+    <message>
+        <source>Lobby invitation</source>
+        <translation>Приглашение в лобби</translation>
+    </message>
+    <message>
+        <source>Local co-op</source>
+        <translation>Локальный кооператив</translation>
+    </message>
+    <message>
+        <source>Mark not ready</source>
+        <translation>Снять готовность</translation>
+    </message>
+    <message>
+        <source>Mark ready</source>
+        <translation>Отметить готовность</translation>
+    </message>
+    <message>
+        <source>My lobbies</source>
+        <translation>Мои лобби</translation>
+    </message>
+    <message>
+        <source>No lobby mode is configured for this game.</source>
+        <translation>Для этой игры пока нет доступного режима лобби.</translation>
+    </message>
+    <message>
+        <source>No open lobbies for this game.</source>
+        <translation>Открытых лобби для этой игры пока нет.</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Не готов</translation>
+    </message>
+    <message>
+        <source>Online co-op</source>
+        <translation>Сетевой кооператив</translation>
+    </message>
+    <message>
+        <source>Online multiplayer</source>
+        <translation>Сетевой мультиплеер</translation>
+    </message>
+    <message>
+        <source>Open lobbies</source>
+        <translation>Открытые лобби</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Paste an invitation</source>
+        <translation>Вставьте приглашение</translation>
+    </message>
+    <message>
+        <source>Player %1</source>
+        <translation>Игрок %1</translation>
+    </message>
+    <message>
+        <source>Player limit</source>
+        <translation>Лимит игроков</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Приватное</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Готов</translation>
+    </message>
+    <message>
+        <source>Sign in to your CorpaGames account to use lobbies.</source>
+        <translation>Войдите в аккаунт CorpaGames, чтобы пользоваться лобби.</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Вы</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformLobbies</name>
+    <message>
+        <source>Close your current lobby before creating another.</source>
+        <translation>Закройте текущее лобби перед созданием нового.</translation>
+    </message>
+    <message>
+        <source>Could not reach the lobby service. Try again.</source>
+        <translation>Не удалось связаться с сервисом лобби. Попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Paste the lobby invitation with its room ID and code.</source>
+        <translation>Вставьте приглашение с идентификатором лобби и кодом.</translation>
+    </message>
+    <message>
+        <source>The lobby or invitation is no longer available.</source>
+        <translation>Лобби или приглашение больше недоступно.</translation>
+    </message>
+    <message>
+        <source>This game mode is unavailable.</source>
+        <translation>Режим игры недоступен.</translation>
+    </message>
+    <message>
+        <source>This lobby is full.</source>
+        <translation>В лобби нет свободных мест.</translation>
     </message>
 </context>
 </TS>

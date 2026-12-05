@@ -28,7 +28,7 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - name: Check account friends and chat with two real Qt clients
+      - name: Check account friends, chat and lobbies with two real Qt clients
         env:
           DATABASE_URL: postgres://corpagames:local-development@127.0.0.1:5432/corpagames
           TEST_PLATFORM_API_ORIGIN: http://127.0.0.1:3204
@@ -38,10 +38,17 @@ jobs:
           npm ci --prefix server
           npm run --prefix server build
           npm run --prefix server migrate
+          docker compose -f server/compose.yaml exec -T postgres psql -v ON_ERROR_STOP=1 -U corpagames -d corpagames <<'SQL'
+          INSERT INTO catalog_games (id, title) VALUES ('2b368c00-5153-4f71-8a21-c8a59029ca30', 'Lobby fixture');
+          INSERT INTO catalog_game_references (namespace, external_id, game_id)
+            VALUES ('test', 'lobby fixture #1', '2b368c00-5153-4f71-8a21-c8a59029ca30');
+          INSERT INTO catalog_lobby_modes (game_id, mode)
+            VALUES ('2b368c00-5153-4f71-8a21-c8a59029ca30', 'online_coop');
+          SQL
           node server/dist/main.js > "$RUNNER_TEMP/cg04-api.log" 2>&1 &
           trap 'kill "$!"; cat "$RUNNER_TEMP/cg04-api.log"' EXIT
           curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$TEST_PLATFORM_API_ORIGIN/health/ready"
-          build-platform/platform_account_test exchangesMessagesOnLivePlatform
+          build-platform/platform_account_test exchangesMessagesOnLivePlatform sharesAndRecoversLobbyOnLivePlatform
       - name: Build native Online-Fix plugin
         run: |
           cmake -S sources/onlinefix -B build-onlinefix -G Ninja -DCMAKE_BUILD_TYPE=Release

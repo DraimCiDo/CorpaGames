@@ -571,6 +571,11 @@ MD.ApplicationWindow {
         }
     }
 
+    LobbyDialog {
+        width: Math.min(610, root.width - 40)
+        scrollHeight: Math.min(540, root.height - 155)
+    }
+
     // Ctrl+1..6 jump between the rail tabs, Ctrl+, opens settings.
     Instantiator {
         model: root.navModel.length

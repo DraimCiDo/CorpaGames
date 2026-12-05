@@ -57,6 +57,7 @@ qt_add_executable(platform_account_test
     platform_account_test.cpp
     "${core}/platform/platform_account.cpp"
     "${core}/social/platform_friends.cpp"
+    "${core}/social/platform_lobbies.cpp"
     "${core}/social/platform_chat.cpp"
     "${core}/library/play_time_store.cpp"
     "${core}/jobs/download_completion_outbox.cpp"

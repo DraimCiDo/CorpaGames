@@ -714,6 +714,19 @@ Item {
                     visible: page.installed
                 }
 
+                DetailsSection {
+                    Layout.fillWidth: true
+                    visible: Core.account.configured && page.gameFound && !page.localImport
+                        && String(page.info.sourceId ?? "").length > 0
+                    title: qsTr("Game lobbies")
+
+                    MD.Button {
+                        text: qsTr("Find or create a lobby")
+                        onClicked: Core.platformLobbies.openForGame(String(page.info.sourceId ?? ""),
+                                                                    page.gameId, String(page.info.title ?? ""))
+                    }
+                }
+
                 // ================= Media =================
                 DetailsSection {
                     id: mediaCard

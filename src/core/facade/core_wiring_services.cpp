@@ -22,6 +22,7 @@
 #include "local_achievements.h"
 #include "platform_account.h"
 #include "platform_friends.h"
+#include "platform_lobbies.h"
 #include "steam_achievement_catalog.h"
 #include "play_time_store.h"
 #include "social_controller.h"
@@ -36,6 +37,11 @@ QObject* CoreController::account() const
 QObject* CoreController::platformFriends() const
 {
     return m_platformFriends;
+}
+
+QObject* CoreController::platformLobbies() const
+{
+    return m_platformLobbies;
 }
 
 QObject* CoreController::steamAchievements() const
@@ -629,6 +635,7 @@ void CoreController::initializeServices()
         [this](const QString& path, bool json) { return m_platformAccount->apiRequest(path, json); },
         [this]() { return m_platformAccount->m_accessToken; });
     m_platformFriends = new PlatformFriends(m_platformAccount, this);
+    m_platformLobbies = new PlatformLobbies(m_platformAccount, this);
     m_platformAccount->setPlayTimeStore(m_playTimeStore);
     connect(m_platformAccount, &PlatformAccount::stateChanged, m_launchController,
             [this]() { m_launchController->setPlayTimeProfile(m_platformAccount->profileId()); });

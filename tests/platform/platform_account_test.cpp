@@ -2,6 +2,7 @@
 #include "job_model.h"
 #include "platform_account.h"
 #include "platform_friends.h"
+#include "platform_lobbies.h"
 #include "platform_chat.h"
 #include "play_time_store.h"
 
@@ -22,6 +23,7 @@ using arachnel::core::JobEntry;
 using arachnel::core::PlatformAccount;
 using arachnel::core::PlatformChat;
 using arachnel::core::PlatformFriends;
+using arachnel::core::PlatformLobbies;
 using arachnel::core::PlayTimeInterval;
 using arachnel::core::PlayTimeStore;
 
@@ -81,6 +83,8 @@ private slots:
     void refreshesFriendsAndClearsThemWhenTheAccountChanges();
     void synchronizesDirectMessagesAndRetriesWithTheSameId();
     void exchangesMessagesOnLivePlatform();
+    void clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog();
+    void sharesAndRecoversLobbyOnLivePlatform();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -530,6 +534,123 @@ void PlatformAccountTest::exchangesMessagesOnLivePlatform()
     QTRY_VERIFY(isFriend(secondFriends) && isFriend(aliceFriends));
     aliceFriends.clearTransfer();
     QVERIFY(aliceFriends.transferCode().isEmpty());
+}
+
+void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const QByteArray id = "2b368c00-5153-4f71-8a21-c8a59029ca30";
+    const QByteArray owner = "a4e56fd2-3f12-49c5-b26e-a4d65099ce40";
+    const QByteArray token = "cg_" + QByteArray(43, 'x');
+    bool authenticated = false;
+    int renewed = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray&) -> Response {
+        if (line.startsWith("POST /v1/auth/login ")) {
+            return {"200 OK", "{\"expiresIn\":120,\"profile\":{\"profileId\":\"" + owner
+                + "\",\"displayName\":\"Host\",\"visibility\":\"public\"},\"accessToken\":\"" + token + "\"}"};
+        }
+        if (line.startsWith("GET /v1/me/lobbies ")) {
+            authenticated = valueOfHeader(headers, "authorization") == "Bearer " + token;
+            return {"200 OK", "{\"lobbies\":[{\"id\":\"" + id + "\",\"owned\":true}]}"};
+        }
+        if (line.startsWith("PUT /v1/lobbies/" + id + "/heartbeat ")) {
+            ++renewed;
+            return {"200 OK", "{\"expiresAt\":\"2026-01-02T03:04:05Z\"}"};
+        }
+        return {"204 No Content", {}};
+    });
+
+    PlatformAccount account(origin);
+    PlatformLobbies lobbies(&account);
+    account.signIn("host@example.test", "a-test-password");
+    QTRY_COMPARE(renewed, 1);
+    QVERIFY(authenticated);
+    QCOMPARE(lobbies.myRooms().first().toMap().value("id").toByteArray(), id);
+    QVERIFY(lobbies.room().isEmpty());
+    account.signOut();
+    QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty());
+}
+
+void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty())
+        QSKIP("Set TEST_PLATFORM_API_ORIGIN for the live two-account scenario");
+
+    PlatformAccount alice(origin);
+    PlatformAccount bob(origin);
+    PlatformLobbies aliceLobbies(&alice);
+    PlatformLobbies bobLobbies(&bob);
+    const auto email = []() {
+        return QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    };
+    const QString password = QStringLiteral("a-test-password");
+    const auto aliceEmail = email();
+    const auto bobEmail = email();
+    alice.registerAccount(aliceEmail, password, QStringLiteral("Alice"));
+    bob.registerAccount(bobEmail, password, QStringLiteral("Bob"));
+    QTRY_VERIFY(alice.signedIn() && bob.signedIn());
+
+    aliceLobbies.setActive(true);
+    aliceLobbies.openForGame("test", "lobby fixture #1", "Lobby fixture");
+    QTRY_VERIFY(aliceLobbies.modes().contains("online_coop") && !aliceLobbies.busy());
+    aliceLobbies.createRoom("online_coop", true, 3);
+    QTRY_VERIFY(!aliceLobbies.room().isEmpty() && !aliceLobbies.busy());
+    const auto id = aliceLobbies.room().value("id").toString();
+    const auto expiry = aliceLobbies.room().value("expiresAt").toString();
+    QCOMPARE(aliceLobbies.room().value("gameTitle").toString(), "Lobby fixture");
+    QCOMPARE(aliceLobbies.room().value("ownerId").toString(), alice.profileId());
+    QCOMPARE(aliceLobbies.room().value("capacity").toInt(), 3);
+
+    aliceLobbies.issueInvitation();
+    QTRY_VERIFY(!aliceLobbies.invite().isEmpty() && !aliceLobbies.busy());
+    const auto invitation = aliceLobbies.invite();
+    QVERIFY(invitation.startsWith(id + u' '));
+
+    bobLobbies.setActive(true);
+    bobLobbies.openPersonal();
+    QTRY_VERIFY(!bobLobbies.busy());
+    QVERIFY(bobLobbies.myRooms().isEmpty());
+    bobLobbies.joinInvitation(QStringLiteral("not an invitation"));
+    QVERIFY(!bobLobbies.error().isEmpty());
+    bobLobbies.joinInvitation(invitation);
+    QTRY_COMPARE(bobLobbies.room().value("id").toString(), id);
+    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.setReady(true);
+    const auto isReady = [&](const PlatformLobbies& lobbies) {
+        for (const auto& member : lobbies.room().value("members").toList()) {
+            const auto view = member.toMap();
+            if (view.value("profileId").toString() == bob.profileId())
+                return view.value("ready").toBool();
+        }
+        return false;
+    };
+    QTRY_VERIFY(isReady(bobLobbies) && !bobLobbies.busy());
+    aliceLobbies.refresh();
+    QTRY_VERIFY(isReady(aliceLobbies) && !aliceLobbies.busy());
+
+    aliceLobbies.setActive(false);
+    QVERIFY(aliceLobbies.invite().isEmpty());
+    alice.signOut();
+    QVERIFY(aliceLobbies.room().isEmpty() && aliceLobbies.myRooms().isEmpty());
+    alice.signIn(aliceEmail, password);
+    QTRY_VERIFY(alice.signedIn() && !aliceLobbies.myRooms().isEmpty());
+    QCOMPARE(aliceLobbies.myRooms().first().toMap().value("id").toString(), id);
+    aliceLobbies.openPersonal();
+    aliceLobbies.setActive(true);
+    QTRY_VERIFY(!aliceLobbies.busy());
+    aliceLobbies.showRoom(id);
+    QTRY_COMPARE(aliceLobbies.room().value("id").toString(), id);
+    QTRY_VERIFY_WITH_TIMEOUT(aliceLobbies.room().value("expiresAt").toString() > expiry, 8000);
+    QTRY_VERIFY(!aliceLobbies.busy());
+
+    aliceLobbies.leaveRoom();
+    QTRY_VERIFY(aliceLobbies.room().isEmpty() && aliceLobbies.myRooms().isEmpty() && !aliceLobbies.busy());
+    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.refresh();
+    QTRY_VERIFY(bobLobbies.room().isEmpty() && bobLobbies.myRooms().isEmpty());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()
