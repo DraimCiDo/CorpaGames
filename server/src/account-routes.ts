@@ -12,6 +12,7 @@ import { changeFriend, findFriendProfile, friendActions, listFriends } from './f
 import { compareLocalProgress, publishLocalProgress, unpublishLocalProgress } from './local-achievements.js';
 import { readAchievementWallet } from './achievement-wallet.js';
 import { registerCloudSaves } from './cloud-save-routes.js';
+import { registerLobbies } from './lobby-routes.js';
 import type { SaveStorage } from './cloud-save-storage.js';
 import type { FriendAction } from './friends.js';
 
@@ -92,6 +93,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
   }
 
   if (saveStorage) registerCloudSaves(app, pool, saveStorage, ownProfile);
+  registerLobbies(app, pool, ownProfile);
 
   app.put('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
     ownProfile(request, reply, (identity) => provisionAccount(pool, identity)));

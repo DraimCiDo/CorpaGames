@@ -99,7 +99,18 @@ export async function changeFriend(pool: Pool, owner: string, peer: string, acti
 
       if (action === 'block') {
         if (blocks.some(({ blocker_id }) => blocker_id === owner)) return 'ok';
-        if (!relationship && target.visibility !== 'public') return 'unavailable';
+        if (!relationship && target.visibility !== 'public') {
+          const sharedLobby = await client.query(`
+            SELECT 1 FROM game_lobby_members AS mine
+            JOIN game_lobby_members AS theirs ON theirs.lobby_id = mine.lobby_id
+            JOIN game_lobbies AS lobby ON lobby.id = mine.lobby_id
+            JOIN catalog_games AS game ON game.id = lobby.game_id
+            WHERE mine.profile_id = $1 AND theirs.profile_id = $2
+              AND lobby.expires_at > clock_timestamp() AND game.merged_into IS NULL
+            LIMIT 1
+          `, [owner, peer]);
+          if (!sharedLobby.rowCount) return 'unavailable';
+        }
         await client.query('DELETE FROM account_relationships WHERE low_profile_id = $1 AND high_profile_id = $2', pair);
         await client.query('INSERT INTO account_blocks (blocker_id, blocked_id) VALUES ($1, $2)', [owner, peer]);
         return relationship ? 'changed' : 'ok';
