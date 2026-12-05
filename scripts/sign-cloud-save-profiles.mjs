@@ -11,7 +11,7 @@ if (!profilePath || !keyPath || !outputPath || extra.length) {
     if (key.asymmetricKeyType !== 'ed25519') throw new Error('Expected an Ed25519 key');
     const payload = readFileSync(profilePath);
     const profiles = JSON.parse(payload);
-    if (profiles?.schemaVersion !== 1 || !Array.isArray(profiles.profiles) || !profiles.profiles.length)
+    if (profiles?.schemaVersion !== 1 || !Array.isArray(profiles.profiles) || profiles.profiles.length > 128)
       throw new Error('Expected a save profile document');
     const envelope = JSON.stringify({
       payload: payload.toString('base64url'),

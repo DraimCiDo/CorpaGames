@@ -37,6 +37,14 @@ test('cloud save profile catalog serves only bounded data signed by the configur
   await writeFile(path, JSON.stringify({ payload: unsupported.toString('base64url'),
     signature: sign(null, unsupported, privateKey).toString('base64url') }));
   assert.equal((await get()).statusCode, 503);
+  const empty = Buffer.from(JSON.stringify({ schemaVersion: 1, profiles: [] }));
+  const emptyEnvelope = { payload: empty.toString('base64url'), signature: sign(null, empty, privateKey).toString('base64url') };
+  await writeFile(path, JSON.stringify(emptyEnvelope));
+  assert.deepEqual((await get()).json(), emptyEnvelope);
+  const missing = Buffer.from(JSON.stringify({ schemaVersion: 1 }));
+  await writeFile(path, JSON.stringify({ payload: missing.toString('base64url'),
+    signature: sign(null, missing, privateKey).toString('base64url') }));
+  assert.equal((await get()).statusCode, 503);
   await writeFile(path, 'x'.repeat(256 * 1024 + 1));
   assert.equal((await get()).statusCode, 503);
   await writeFile(path, JSON.stringify(envelope));

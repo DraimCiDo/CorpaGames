@@ -152,19 +152,20 @@ bool portableSavePath(const QString& path)
     return true;
 }
 
-QList<SaveProfile> verifiedSaveProfiles(const QByteArray& envelope, const QByteArray& publicKey)
+std::optional<QList<SaveProfile>> parseVerifiedSaveProfiles(const QByteArray& envelope, const QByteArray& publicKey)
 {
     if (publicKey.size() != 32 || envelope.size() > 256 * 1024)
-        return {};
+        return std::nullopt;
     const auto wrapper = QJsonDocument::fromJson(envelope).object();
     const QByteArray payload = decode(wrapper.value(QStringLiteral("payload")));
     const QByteArray signature = decode(wrapper.value(QStringLiteral("signature")));
     if (payload.isEmpty() || !verifier().matches(payload, publicKey, signature))
-        return {};
+        return std::nullopt;
     const auto document = QJsonDocument::fromJson(payload).object();
     const auto entries = document.value(QStringLiteral("profiles")).toArray();
-    if (document.value(QStringLiteral("schemaVersion")).toInt() != 1 || entries.isEmpty() || entries.size() > 128)
-        return {};
+    if (document.value(QStringLiteral("schemaVersion")).toInt() != 1
+        || !document.value(QStringLiteral("profiles")).isArray() || entries.size() > 128)
+        return std::nullopt;
 
     QList<SaveProfile> result;
     static const QRegularExpression slotName(QStringLiteral("^[a-z0-9][a-z0-9_-]{0,63}$"));
@@ -184,20 +185,25 @@ QList<SaveProfile> verifiedSaveProfiles(const QByteArray& envelope, const QByteA
             || !row.value(QStringLiteral("launchOption")).isString() || !selector(profile.launchOption, true)
             || !slotName.match(profile.slot).hasMatch() || !rootAllowed(profile.runtime, profile.root)
             || !portableSavePath(profile.directory) || patterns.isEmpty() || patterns.size() > 32)
-            return {};
+            return std::nullopt;
         for (const auto& value : patterns) {
             const QString pattern = value.toString();
             if (!portablePattern(pattern) || profile.patterns.contains(pattern))
-                return {};
+                return std::nullopt;
             profile.patterns.append(pattern);
         }
         const SaveInstallation installation{profile.gameId, profile.source, profile.entry, profile.version,
                                              profile.runtime, profile.launchOption};
         if (selectSaveProfile(result, installation))
-            return {};
+            return std::nullopt;
         result.append(std::move(profile));
     }
     return result;
+}
+
+QList<SaveProfile> verifiedSaveProfiles(const QByteArray& envelope, const QByteArray& publicKey)
+{
+    return parseVerifiedSaveProfiles(envelope, publicKey).value_or(QList<SaveProfile>());
 }
 
 const SaveProfile* selectSaveProfile(const QList<SaveProfile>& profiles, const SaveInstallation& installation)

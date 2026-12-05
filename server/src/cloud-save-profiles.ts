@@ -43,7 +43,7 @@ export function configuredSaveProfileCatalog(env: NodeJS.ProcessEnv): SaveProfil
     if (!verify(null, payload, key, signature)) throw new Error('Invalid save profile signature');
     const document = JSON.parse(payload.toString('utf8'));
     if (document?.schemaVersion !== 1 || !Array.isArray(document.profiles)
-      || document.profiles.length < 1 || document.profiles.length > 128)
+      || document.profiles.length > 128)
       throw new Error('Invalid save profile document');
     return { payload: envelope!.payload, signature: envelope!.signature };
   };

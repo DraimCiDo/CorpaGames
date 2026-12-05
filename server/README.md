@@ -142,6 +142,11 @@ missing files and oversized catalogs return HTTP 503. The launcher independently
 verifies the signature with its built-in key and retains a valid cached copy
 when updates fail.
 
+A signed `{"schemaVersion":1,"profiles":[]}` withdraws all save profiles.
+The launcher persists that catalog and disables profile matching until a
+valid catalog with applicable entries is published again. The `profiles`
+field must always be an array.
+
 Set `CLOUD_SAVE_S3_BUCKET` to enable the cloud save routes. Use a private
 S3 bucket without object versioning or retention locks for this pilot. Grant the
 API access to upload, read, and delete objects under `corpagames/saves/`.

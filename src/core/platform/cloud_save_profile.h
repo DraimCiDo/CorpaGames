@@ -4,6 +4,7 @@
 #include <QString>
 #include <QStringList>
 #include <QList>
+#include <optional>
 
 namespace arachnel::core {
 
@@ -30,6 +31,7 @@ struct SaveInstallation {
 };
 
 bool cloudSaveCryptoAvailable();
+std::optional<QList<SaveProfile>> parseVerifiedSaveProfiles(const QByteArray& envelope, const QByteArray& publicKey);
 QList<SaveProfile> verifiedSaveProfiles(const QByteArray& envelope, const QByteArray& publicKey);
 const SaveProfile* selectSaveProfile(const QList<SaveProfile>& profiles, const SaveInstallation& installation);
 bool portableSavePath(const QString& path);

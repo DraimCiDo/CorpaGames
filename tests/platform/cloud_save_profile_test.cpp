@@ -63,6 +63,13 @@ void CloudSaveProfileTest::validatesSignedSelectorAndRejectsTampering()
     const auto pack = [](const QJsonObject& value) { return QJsonDocument(value).toJson(QJsonDocument::Compact); };
     const auto profiles = verifiedSaveProfiles(pack(valid), key);
     QCOMPARE(profiles.size(), 2);
+    const auto empty = parseVerifiedSaveProfiles(pack(fixture.value(QStringLiteral("empty")).toObject()), key);
+    QVERIFY(empty.has_value());
+    QVERIFY(empty->isEmpty());
+    QVERIFY(!parseVerifiedSaveProfiles(pack(fixture.value(QStringLiteral("missingProfiles")).toObject()), key));
+    auto unsignedEmpty = fixture.value(QStringLiteral("empty")).toObject();
+    unsignedEmpty.insert(QStringLiteral("signature"), QString(86, u'A'));
+    QVERIFY(!parseVerifiedSaveProfiles(pack(unsignedEmpty), key));
 
     SaveInstallation install{QStringLiteral("4ac535fd-b4e2-459b-8fe1-386f1f1b8c20"),
                              QStringLiteral("fixture-source"), QStringLiteral("fixture-edition"), QStringLiteral("1.2.3"),

@@ -231,7 +231,7 @@ void CoreController::refreshCloudSaveProfiles()
     auto* reply = m_platformAccount->m_network.get(m_platformAccount->apiRequest(QStringLiteral("/v1/saves/profiles"), false));
     consumeResponse(reply, 256 * 1024, this, [this, key, appData](bool ok, int code, QByteArray bytes) {
         m_cloudSaveProfilesBusy = false;
-        if (!ok || code != 200 || verifiedSaveProfiles(bytes, key).isEmpty()) {
+        if (!ok || code != 200 || !parseVerifiedSaveProfiles(bytes, key)) {
             emit cloudSaveProfilesChanged(QStringLiteral("unavailable"));
             return;
         }
