@@ -556,6 +556,8 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
             authenticated = valueOfHeader(headers, "authorization") == "Bearer " + token;
             return {"200 OK", "{\"lobbies\":[{\"id\":\"" + id + "\",\"owned\":true}]}"};
         }
+        if (line.startsWith("GET /v1/me/lobby-invitations "))
+            return {"200 OK", "{\"invitations\":[{\"id\":\"1f607fc0-ac02-4ee3-a81f-50bb5b922a74\"}]}"};
         if (line.startsWith("PUT /v1/lobbies/" + id + "/heartbeat ")) {
             ++renewed;
             return {"200 OK", "{\"expiresAt\":\"2026-01-02T03:04:05Z\"}"};
@@ -567,11 +569,13 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     PlatformLobbies lobbies(&account);
     account.signIn("host@example.test", "a-test-password");
     QTRY_COMPARE(renewed, 1);
+    QTRY_COMPARE(lobbies.invitations().size(), 1);
     QVERIFY(authenticated);
     QCOMPARE(lobbies.myRooms().first().toMap().value("id").toByteArray(), id);
     QVERIFY(lobbies.room().isEmpty());
     account.signOut();
-    QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty());
+    QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()
+            && lobbies.invitations().isEmpty());
 }
 
 void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
