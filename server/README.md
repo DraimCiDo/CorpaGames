@@ -90,8 +90,16 @@ response means the game has no achievements. Successful responses are fresh for
 six hours, and dated copies serve as a fallback for up to seven days. The desktop
 client keeps its own copy per API origin, AppID, and language.
 
-This route serves title metadata. Verifying player unlocks requires a separate
-connection to the player's Steam account and access to their game details.
+The response can also include a `rarity` map keyed by achievement ID. The
+global percentage is fetched from Steam's public API without a key. Each
+entry includes the percentage and its local point value
+`max(1, ceil((100 - percent) / 10))`.
+
+The desktop client reads local Goldberg/GSE progress. The authenticated route
+`/v1/me/achievement-progress/steam/{appId}` lets a CorpaGames user share a
+snapshot with accepted friends. Use `PUT` with an `unlockedIds` array to share
+or update, `DELETE` to revoke, and `GET` to compare. Private profiles and
+blocks suppress access. This feature tracks local score only.
 
 ## Native accounts and profiles
 

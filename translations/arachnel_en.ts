@@ -3406,7 +3406,7 @@
 <context>
     <name>GameDetailsAchievements</name>
     <message>
-        <source>Steam achievements</source>
+        <source>Achievements</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3422,11 +3422,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Steam achievements are temporarily unavailable</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Steam achievements are unavailable for this game</source>
+        <source>Achievements are unavailable for this installation</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3438,7 +3434,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 opened · %2 local points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Hidden achievement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened locally</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% of players · %2 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened by friend</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3446,7 +3458,39 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Retry</source>
+        <source>Refresh achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare with friends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading comparison…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comparison is temporarily unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Friend opened %1 achievements locally</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No friends have shared achievements for this game</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update shared progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Share local progress with friends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop sharing progress</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

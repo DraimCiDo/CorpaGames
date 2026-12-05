@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { createSteamRarityLookup } from './steam-rarity.js';
 
 type Achievement = { id: string; name: string; description: string; hidden: boolean };
 type Language = 'english' | 'russian';
@@ -120,7 +121,9 @@ export function configuredSteamAchievementCatalog(env: NodeJS.ProcessEnv) {
   return createSteamAchievementCatalog({ key: env.STEAM_WEB_API_KEY?.trim() ?? '', appIds });
 }
 
-export function registerSteamAchievements(app: FastifyInstance, lookup: ReturnType<typeof createSteamAchievementCatalog>) {
+export function registerSteamAchievements(app: FastifyInstance, lookup: ReturnType<typeof createSteamAchievementCatalog>,
+  rarity?: ReturnType<typeof createSteamRarityLookup>,
+) {
   app.get<{ Params: { appId: string }; Querystring: { lang?: Language } }>('/v1/achievements/steam/:appId', {
     schema: {
       params: { type: 'object', required: ['appId'], properties: { appId: { type: 'string', pattern: appIdPattern.source } } },
@@ -131,6 +134,11 @@ export function registerSteamAchievements(app: FastifyInstance, lookup: ReturnTy
         properties: {
           status: { type: 'string', enum: ['available', 'stale', 'unavailable', 'not_supported'] },
           updatedAt: { type: 'string', format: 'date-time' },
+          rarityUpdatedAt: { type: 'string', format: 'date-time' },
+          rarity: { type: 'object', additionalProperties: {
+            type: 'object', required: ['percent', 'points'],
+            properties: { percent: { type: 'number' }, points: { type: 'integer' } },
+          } },
           achievements: { type: 'array', items: {
             type: 'object',
             required: ['id', 'name', 'description', 'hidden'],
@@ -140,7 +148,9 @@ export function registerSteamAchievements(app: FastifyInstance, lookup: ReturnTy
       } },
     },
   }, async (request, reply) => {
-    const result = await lookup(request.params.appId, request.query.lang);
-    return reply.header('cache-control', 'private, max-age=0').send(result);
+    const [result, scores] = await Promise.all([
+      lookup(request.params.appId, request.query.lang), rarity?.(request.params.appId),
+    ]);
+    return reply.header('cache-control', 'private, max-age=0').send(scores ? { ...result, ...scores } : result);
   });
 }

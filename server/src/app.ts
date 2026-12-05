@@ -14,6 +14,7 @@ import { registerDownloadEvents } from './download-events.js';
 import type { DownloadEvents } from './download-events.js';
 import { registerSteamAchievements } from './steam-achievements.js';
 import type { createSteamAchievementCatalog } from './steam-achievements.js';
+import type { createSteamRarityLookup } from './steam-rarity.js';
 
 const gameSchema = {
   type: 'object',
@@ -35,6 +36,7 @@ export async function buildApp({
   accounts,
   nativeAuthPool,
   steamAchievements,
+  steamRarity,
   logger = false,
   trustProxy = false,
 }: {
@@ -45,6 +47,7 @@ export async function buildApp({
   accounts?: { pool: Pool; authenticate: AccountAuthenticator };
   nativeAuthPool?: Pool;
   steamAchievements?: ReturnType<typeof createSteamAchievementCatalog>;
+  steamRarity?: ReturnType<typeof createSteamRarityLookup>;
   logger?: FastifyServerOptions['logger'];
   trustProxy?: FastifyServerOptions['trustProxy'];
 }) {
@@ -105,7 +108,7 @@ export async function buildApp({
   }, async (request, reply) => sendGameLookup(request, reply, () => resolveGameById(request.params.gameId)));
 
   if (downloads) registerDownloadEvents(app, downloads);
-  if (steamAchievements) registerSteamAchievements(app, steamAchievements);
+  if (steamAchievements) registerSteamAchievements(app, steamAchievements, steamRarity);
   if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
   if (accounts) {
     const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);

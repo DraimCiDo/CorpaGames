@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
@@ -17,6 +19,7 @@
 #include "download_completion_outbox.h"
 #include "job_install_artifact.h"
 #include "library_platform_identity.h"
+#include "local_achievements.h"
 #include "platform_account.h"
 #include "platform_friends.h"
 #include "steam_achievement_catalog.h"
@@ -38,6 +41,77 @@ QObject* CoreController::platformFriends() const
 QObject* CoreController::steamAchievements() const
 {
     return m_steamAchievements;
+}
+
+QString CoreController::achievementAppId(const QString& gameId, const QString& catalogAppId) const
+{
+    const auto validId = [](const QString& value) {
+        bool ok = false;
+        const uint id = value.toUInt(&ok);
+        return ok && id && value == QString::number(id);
+    };
+    if (validId(catalogAppId))
+        return catalogAppId;
+    const auto* game = m_libraryStore.gameById(gameId);
+    if (!game || game->installPath.isEmpty())
+        return {};
+    if (validId(game->steamAppId))
+        return game->steamAppId;
+    const QDir root(game->installPath);
+    for (const auto& name : {QStringLiteral("steam_settings/steam_appid.txt"), QStringLiteral("steam_appid.txt")}) {
+        QFile file(root.filePath(name));
+        if (QFileInfo(file).isFile() && file.open(QIODevice::ReadOnly)) {
+            const auto value = QString::fromUtf8(file.read(64)).trimmed();
+            if (file.atEnd() && validId(value))
+                return value;
+        }
+    }
+    return {};
+}
+
+QVariantMap CoreController::localAchievements(const QString& gameId, const QString& appId,
+                                               const QVariantMap& catalog) const
+{
+    bool valid = false;
+    const uint id = appId.toUInt(&valid);
+    if (!valid || !id || QString::number(id) != appId)
+        return {};
+    QStringList definitions;
+    QStringList progress;
+    const auto* game = m_libraryStore.gameById(gameId);
+    if (!game || game->installPath.isEmpty() || !QDir(game->installPath).exists() || game->isSteamImport())
+        return readLocalAchievements(definitions, progress, catalog);
+
+    const QDir install(game->installPath);
+    definitions.append(install.filePath(QStringLiteral("steam_settings/achievements.json")));
+    if (!game->executableOverride.isEmpty()) {
+        const QFileInfo exe(game->executableOverride);
+        const QString relative = install.relativeFilePath(exe.absoluteFilePath());
+        if (!QDir::isAbsolutePath(relative) && !relative.startsWith(QLatin1String("../")))
+            definitions.prepend(exe.absoluteDir().filePath(QStringLiteral("steam_settings/achievements.json")));
+    }
+    QStringList storageRoots;
+#ifdef Q_OS_WIN
+    storageRoots.append(qEnvironmentVariable("APPDATA"));
+#else
+    storageRoots.append(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
+    if (m_protonManager && !gameId.contains(u'/') && !gameId.contains(u'\\') && gameId != QLatin1String("..")) {
+        const QDir users(QDir(m_protonManager->compatDataRoot()).filePath(gameId + QStringLiteral("/pfx/drive_c/users")));
+        for (const auto& user : users.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks))
+            storageRoots.append(QDir(user.absoluteFilePath()).filePath(QStringLiteral("AppData/Roaming")));
+    }
+#endif
+    storageRoots.append(install.absolutePath());
+    for (const auto& root : std::as_const(storageRoots)) {
+        if (root.isEmpty())
+            continue;
+        for (const auto& folder : {QStringLiteral("Goldberg SteamEmu Saves"), QStringLiteral("GSE Saves")})
+            progress.append(QDir(root).filePath(folder + u'/' + appId + QStringLiteral("/achievements.json")));
+    }
+    progress.append(install.filePath(QStringLiteral("steam_settings/local_save/") + appId + QStringLiteral("/achievements.json")));
+    definitions.removeDuplicates();
+    progress.removeDuplicates();
+    return readLocalAchievements(definitions, progress, catalog);
 }
 
 qint64 CoreController::playedMilliseconds(const QString& gameId) const
@@ -551,6 +625,9 @@ void CoreController::initializeServices()
                 emit launchOptionSelectionRequested(gameId, list);
             });
     m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
+    m_steamAchievements->setAccountRequests(
+        [this](const QString& path, bool json) { return m_platformAccount->apiRequest(path, json); },
+        [this]() { return m_platformAccount->m_accessToken; });
     m_platformFriends = new PlatformFriends(m_platformAccount, this);
     m_platformAccount->setPlayTimeStore(m_playTimeStore);
     connect(m_platformAccount, &PlatformAccount::stateChanged, m_launchController,

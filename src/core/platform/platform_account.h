@@ -12,6 +12,7 @@ class DownloadCompletionOutbox;
 class PlayTimeStore;
 class PlatformChat;
 class PlatformFriends;
+class CoreController;
 
 class PlatformAccount final : public QObject
 {
@@ -58,6 +59,7 @@ signals:
 private:
     friend class PlatformChat;
     friend class PlatformFriends;
+    friend class CoreController;
 
     void authenticate(const QString& route, const QJsonObject& input, bool registration);
     void startSession(const QByteArray& response);

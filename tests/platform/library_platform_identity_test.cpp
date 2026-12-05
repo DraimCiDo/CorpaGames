@@ -5,6 +5,7 @@
 #include "job_install_artifact.h"
 #include "job_store.h"
 #include "library_maintenance_service.h"
+#include "local_achievements.h"
 #include "steam_achievement_catalog.h"
 
 #include <QDateTime>
@@ -37,8 +38,51 @@ private slots:
     void importsExecutableWithoutChangingFiles();
     void importsSteamManifestsWithoutManagingFiles();
     void loadsSteamAchievementsFromCacheAfterRestart();
+    void sortsLocalAchievementsAndScoresOnlyOpenedKnownRarity();
     void recoversPublishedUpdateUsingPersistedLibraryVersion();
 };
+
+void LibraryPlatformIdentityTest::sortsLocalAchievementsAndScoresOnlyOpenedKnownRarity()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const QString definitions = directory.filePath("definitions.json");
+    const QString objectProgress = directory.filePath("object.json");
+    const QString arrayProgress = directory.filePath("array.json");
+    const auto write = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    };
+    QVERIFY(write(definitions, R"([{"name":"hidden","hidden":1,"displayName":"Spoiler","description":"Details"},
+        {"name":"rare","displayName":"Rare"},{"name":"common"},{"name":"unknown"}])"));
+    QVERIFY(write(objectProgress, R"({"rare":{"earned":true,"earned_time":20},"common":{"earned":false}})"));
+    QVERIFY(write(arrayProgress, R"([{"name":"rare","earned":1,"earned_time":10},{"name":"unknown","earned":true}])"));
+    const QVariantMap rarity{{"rare", QVariantMap{{"percent", 1.0}, {"points", 10}}},
+                             {"common", QVariantMap{{"percent", 97.0}, {"points", 1}}},
+                             {"hidden", QVariantMap{{"percent", 0.1}, {"points", 10}}}};
+    const auto read = [&]() {
+        return arachnel::core::readLocalAchievements({definitions}, {objectProgress, arrayProgress}, {{"rarity", rarity}});
+    };
+    const auto locked = read();
+    const auto rows = locked.value("achievements").toList();
+    QCOMPARE(rows.size(), 4);
+    QCOMPARE(rows.at(0).toMap().value("id").toString(), QStringLiteral("rare"));
+    QCOMPARE(rows.at(0).toMap().value("earnedAt").toLongLong(), 10);
+    QCOMPARE(rows.at(1).toMap().value("id").toString(), QStringLiteral("common"));
+    const auto hidden = rows.last().toMap();
+    QVERIFY(hidden.value("concealed").toBool());
+    QVERIFY(!hidden.contains("name") && !hidden.contains("description") && !hidden.contains("percent"));
+    QCOMPARE(locked.value("points").toInt(), 10);
+    QCOMPARE(locked.value("unlockedIds").toStringList(), (QStringList{"rare", "unknown"}));
+
+    QVERIFY(write(objectProgress, R"({"hidden":{"earned":true,"earned_time":2}})"));
+    const auto opened = read();
+    const auto revealed = opened.value("achievements").toList().first().toMap();
+    QCOMPARE(revealed.value("name").toString(), QStringLiteral("Spoiler"));
+    QCOMPARE(revealed.value("description").toString(), QStringLiteral("Details"));
+    QVERIFY(!revealed.value("concealed").toBool());
+    QCOMPARE(opened.value("points").toInt(), 20);
+}
 
 void LibraryPlatformIdentityTest::loadsSteamAchievementsFromCacheAfterRestart()
 {

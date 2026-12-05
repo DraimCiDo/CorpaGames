@@ -77,6 +77,9 @@
     Q_INVOKABLE int scanInstalledGames();
     Q_INVOKABLE QString importLocalGame();
     Q_INVOKABLE void importSteamGames();
+    Q_INVOKABLE QString achievementAppId(const QString& gameId, const QString& catalogAppId) const;
+    Q_INVOKABLE QVariantMap localAchievements(const QString& gameId, const QString& appId,
+                                             const QVariantMap& catalog) const;
     Q_INVOKABLE bool isEntryPlayable(const QString&) const;
     Q_INVOKABLE bool isEntryDownloadComplete(const QString&) const;
     Q_INVOKABLE bool entryDownloadFilesExist(const QString&) const;

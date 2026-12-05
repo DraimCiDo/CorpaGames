@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildApp } from '../dist/app.js';
 import { createSteamAchievementCatalog } from '../dist/steam-achievements.js';
+import { createSteamRarityLookup } from '../dist/steam-rarity.js';
 
 const payload = {
   game: { gameName: 'Fixture', availableGameStats: { achievements: [
@@ -9,6 +10,32 @@ const payload = {
     { name: 'SECRET', displayName: 'Spoiler', description: 'Spoiler details', hidden: 1 },
   ] } },
 };
+
+test('public Steam rarity works without a key and computes bounded points from its percentage', async (context) => {
+  let requests = 0;
+  const steamRarity = createSteamRarityLookup(async (url) => {
+    requests++;
+    assert.equal(url.searchParams.get('gameid'), '440');
+    assert.equal(url.searchParams.has('key'), false);
+    return Response.json({ achievementpercentages: { achievements: [
+      { name: 'FIRST', percent: '2.5' }, { name: 'COMMON', percent: 99 },
+      { name: 'INVALID', percent: '101' },
+    ] } });
+  }, () => Date.parse('2026-01-01T00:00:00Z'));
+  const app = await buildApp({
+    checkDatabase: async () => {}, resolveGame: async () => null, resolveGameById: async () => null,
+    steamAchievements: createSteamAchievementCatalog({ key: '', appIds: new Set() }), steamRarity,
+  });
+  context.after(() => app.close());
+  const first = await app.inject('/v1/achievements/steam/440');
+  assert.equal(first.statusCode, 200);
+  assert.deepEqual(first.json(), {
+    status: 'not_supported', rarityUpdatedAt: '2026-01-01T00:00:00.000Z',
+    rarity: { FIRST: { percent: 2.5, points: 10 }, COMMON: { percent: 99, points: 1 } },
+  });
+  await app.inject('/v1/achievements/steam/440?lang=russian');
+  assert.equal(requests, 1);
+});
 
 test('Steam catalog pairs concurrent requests and separates locales without returning hidden text', async (context) => {
   let requests = 0;

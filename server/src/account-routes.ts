@@ -9,6 +9,7 @@ import { nativeSessionHash } from './native-auth.js';
 import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibility } from './profile-activity.js';
 import type { ActivityVisibility } from './profile-activity.js';
 import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
+import { compareLocalProgress, publishLocalProgress, unpublishLocalProgress } from './local-achievements.js';
 import type { FriendAction } from './friends.js';
 
 import { markDirectMessagesRead, readDirectMessages, sendDirectMessage } from './direct-messages.js';
@@ -92,6 +93,36 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
 
   app.get('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
     ownProfile(request, reply, (identity) => readAccount(pool, identity)));
+
+  const progressPath = '/v1/me/achievement-progress/steam/:appId';
+  const progressSchema = {
+    security: ownProfileResponse.security,
+    params: { type: 'object', required: ['appId'], properties: {
+      appId: { type: 'integer', minimum: 1, maximum: 4294967295 },
+    } },
+  };
+  app.get<{ Params: { appId: number } }>(progressPath, { schema: progressSchema }, (request, reply) =>
+    ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      return owner ? compareLocalProgress(pool, owner.profileId, request.params.appId) : null;
+    }));
+  app.put<{ Params: { appId: number }; Body: { unlockedIds: string[] } }>(progressPath, {
+    bodyLimit: 1024 * 1024,
+    schema: { ...progressSchema, body: {
+      type: 'object', required: ['unlockedIds'], additionalProperties: false,
+      properties: { unlockedIds: { type: 'array', uniqueItems: true, maxItems: 10_000,
+        items: { type: 'string', minLength: 1, maxLength: 250, pattern: '^[^\\x00-\\x1f\\x7f]+$' },
+      } },
+    } },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner ? publishLocalProgress(pool, owner.profileId, request.params.appId, request.body.unlockedIds) : null;
+  }));
+  app.delete<{ Params: { appId: number } }>(progressPath, { schema: progressSchema }, (request, reply) =>
+    ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      return owner ? unpublishLocalProgress(pool, owner.profileId, request.params.appId) : null;
+    }));
 
   app.patch<{ Body: ProfilePatch }>('/v1/me/profile', {
     bodyLimit: 1024,

@@ -17,6 +17,7 @@ qt_add_executable(library_platform_identity_test
     "${core}/library/library_collections.cpp"
     "${core}/library/library_platform_identity.cpp"
     "${core}/platform/steam_achievement_catalog.cpp"
+    "${core}/platform/local_achievements.cpp"
     "${core}/library/library_store.cpp"
 )
 target_compile_features(library_platform_identity_test PRIVATE cxx_std_20)

@@ -703,7 +703,8 @@ Item {
 
                 GameDetailsAchievements {
                     Layout.fillWidth: true
-                    appId: String(page.info.steamAppId ?? "")
+                    gameId: page.gameId
+                    appId: Core.achievementAppId(page.gameId, String(page.info.steamAppId ?? ""))
                 }
 
                 // ================= Media =================

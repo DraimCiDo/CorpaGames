@@ -3408,8 +3408,8 @@
 <context>
     <name>GameDetailsAchievements</name>
     <message>
-        <source>Steam achievements</source>
-        <translation>Достижения Steam</translation>
+        <source>Achievements</source>
+        <translation>Достижения</translation>
     </message>
     <message>
         <source>Hide achievements</source>
@@ -3424,12 +3424,8 @@
         <translation>Загружаются достижения…</translation>
     </message>
     <message>
-        <source>Steam achievements are temporarily unavailable</source>
-        <translation>Достижения Steam временно недоступны</translation>
-    </message>
-    <message>
-        <source>Steam achievements are unavailable for this game</source>
-        <translation>Достижения Steam для этой игры недоступны</translation>
+        <source>Achievements are unavailable for this installation</source>
+        <translation>Достижения для этой установки недоступны</translation>
     </message>
     <message>
         <source>Showing saved achievements</source>
@@ -3440,16 +3436,64 @@
         <translation>У этой игры нет достижений Steam</translation>
     </message>
     <message>
+        <source>%1 opened · %2 local points</source>
+        <translation>Открыто: %1 · локальные очки: %2</translation>
+    </message>
+    <message>
         <source>Hidden achievement</source>
         <translation>Скрытое достижение</translation>
+    </message>
+    <message>
+        <source>Opened locally</source>
+        <translation>Открыто локально</translation>
+    </message>
+    <message>
+        <source>%1% of players · %2 points</source>
+        <translation>%1% игроков · очки: %2</translation>
+    </message>
+    <message>
+        <source>Opened by friend</source>
+        <translation>Открыто у друга</translation>
     </message>
     <message>
         <source>Show more</source>
         <translation>Показать ещё</translation>
     </message>
     <message>
-        <source>Retry</source>
-        <translation>Повторить</translation>
+        <source>Refresh achievements</source>
+        <translation>Обновить достижения</translation>
+    </message>
+    <message>
+        <source>Compare with friends</source>
+        <translation>Сравнить с друзьями</translation>
+    </message>
+    <message>
+        <source>Loading comparison…</source>
+        <translation>Загружается сравнение…</translation>
+    </message>
+    <message>
+        <source>Comparison is temporarily unavailable</source>
+        <translation>Сравнение временно недоступно</translation>
+    </message>
+    <message>
+        <source>Friend opened %1 achievements locally</source>
+        <translation>Друг открыл локально: %1</translation>
+    </message>
+    <message>
+        <source>No friends have shared achievements for this game</source>
+        <translation>Друзья ещё не поделились достижениями для этой игры</translation>
+    </message>
+    <message>
+        <source>Update shared progress</source>
+        <translation>Обновить опубликованный прогресс</translation>
+    </message>
+    <message>
+        <source>Share local progress with friends</source>
+        <translation>Поделиться локальным прогрессом с друзьями</translation>
+    </message>
+    <message>
+        <source>Stop sharing progress</source>
+        <translation>Перестать делиться прогрессом</translation>
     </message>
 </context>
 <context>

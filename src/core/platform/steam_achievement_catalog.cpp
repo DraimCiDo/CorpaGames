@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHostAddress>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -31,6 +32,20 @@ bool validSnapshot(const QJsonObject& data)
     return (code == QLatin1String("available") || code == QLatin1String("stale"))
         && data.value(QStringLiteral("achievements")).isArray() && updated.isValid()
         && age >= -300 && age < retainSeconds;
+}
+
+bool validAppId(const QString& appId)
+{
+    bool ok = false;
+    const uint id = appId.toUInt(&ok);
+    return ok && id && QString::number(id) == appId;
+}
+
+bool validRarity(const QJsonObject& data)
+{
+    const auto timestamp = QDateTime::fromString(data.value(QStringLiteral("rarityUpdatedAt")).toString(), Qt::ISODateWithMs);
+    const auto age = timestamp.secsTo(QDateTime::currentDateTimeUtc());
+    return data.value(QStringLiteral("rarity")).isObject() && timestamp.isValid() && age >= -300 && age < retainSeconds;
 }
 
 } // namespace
@@ -59,17 +74,20 @@ QJsonObject SteamAchievementCatalog::cachedCatalog(const QString& filePath) cons
     if (!file.open(QIODevice::ReadOnly) || file.size() > maxCatalogBytes)
         return {};
     QJsonObject cache = QJsonDocument::fromJson(file.readAll()).object();
-    if (!validSnapshot(cache))
+    if (!validSnapshot(cache) && !validRarity(cache))
         return {};
-    cache.insert(QStringLiteral("status"), QStringLiteral("stale"));
+    if (validSnapshot(cache))
+        cache.insert(QStringLiteral("status"), QStringLiteral("stale"));
+    else
+        cache.remove(QStringLiteral("achievements"));
+    if (!validRarity(cache))
+        cache.remove(QStringLiteral("rarity"));
     return cache;
 }
 
 QVariantMap SteamAchievementCatalog::load(const QString& appId, const QString& language)
 {
-    bool ok = false;
-    const uint id = appId.toUInt(&ok);
-    if (!ok || id == 0 || QString::number(id) != appId
+    if (!validAppId(appId)
         || (language != QLatin1String("english") && language != QLatin1String("russian")))
         return status(QStringLiteral("not_supported"));
     if (m_apiBase.isEmpty())
@@ -98,8 +116,23 @@ QVariantMap SteamAchievementCatalog::load(const QString& appId, const QString& l
             if (reply->error() == QNetworkReply::NoError
                 && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200
                 && reply->bytesAvailable() <= maxCatalogBytes) {
-                const auto data = QJsonDocument::fromJson(reply->readAll()).object();
-                if (validSnapshot(data)) {
+                auto data = QJsonDocument::fromJson(reply->readAll()).object();
+                if (!validRarity(data)) {
+                    if (validRarity(cached)) {
+                        data.insert(QStringLiteral("rarity"), cached.value(QStringLiteral("rarity")));
+                        data.insert(QStringLiteral("rarityUpdatedAt"), cached.value(QStringLiteral("rarityUpdatedAt")));
+                    } else {
+                        data.remove(QStringLiteral("rarity"));
+                        data.remove(QStringLiteral("rarityUpdatedAt"));
+                    }
+                }
+                if (validSnapshot(data) || validRarity(data)) {
+                    if (!validSnapshot(data) && validSnapshot(cached)
+                        && data.value(QStringLiteral("status")).toString() != QLatin1String("not_supported")) {
+                        data.insert(QStringLiteral("status"), QStringLiteral("stale"));
+                        data.insert(QStringLiteral("achievements"), cached.value(QStringLiteral("achievements")));
+                        data.insert(QStringLiteral("updatedAt"), cached.value(QStringLiteral("updatedAt")));
+                    }
                     if (!filePath.isEmpty() && QDir().mkpath(m_cacheRoot)) {
                         QSaveFile file(filePath);
                         const auto json = QJsonDocument(data).toJson(QJsonDocument::Compact);
@@ -121,6 +154,49 @@ QVariantMap SteamAchievementCatalog::load(const QString& appId, const QString& l
         });
     }
     return cached.isEmpty() ? status(QStringLiteral("loading")) : cached.toVariantMap();
+}
+
+void SteamAchievementCatalog::setAccountRequests(std::function<QNetworkRequest(const QString&, bool)> request,
+                                                 std::function<QByteArray()> sessionToken)
+{
+    m_accountRequest = std::move(request);
+    m_sessionToken = std::move(sessionToken);
+}
+
+void SteamAchievementCatalog::compare(const QString& appId)
+{
+    if (!m_sessionToken || m_sessionToken().isEmpty() || !validAppId(appId))
+        return;
+    const auto route = QStringLiteral("/v1/me/achievement-progress/steam/") + appId;
+    observeComparison(m_network.get(m_accountRequest(route, false)), appId, false);
+}
+
+void SteamAchievementCatalog::share(const QString& appId, const QStringList& ids, bool enabled)
+{
+    if (!m_sessionToken || m_sessionToken().isEmpty() || !validAppId(appId))
+        return;
+    const auto request = m_accountRequest(QStringLiteral("/v1/me/achievement-progress/steam/") + appId, enabled);
+    const auto data = QJsonDocument(QJsonObject{{QStringLiteral("unlockedIds"), QJsonArray::fromStringList(ids)}})
+        .toJson(QJsonDocument::Compact);
+    auto* reply = enabled ? m_network.put(request, data) : m_network.deleteResource(request);
+    observeComparison(reply, appId, true);
+}
+
+void SteamAchievementCatalog::observeComparison(QNetworkReply* reply, const QString& appId, bool write)
+{
+    const auto token = m_sessionToken();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, appId, token, write]() {
+        reply->deleteLater();
+        if (token != m_sessionToken())
+            return;
+        if (reply->error() != QNetworkReply::NoError) {
+            emit comparisonChanged(appId, status(QStringLiteral("unavailable")));
+        } else if (write) {
+            compare(appId);
+        } else {
+            emit comparisonChanged(appId, QJsonDocument::fromJson(reply->readAll()).object().toVariantMap());
+        }
+    });
 }
 
 } // namespace arachnel::core
