@@ -41,7 +41,8 @@ jobs:
           docker compose -f server/compose.yaml exec -T postgres psql -v ON_ERROR_STOP=1 -U corpagames -d corpagames <<'SQL'
           INSERT INTO catalog_games (id, title) VALUES ('2b368c00-5153-4f71-8a21-c8a59029ca30', 'Lobby fixture');
           INSERT INTO catalog_game_references (namespace, external_id, game_id)
-            VALUES ('test', 'lobby fixture #1', '2b368c00-5153-4f71-8a21-c8a59029ca30');
+            VALUES ('test', 'lobby fixture #1', '2b368c00-5153-4f71-8a21-c8a59029ca30'),
+                   ('steam', '1234555555', '2b368c00-5153-4f71-8a21-c8a59029ca30');
           INSERT INTO catalog_lobby_modes (game_id, mode)
             VALUES ('2b368c00-5153-4f71-8a21-c8a59029ca30', 'online_coop');
           SQL

@@ -716,7 +716,7 @@ Item {
 
                 DetailsSection {
                     Layout.fillWidth: true
-                    visible: Core.account.configured && page.gameFound && !page.localImport
+                    visible: Core.account.configured && page.gameFound && page.info.sourceId !== "local-import"
                         && String(page.info.sourceId ?? "").length > 0
                     title: qsTr("Game lobbies")
 

@@ -610,8 +610,8 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     QVERIFY(invitation.startsWith(id + u' '));
 
     bobLobbies.setActive(true);
-    bobLobbies.openPersonal();
-    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.openForGame("steam-import", "steam-import-1234555555", "Lobby fixture");
+    QTRY_VERIFY(bobLobbies.modes().contains("online_coop") && !bobLobbies.busy());
     QVERIFY(bobLobbies.myRooms().isEmpty());
     bobLobbies.joinInvitation(QStringLiteral("not an invitation"));
     QVERIFY(!bobLobbies.error().isEmpty());

@@ -94,7 +94,13 @@ void PlatformLobbies::openPersonal()
 
 void PlatformLobbies::openForGame(const QString& sourceId, const QString& entryId, const QString& title)
 {
-    resetView(catalogReferencePath(sourceId, entryId), title);
+    auto reference = catalogReferencePath(sourceId, entryId);
+    if (sourceId == QLatin1String("steam-import")) {
+        static const QRegularExpression steamEntry(QStringLiteral("\\Asteam-import-([0-9]{1,10})\\z"));
+        const auto match = steamEntry.match(entryId);
+        reference = match.hasMatch() ? catalogReferencePath(QStringLiteral("steam"), match.captured(1)) : QString();
+    }
+    resetView(reference, title);
     emit showRequested();
     refresh();
 }
