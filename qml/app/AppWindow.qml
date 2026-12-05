@@ -245,11 +245,21 @@ MD.ApplicationWindow {
         function onDeepLinkRequested(gameId) {
             root.handleDeepLink(gameId)
         }
-        function onCloudSaveLaunchChoice(gameId, reason) {
+        function onCloudSaveLaunchChoice(gameId, reason, canRestore) {
             root.raiseMainWindow()
             cloudLaunchDialog.gameId = gameId
             cloudLaunchDialog.reason = reason
+            cloudLaunchDialog.canRestore = canRestore
+            cloudLaunchDialog.restoring = false
             cloudLaunchDialog.open()
+        }
+        function onCloudSaveChanged(gameId, status) {
+            if (cloudLaunchDialog.restoring && cloudLaunchDialog.gameId === gameId
+                && status !== "downloading_save" && status !== "applying_save") {
+                cloudLaunchDialog.restoring = false
+                cloudLaunchDialog.finished = true
+                cloudLaunchDialog.close()
+            }
         }
         function onActivationRequested() {
             root.raiseMainWindow()
@@ -1043,10 +1053,17 @@ MD.ApplicationWindow {
         id: cloudLaunchDialog
         property string gameId: ""
         property string reason: ""
+        property bool canRestore: false
+        property bool restoring: false
+        property bool finished: false
         title: qsTr("Check saves before playing")
         modal: true
         width: Math.min(440, root.width - 32)
-        onAboutToHide: Core.resolveCloudSaveLaunch(false)
+        onAboutToShow: finished = false
+        onAboutToHide: {
+            if (!finished)
+                Core.resolveCloudSaveLaunch(false)
+        }
         ColumnLayout {
             width: cloudLaunchDialog.width - cloudLaunchDialog.horizontalPadding * 2
             MD.Label {
@@ -1057,7 +1074,23 @@ MD.ApplicationWindow {
                     : qsTr("Cloud saves differ from this device's last synced version. Review the versions or continue with your local saves.")
             }
             MD.Button {
+                visible: cloudLaunchDialog.canRestore
+                enabled: !cloudLaunchDialog.restoring
+                text: cloudLaunchDialog.restoring ? qsTr("Restoring saves…") : qsTr("Restore cloud saves and play")
+                onClicked: {
+                    cloudLaunchDialog.restoring = true
+                    Core.restoreCloudSaveAndLaunch()
+                }
+            }
+            MD.Label {
+                Layout.fillWidth: true
+                visible: cloudLaunchDialog.canRestore
+                wrapMode: Text.WordWrap
+                text: qsTr("Restoring replaces the local save files. The previous folder is kept as a backup.")
+            }
+            MD.Button {
                 text: qsTr("Play with local saves")
+                enabled: !cloudLaunchDialog.restoring
                 onClicked: {
                     Core.resolveCloudSaveLaunch(true)
                     cloudLaunchDialog.close()
@@ -1065,6 +1098,7 @@ MD.ApplicationWindow {
             }
             MD.Button {
                 text: qsTr("Review cloud versions")
+                enabled: !cloudLaunchDialog.restoring
                 onClicked: {
                     const gameId = cloudLaunchDialog.gameId
                     Core.resolveCloudSaveLaunch(false)

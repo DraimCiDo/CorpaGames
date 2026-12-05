@@ -373,6 +373,7 @@ bool CoreController::checkCloudSaveBeforeLaunch(const QString& gameId, const QSt
     m_cloudLaunchGame = gameId;
     m_cloudLaunchOption = optionId;
     m_cloudLaunchScope = selection.settingsKey;
+    m_cloudLaunchHead.clear();
     m_cloudSaveBusyGame = gameId;
     const auto token = m_platformAccount->m_accessToken;
     emit cloudSaveChanged(gameId, QStringLiteral("checking_before_launch"));
@@ -392,10 +393,11 @@ bool CoreController::checkCloudSaveBeforeLaunch(const QString& gameId, const QSt
             && (head.isNull() || !QUuid(head.toString()).isNull())
             && (generation.isNull() || !QUuid(generation.toString()).isNull());
         if (!ok || code != 200 || !valid) {
-            emit cloudSaveLaunchChoice(gameId, QStringLiteral("offline"));
+            emit cloudSaveLaunchChoice(gameId, QStringLiteral("offline"), false);
             return;
         }
         emit cloudSaveHistoryChanged(gameId, history.toVariantMap());
+        m_cloudLaunchHead = head.toString();
         QSettings settings;
         const bool sameGeneration = settings.value(key + QStringLiteral("/generation")).toString() == generation.toString();
         const bool sameHead = settings.value(key + QStringLiteral("/baseRevision")).toString() == head.toString();
@@ -404,7 +406,7 @@ bool CoreController::checkCloudSaveBeforeLaunch(const QString& gameId, const QSt
             resolveCloudSaveLaunch(true);
             return;
         }
-        emit cloudSaveLaunchChoice(gameId, QStringLiteral("cloud_changed"));
+        emit cloudSaveLaunchChoice(gameId, QStringLiteral("cloud_changed"), !m_cloudLaunchHead.isEmpty());
     });
     return false;
 }
@@ -414,6 +416,8 @@ void CoreController::resolveCloudSaveLaunch(bool useLocal)
     const auto game = std::exchange(m_cloudLaunchGame, {});
     const auto option = std::exchange(m_cloudLaunchOption, {});
     const auto scope = std::exchange(m_cloudLaunchScope, {});
+    m_cloudLaunchHead.clear();
+    m_cloudLaunchRestoring = false;
     if (game.isEmpty())
         return;
     if (useLocal && configuredCloudSave(game).settingsKey == scope
@@ -423,6 +427,23 @@ void CoreController::resolveCloudSaveLaunch(bool useLocal)
     } else {
         emit cloudSaveChanged(game, QStringLiteral("cancelled"));
     }
+}
+
+void CoreController::restoreCloudSaveAndLaunch()
+{
+    const auto game = m_cloudLaunchGame;
+    if (game.isEmpty() || m_cloudLaunchHead.isEmpty() || m_cloudLaunchRestoring
+        || !m_cloudSaveBusyGame.isEmpty())
+        return;
+    const auto selection = configuredCloudSave(game);
+    if (selection.settingsKey != m_cloudLaunchScope || selection.directory.isEmpty()) {
+        resolveCloudSaveLaunch(false);
+        return;
+    }
+    m_cloudLaunchRestoring = true;
+    restoreCloudSave(game, m_cloudLaunchHead);
+    if (!m_cloudSaveRestoring)
+        resolveCloudSaveLaunch(false);
 }
 
 void CoreController::rememberCloudSaveSession(const QString& gameId)
@@ -504,7 +525,14 @@ void CoreController::restoreCloudSave(const QString& gameId, const QString& revi
     const auto complete = [this, gameId](const QString& status) {
         m_cloudSaveRestoring = false;
         m_cloudSaveBusyGame.clear();
+        const bool continueLaunch = m_cloudLaunchRestoring && m_cloudLaunchGame == gameId;
         emit cloudSaveChanged(gameId, status);
+        if (continueLaunch) {
+            const bool restored = status == QLatin1String("restored") || status == QLatin1String("restored_backup");
+            resolveCloudSaveLaunch(restored);
+            if (!restored)
+                showNotice(QCoreApplication::translate("Core", "Could not restore cloud saves. Launch was cancelled."));
+        }
     };
     const auto stillSelected = [this, gameId, selection, token]() {
         const auto current = configuredCloudSave(gameId);

@@ -86,6 +86,7 @@
     Q_INVOKABLE void loadCloudSaveHistory(const QString& gameId);
     Q_INVOKABLE void restoreCloudSave(const QString& gameId, const QString& revisionId);
     Q_INVOKABLE void resolveCloudSaveLaunch(bool useLocal);
+    Q_INVOKABLE void restoreCloudSaveAndLaunch();
     Q_INVOKABLE bool isEntryPlayable(const QString&) const;
     Q_INVOKABLE bool isEntryDownloadComplete(const QString&) const;
     Q_INVOKABLE bool entryDownloadFilesExist(const QString&) const;

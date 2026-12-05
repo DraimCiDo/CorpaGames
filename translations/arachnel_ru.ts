@@ -132,6 +132,18 @@
         <source>Review cloud versions</source>
         <translation>Проверить облачные версии</translation>
     </message>
+    <message>
+        <source>Restore cloud saves and play</source>
+        <translation>Восстановить из облака и играть</translation>
+    </message>
+    <message>
+        <source>Restoring saves…</source>
+        <translation>Восстанавливаем сохранения…</translation>
+    </message>
+    <message>
+        <source>Restoring replaces the local save files. The previous folder is kept as a backup.</source>
+        <translation>Восстановление заменит локальные сохранения. Прежняя папка останется как резервная копия.</translation>
+    </message>
 </context>
 <context>
     <name>BookmarksPage</name>
@@ -3016,6 +3028,10 @@
     <message>
         <source>Wait for the cloud save operation to finish</source>
         <translation>Дождитесь завершения операции с облачными сохранениями</translation>
+    </message>
+    <message>
+        <source>Could not restore cloud saves. Launch was cancelled.</source>
+        <translation>Не удалось восстановить облачные сохранения. Запуск отменён.</translation>
     </message>
 </context>
 <context>

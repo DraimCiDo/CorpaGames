@@ -114,6 +114,8 @@
     QString m_cloudLaunchGame;
     QString m_cloudLaunchOption;
     QString m_cloudLaunchScope;
+    QString m_cloudLaunchHead;
+    bool m_cloudLaunchRestoring = false;
     PlayTimeStore* m_playTimeStore = nullptr;
     RuntimeDependencyService* m_runtimeDependencyService = nullptr;
     ProtonManager* m_protonManager = nullptr;
