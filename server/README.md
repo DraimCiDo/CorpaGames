@@ -292,6 +292,24 @@ a five-minute grace period; continue running `npm run saves:cleanup` with the co
 S3 storage. A database failure rolls back the deletion. The short transaction serializes
 lobby changes to keep admission and cascade deletion from acquiring locks in opposite order.
 
+### Disconnect a verified game account
+
+`GET /v1/me/providers` lists only the signed-in account's verified reward bindings as
+`{ providers: [{ provider, subject, linkedAt }] }`. `DELETE /v1/me/providers/<provider>`
+takes `{ profileId, password, subject }`, uses the same native password confirmation
+as account deletion, and returns 204 when the own binding is removed or already absent.
+It cannot remove another account's binding. Attempts are limited to six per IP per hour;
+account deletion and disconnect share two concurrent password-check slots.
+
+The site and launcher expose these bindings in account security/settings and require
+`UNLINK` plus the current password. Disconnect stops new verified rewards from that
+binding. Existing ledger entries, balance and local achievement progress stay unchanged.
+Concurrent trusted linking, award recording and disconnect serialize through account
+and binding locks. Only the trusted provider workflow can establish a binding again.
+Local achievements do not depend on these reward-provider bindings. The current service
+stores verified identities, not external OAuth access tokens; this operation removes
+the CorpaGames binding and does not sign the player out of the external game service.
+
 ### Account email delivery
 
 Set both `ACCOUNT_EMAIL_API_KEY` (a Resend API key) and `ACCOUNT_EMAIL_FROM` (a

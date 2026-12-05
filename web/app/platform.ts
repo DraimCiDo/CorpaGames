@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { cookies, headers } from 'next/headers';
 
 export const sessionCookie = process.env.NODE_ENV === 'production' ? '__Host-corpagames' : 'corpagames';
+export const providerPattern = /^[a-z][a-z0-9_-]{0,31}$/;
 export const profileIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const tokenPattern = /^cg_[A-Za-z0-9_-]{43}$/;
 

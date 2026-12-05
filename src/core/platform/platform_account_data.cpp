@@ -1,6 +1,8 @@
 #include "platform_account.h"
 
 #include <QJsonDocument>
+#include <QJsonArray>
+#include <QRegularExpression>
 #include <QNetworkReply>
 #include <QSaveFile>
 #include <QSharedPointer>
@@ -120,17 +122,23 @@ void PlatformAccount::exportAccount(const QUrl& destination)
 
 void PlatformAccount::deleteAccount(const QString& profileId, const QString& password)
 {
+    requestAccountChange(profileId, password, QStringLiteral("/v1/me"), {}, true);
+}
+
+void PlatformAccount::unlinkProvider(const QString& profileId, const QString& provider, const QString& subject, const QString& password)
+{
+    static const QRegularExpression providerFormat(QStringLiteral("\\A[a-z][a-z0-9_-]{0,31}\\z"));
+    if (!providerFormat.match(provider).hasMatch() || subject.isEmpty() || subject.size() > 255)
+        return;
+    requestAccountChange(profileId, password, QStringLiteral("/v1/me/providers/") + provider, {{"subject", subject}}, false);
+}
+
+void PlatformAccount::refreshProviders()
+{
     if (!signedIn() || busy() || securityBusy())
         return;
-    m_securityNotice.clear();
     m_securityError.clear();
-    if (profileId != m_profileId) {
-        m_securityError = tr("The account changed. Open the deletion confirmation again.");
-        emit securityChanged();
-        return;
-    }
-    auto* reply = m_network.sendCustomRequest(apiRequest(QStringLiteral("/v1/me")), "DELETE",
-        QJsonDocument(QJsonObject{{"profileId", profileId}, {"password", password}}).toJson(QJsonDocument::Compact));
+    auto* reply = m_network.get(apiRequest(QStringLiteral("/v1/me/providers"), false));
     m_dataRequest = reply;
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {
         reply->deleteLater();
@@ -138,20 +146,64 @@ void PlatformAccount::deleteAccount(const QString& profileId, const QString& pas
             return;
         m_dataRequest.clear();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401) {
+            reset(tr("The CorpaGames session expired. Sign in again."));
+            return;
+        }
+        if (status == 200 && reply->error() == QNetworkReply::NoError && reply->bytesAvailable() <= 1024 * 1024) {
+            const auto response = QJsonDocument::fromJson(reply->readAll()).object();
+            if (response.value("providers").isArray()) {
+                m_providers = response.value("providers").toArray().toVariantList();
+                emit providersChanged();
+            } else m_securityError = tr("Could not load verified accounts. Try again.");
+        } else m_securityError = tr("Could not load verified accounts. Try again.");
+        emit securityChanged();
+    });
+    emit securityChanged();
+}
+
+void PlatformAccount::requestAccountChange(const QString& profileId, const QString& password, const QString& path,
+                                         QJsonObject details, bool deleting)
+{
+    if (!signedIn() || busy() || securityBusy())
+        return;
+    m_securityNotice.clear();
+    m_securityError.clear();
+    if (profileId != m_profileId) {
+        m_securityError = tr("The account changed. Open the confirmation again.");
+        emit securityChanged();
+        return;
+    }
+    details.insert(QStringLiteral("profileId"), profileId);
+    details.insert(QStringLiteral("password"), password);
+    auto* reply = m_network.sendCustomRequest(apiRequest(path), "DELETE", QJsonDocument(details).toJson(QJsonDocument::Compact));
+    m_dataRequest = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, deleting]() {
+        reply->deleteLater();
+        if (m_dataRequest != reply)
+            return;
+        m_dataRequest.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status == 204 && reply->error() == QNetworkReply::NoError) {
-            reset();
-            m_securityNotice = tr("Account deleted. Local game installations were preserved.");
+            if (deleting) {
+                reset();
+                m_securityNotice = tr("Account deleted. Local game installations were preserved.");
+            } else {
+                m_securityNotice = tr("Verified account disconnected. Existing points were preserved.");
+                refreshProviders();
+                emit providerUnlinked();
+            }
         } else if (status == 401) {
             reset(tr("The CorpaGames session expired. Sign in again."));
             return;
         } else if (status == 403) {
-            m_securityError = tr("The password is incorrect. The account was preserved.");
+            m_securityError = tr("The password is incorrect. No account data was changed.");
         } else if (status == 409) {
             m_securityError = tr("Could not confirm this account. Sign in with its CorpaGames password.");
         } else if (status == 429) {
             m_securityError = tr("Too many account requests. Wait before trying again.");
         } else {
-            m_securityError = tr("Could not delete the account. Check its status before trying again.");
+            m_securityError = tr("Could not confirm the account change. Refresh its data before trying again.");
         }
         emit securityChanged();
     });

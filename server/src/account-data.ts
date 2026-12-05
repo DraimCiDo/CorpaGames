@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { timingSafeEqual } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { derivePassword, nativeSessionHash } from './native-auth.js';
 
 // Explicit column lists keep authentication secrets and future internal fields
@@ -82,7 +82,9 @@ export function exportAccountData(pool: Pool, profileId: string) {
   })());
 }
 
-export async function deleteNativeAccount(pool: Pool, header: string | undefined, profileId: string, password: string) {
+async function withNativePassword<T>(pool: Pool, header: string | undefined, profileId: string, password: string,
+  operation: (client: PoolClient, accountId: string) => Promise<T>, options: { lockLobbies?: boolean } = {},
+) {
   const hash = nativeSessionHash(header);
   if (!hash) return { status: 'unsupported_identity' } as const;
   const { rows: [credential] } = await pool.query<{ id: string; profile_id: string; password_salt: Buffer; password_hash: Buffer }>(`
@@ -99,7 +101,7 @@ export async function deleteNativeAccount(pool: Pool, header: string | undefined
     // Lobby admission locks the room before accounts. Take this rare deletion
     // lock before the account to avoid a cascade/admission lock-order inversion.
     // Ordinary room reads remain available while this short transaction runs.
-    await client.query('LOCK TABLE game_lobbies IN EXCLUSIVE MODE');
+    if (options.lockLobbies) await client.query('LOCK TABLE game_lobbies IN EXCLUSIVE MODE');
     await client.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [credential.id]);
     const current = await client.query<{ password_hash: Buffer }>(`SELECT password_hash FROM account_credentials
       JOIN account_sessions USING (account_id) WHERE account_id = $1 AND token_hash = $2 AND expires_at > clock_timestamp()`,
@@ -108,14 +110,38 @@ export async function deleteNativeAccount(pool: Pool, header: string | undefined
     if (!timingSafeEqual(key, current.rows[0].password_hash)) {
       await client.query('COMMIT'); return { status: 'invalid_password' } as const;
     }
+    const value = await operation(client, credential.id);
+    await client.query('COMMIT');
+    return { status: 'confirmed', value } as const;
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+}
+
+export async function deleteNativeAccount(pool: Pool, header: string | undefined, profileId: string, password: string) {
+  const result = await withNativePassword(pool, header, profileId, password, async (client, accountId) => {
     const { rows: affected } = await client.query<{ profile_id: string }>(`
       SELECT profile_id FROM game_lobby_members WHERE lobby_id IN (
         SELECT lobby_id FROM game_lobby_members WHERE profile_id = $1
       ) UNION SELECT CASE WHEN low_profile_id = $1 THEN high_profile_id ELSE low_profile_id END
         FROM account_relationships WHERE $1 IN (low_profile_id, high_profile_id)`, [profileId]);
-    await client.query('DELETE FROM accounts WHERE id = $1', [credential.id]);
-    await client.query('COMMIT');
-    return { status: 'deleted', affected: affected.map(row => row.profile_id) } as const;
-  } catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
+    await client.query('DELETE FROM accounts WHERE id = $1', [accountId]);
+    return affected.map(row => row.profile_id);
+  }, { lockLobbies: true });
+  return result.status === 'confirmed' ? { status: 'deleted', affected: result.value } as const : result;
+}
+
+export async function listAccountProviders(pool: Pool, profileId: string) {
+  const { rows } = await pool.query(`SELECT provider, linked.subject, linked_at AS "linkedAt"
+    FROM wallet_verified_accounts AS linked JOIN accounts ON accounts.id = linked.account_id
+    WHERE profile_id = $1 ORDER BY provider, linked.subject`, [profileId]);
+  return { providers: rows };
+}
+
+export async function unlinkNativeProvider(pool: Pool, header: string | undefined, profileId: string, password: string,
+  provider: string, subject: string) {
+  const result = await withNativePassword(pool, header, profileId, password, async (client, accountId) => {
+    await client.query('DELETE FROM wallet_verified_accounts WHERE account_id = $1 AND provider = $2 AND subject = $3',
+      [accountId, provider, subject]);
+  });
+  return result.status === 'confirmed' ? { status: 'unlinked' } as const : result;
 }

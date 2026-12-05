@@ -92,6 +92,7 @@ private slots:
     void confirmsEmailAndRecoversPassword();
     void preservesTheDestinationForIncompleteAccountExports();
     void exportsAndDeletesAccountOnLivePlatform();
+    void disconnectsVerifiedProvidersAndClearsTheirPrivateState();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -892,6 +893,61 @@ void PlatformAccountTest::exportsAndDeletesAccountOnLivePlatform()
     account.signIn(email, password);
     QTRY_VERIFY(!account.busy());
     QVERIFY(!account.signedIn());
+}
+
+void PlatformAccountTest::disconnectsVerifiedProvidersAndClearsTheirPrivateState()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto profile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto subject = QStringLiteral("private:player/path?edition=1");
+    bool linked = true;
+    int changes = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray&, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", QJsonDocument(QJsonObject{{"accessToken", "cg_" + QString(43, u'x')}, {"expiresIn", 120},
+                {"profile", QJsonObject{{"profileId", profile}, {"visibility", "public"}}}}).toJson()};
+        if (line.startsWith("GET /v1/me/providers "))
+            return {"200 OK", QJsonDocument(QJsonObject{{"providers", linked ? QJsonArray{QJsonObject{
+                {"provider", "fixture"}, {"subject", subject}, {"linkedAt", "2026-01-01T00:00:00Z"}}} : QJsonArray{}}}).toJson()};
+        if (line.startsWith("DELETE /v1/me/providers/fixture ")) {
+            ++changes;
+            const auto draft = QJsonDocument::fromJson(body).object();
+            if (draft.value("password").toString() != QLatin1String("a-test-password"))
+                return {"403 Forbidden", R"({"status":"invalid_password"})"};
+            if (draft.value("profileId").toString() != profile || draft.value("subject").toString() != subject)
+                return {"409 Conflict", R"({"status":"account_changed"})"};
+            linked = false;
+            return {"204 No Content", {}};
+        }
+        return {"204 No Content", {}};
+    });
+    PlatformAccount account(QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort())));
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    account.refreshProviders();
+    QTRY_COMPARE(account.providers().size(), 1);
+    QTRY_VERIFY(!account.securityBusy());
+    account.signOut();
+    QVERIFY(account.providers().isEmpty());
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    account.refreshProviders();
+    QTRY_COMPARE(account.providers().size(), 1);
+    QTRY_VERIFY(!account.securityBusy());
+    account.unlinkProvider(QUuid::createUuid().toString(QUuid::WithoutBraces), "fixture", subject, "a-test-password");
+    QCOMPARE(changes, 0);
+    QVERIFY(account.signedIn());
+    account.unlinkProvider(profile, "fixture", subject, "a-wrong-password");
+    QTRY_VERIFY(!account.securityBusy());
+    QCOMPARE(account.providers().size(), 1);
+    QVERIFY(!account.securityError().isEmpty());
+    QSignalSpy disconnected(&account, &PlatformAccount::providerUnlinked);
+    account.unlinkProvider(profile, "fixture", subject, "a-test-password");
+    QTRY_COMPARE(disconnected.size(), 1);
+    QTRY_VERIFY(account.providers().isEmpty() && !account.securityBusy());
+    QVERIFY(account.signedIn() && account.securityError().isEmpty());
+    QVERIFY(account.securityNotice().contains("Existing points were preserved"));
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

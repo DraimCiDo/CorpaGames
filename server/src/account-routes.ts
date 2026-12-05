@@ -5,7 +5,7 @@ import type { ProfilePatch } from './accounts.js';
 import type { AccountAuthenticator, AccountIdentity } from './oidc.js';
 import { playTimeIntervalSchema, playTimeSummarySchema, readPlayTime, recordPlayTime } from './play-time.js';
 import type { PlayTimeInterval } from './play-time.js';
-import { deleteNativeAccount, exportAccountData } from './account-data.js';
+import { deleteNativeAccount, exportAccountData, listAccountProviders, unlinkNativeProvider } from './account-data.js';
 import { nativeSessionHash } from './native-auth.js';
 import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibility } from './profile-activity.js';
 import type { ActivityVisibility } from './profile-activity.js';
@@ -116,7 +116,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
         .header('x-content-type-options', 'nosniff').send(stream);
     }));
 
-  let deletions = 0;
+  let accountChanges = 0;
   app.delete<{ Body: { profileId: string; password: string } }>('/v1/me', {
     bodyLimit: 3072,
     config: { rateLimit: { max: 6, timeWindow: '1 hour' } },
@@ -125,8 +125,8 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       properties: { profileId: uuid, password: { type: 'string', minLength: 12, maxLength: 128 } },
     } },
   }, (request, reply) => ownProfile(request, reply, async () => {
-    if (deletions >= 2) return reply.header('retry-after', '5').code(429).send({ status: 'retry_later' });
-    ++deletions;
+    if (accountChanges >= 2) return reply.header('retry-after', '5').code(429).send({ status: 'retry_later' });
+    ++accountChanges;
     try {
       const result = await deleteNativeAccount(pool, request.headers.authorization,
         request.body.profileId.toLowerCase(), request.body.password);
@@ -137,8 +137,37 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       notifyChat(...result.affected);
       notifyLobbies(...result.affected);
       return reply.code(204).send();
-    } finally { --deletions; }
+    } finally { --accountChanges; }
   }));
+
+  app.get('/v1/me/providers', { schema: { security: ownProfileResponse.security } }, (request, reply) =>
+    ownProfile(request, reply, async identity => {
+      const owner = await readAccount(pool, identity);
+      return owner ? listAccountProviders(pool, owner.profileId) : null;
+    }));
+  app.delete<{ Params: { provider: string }; Body: { profileId: string; password: string; subject: string } }>(
+    '/v1/me/providers/:provider', {
+      bodyLimit: 3072, config: { rateLimit: { max: 6, timeWindow: '1 hour' } },
+      schema: { security: ownProfileResponse.security,
+        params: { type: 'object', required: ['provider'], properties: {
+          provider: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,31}$' },
+        } }, body: { type: 'object', additionalProperties: false, required: ['profileId', 'password', 'subject'],
+          properties: { profileId: uuid, password: { type: 'string', minLength: 12, maxLength: 128 },
+            subject: { type: 'string', minLength: 1, maxLength: 255 } },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async () => {
+      if (accountChanges >= 2) return reply.header('retry-after', '5').code(429).send({ status: 'retry_later' });
+      ++accountChanges;
+      try {
+        const result = await unlinkNativeProvider(pool, request.headers.authorization, request.body.profileId.toLowerCase(),
+          request.body.password, request.params.provider, request.body.subject);
+        if (result.status === 'unauthenticated') return reply.code(401).send({ status: result.status });
+        if (result.status === 'invalid_password') return reply.code(403).send({ status: result.status });
+        if (result.status !== 'unlinked') return reply.code(409).send({ status: result.status });
+        return reply.code(204).send();
+      } finally { --accountChanges; }
+    }));
 
   app.get<{ Querystring: { before?: string } }>('/v1/me/wallet', {
     schema: {

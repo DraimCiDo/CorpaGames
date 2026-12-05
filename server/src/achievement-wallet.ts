@@ -45,8 +45,9 @@ export async function registerWalletAchievement(pool: Pool, mapping: Achievement
 
 export async function linkVerifiedWalletAccount(pool: Pool, profileId: string, provider: string, subject: string) {
   const { rowCount } = await pool.query(`
+    WITH owner AS MATERIALIZED (SELECT id FROM accounts WHERE profile_id = $1 FOR KEY SHARE)
     INSERT INTO wallet_verified_accounts (provider, subject, account_id)
-    SELECT $2, $3, id FROM accounts WHERE profile_id = $1
+    SELECT $2, $3, id FROM owner
     ON CONFLICT (provider, subject) DO UPDATE SET account_id = EXCLUDED.account_id
       WHERE wallet_verified_accounts.account_id = EXCLUDED.account_id
   `, [profileId, provider, subject]);
@@ -56,14 +57,18 @@ export async function linkVerifiedWalletAccount(pool: Pool, profileId: string, p
 export async function recordVerifiedUnlock(pool: Pool, unlock: VerifiedUnlock) {
   const delta = achievementPoints(unlock.rarityPercent);
   const { rows: [result] } = await pool.query<{ eligible: boolean; entryId: string | null }>(`
-    WITH eligible AS (
+    WITH owner AS MATERIALIZED (
+      SELECT owner.id FROM accounts AS owner JOIN wallet_verified_accounts AS linked ON linked.account_id = owner.id
+      WHERE linked.provider = $1 AND linked.subject = $2 FOR KEY SHARE OF owner
+    ), eligible AS MATERIALIZED (
       SELECT account.account_id, reference.achievement_id
-      FROM wallet_verified_accounts AS account
+      FROM wallet_verified_accounts AS account JOIN owner ON owner.id = account.account_id
       JOIN wallet_achievement_references AS reference ON reference.provider = account.provider
       WHERE account.provider = $1 AND account.subject = $2
         AND reference.external_game_id = $3 AND reference.external_achievement_id = $4
         AND account.linked_at <= $6::timestamptz
         AND $6::timestamptz <= statement_timestamp()
+      FOR KEY SHARE OF account
     ), award AS (
       INSERT INTO wallet_ledger
         (account_id, achievement_id, delta, provider, evidence_id, unlocked_at, rarity_percent, policy_version)

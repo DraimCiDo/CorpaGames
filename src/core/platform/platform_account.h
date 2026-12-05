@@ -30,6 +30,7 @@ class PlatformAccount final : public QObject
     Q_PROPERTY(bool publicProfile READ publicProfile NOTIFY stateChanged)
     Q_PROPERTY(QUrl publicProfileUrl READ publicProfileUrl NOTIFY stateChanged)
     Q_PROPERTY(QString error READ error NOTIFY stateChanged)
+    Q_PROPERTY(QVariantList providers READ providers NOTIFY providersChanged)
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
     Q_PROPERTY(bool devicesBusy READ devicesBusy NOTIFY devicesChanged)
     Q_PROPERTY(QString devicesError READ devicesError NOTIFY devicesChanged)
@@ -55,6 +56,7 @@ public:
     QUrl publicProfileUrl() const;
     QString error() const { return m_error; }
     QVariantList devices() const { return m_devices; }
+    QVariantList providers() const { return m_providers; }
     bool devicesBusy() const { return bool(m_deviceRequest); }
     QString devicesError() const { return m_devicesError; }
     bool emailVerified() const { return m_emailVerified; }
@@ -66,6 +68,8 @@ public:
     Q_INVOKABLE void registerAccount(const QString& email, const QString& password, const QString& displayName);
     Q_INVOKABLE void signOut();
     Q_INVOKABLE void refreshDevices();
+    Q_INVOKABLE void refreshProviders();
+    Q_INVOKABLE void unlinkProvider(const QString& profileId, const QString& provider, const QString& subject, const QString& password);
     Q_INVOKABLE void exportAccount(const QUrl& destination);
     Q_INVOKABLE void deleteAccount(const QString& profileId, const QString& password);
     Q_INVOKABLE void refreshEmailStatus();
@@ -82,6 +86,8 @@ signals:
     void stateChanged();
     void devicesChanged();
     void securityChanged();
+    void providersChanged();
+    void providerUnlinked();
     void playTimeIdentityNeeded(const QString& gameId);
     void presenceGameIdentityNeeded();
 
@@ -98,6 +104,8 @@ private:
     void uploadPlayTime();
     void publishPresence();
     void reset(const QString& failure = {});
+    void requestAccountChange(const QString& profileId, const QString& password, const QString& path,
+                              QJsonObject details, bool deleting);
     enum class EmailOperation { Status, RequestVerify, ConfirmVerify, RequestReset, ResetPassword };
     void emailRequest(EmailOperation operation, const QJsonObject& body = {});
     void requestDevices(const QByteArray& method, const QString& path, const QString& revokeId = {});
@@ -117,6 +125,7 @@ private:
     QPointer<QNetworkReply> m_request;
     QPointer<QNetworkReply> m_deviceRequest;
     QVariantList m_devices;
+    QVariantList m_providers;
     QString m_devicesError;
     QPointer<QNetworkReply> m_securityRequest;
     QPointer<QNetworkReply> m_dataRequest;

@@ -2,7 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { authenticationHeaders, platform, profileIdPattern, sessionCookie, sessionToken, validSession } from './platform';
+import { authenticationHeaders, platform, profileIdPattern, providerPattern, sessionCookie, sessionToken, validSession } from './platform';
 
 async function openSession(form: FormData, registration: boolean) {
   const route = registration ? '/register' : '/login';
@@ -157,4 +157,23 @@ export async function deleteAccount(form: FormData) {
     redirect('/login');
   }
   redirect(`/account?security=${response.status === 403 ? 'password' : response.status === 409 ? 'identity' : response.status === 429 ? 'limit' : 'service'}`);
+}
+
+export async function unlinkAccountProvider(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const profileId = String(form.get('profileId') ?? '');
+  const provider = String(form.get('provider') ?? '');
+  const subject = String(form.get('subject') ?? '');
+  const password = String(form.get('password') ?? '');
+  if (!profileIdPattern.test(profileId) || !providerPattern.test(provider) || !subject || subject.length > 255
+      || password.length < 12 || password.length > 128 || form.get('confirmation') !== 'UNLINK')
+    redirect('/account?security=input');
+  const headers = await authenticationHeaders();
+  headers.set('authorization', `Bearer ${token}`);
+  const response = await platform('/v1/me/providers/' + provider, {
+    method: 'DELETE', headers, body: JSON.stringify({ profileId, password, subject }),
+  });
+  if (response.status === 401) redirect('/login');
+  redirect(`/account?security=${response.status === 204 ? 'provider-disconnected' : response.status === 403 ? 'password' : response.status === 409 ? 'identity' : response.status === 429 ? 'limit' : 'service'}`);
 }

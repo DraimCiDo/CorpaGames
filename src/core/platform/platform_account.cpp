@@ -506,6 +506,8 @@ void PlatformAccount::reset(const QString& failure)
     if (deviceRequest)
         deviceRequest->abort();
     m_devices.clear();
+    m_providers.clear();
+    emit providersChanged();
     m_devicesError.clear();
     emit devicesChanged();
     m_accessToken.clear();

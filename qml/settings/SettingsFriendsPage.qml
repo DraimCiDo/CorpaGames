@@ -26,6 +26,7 @@ Flickable {
         root.recovering = false
         if (deleteAccountDialog) deleteAccountDialog.close()
         if (exportAccountDialog) exportAccountDialog.close()
+        if (settingsOwner.length) Qt.callLater(() => root.account.refreshProviders())
     }
 
     function saveIdentity() {
@@ -55,6 +56,11 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
 
+    Connections {
+        target: root.account
+        function onProviderUnlinked() { deleteAccountDialog.close() }
+    }
+
     NativeDialogs.FileDialog {
         id: exportAccountDialog
         title: qsTr("Export account data")
@@ -67,8 +73,9 @@ Flickable {
     MD.Dialog {
         id: deleteAccountDialog
         property string confirmedProfile: ""
+        property var providerTarget: null
         width: Math.min(520, root.width - 40)
-        title: qsTr("Delete CorpaGames account")
+        title: providerTarget ? qsTr("Disconnect verified account") : qsTr("Delete CorpaGames account")
         modal: true
         closePolicy: root.account.securityBusy ? QQC.Popup.NoAutoClose : QQC.Popup.CloseOnEscape
         onOpened: {
@@ -87,8 +94,12 @@ Flickable {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 wrapMode: Text.WrapAnywhere
-                text: qsTr("Permanently delete profile %1, its messages, achievements and cloud saves. All devices will be signed out. Local game installations stay on this computer. Export your data first if you need a copy.")
-                    .arg(deleteAccountDialog.confirmedProfile)
+                text: deleteAccountDialog.providerTarget
+                    ? qsTr("Disconnect %1 account %2 from profile %3. New rewards from this provider will stop. Existing points and local achievements stay available.")
+                        .arg(deleteAccountDialog.providerTarget.provider).arg(deleteAccountDialog.providerTarget.subject)
+                        .arg(deleteAccountDialog.confirmedProfile)
+                    : qsTr("Permanently delete profile %1, its messages, achievements and cloud saves. All devices will be signed out. Local game installations stay on this computer. Export your data first if you need a copy.")
+                        .arg(deleteAccountDialog.confirmedProfile)
             }
             MD.Label {
                 Layout.fillWidth: true
@@ -109,7 +120,7 @@ Flickable {
             AppTextField {
                 id: deletionConfirmation
                 Layout.fillWidth: true
-                placeholderText: qsTr("Type DELETE to confirm")
+                placeholderText: deleteAccountDialog.providerTarget ? qsTr("Type UNLINK to confirm") : qsTr("Type DELETE to confirm")
                 maximumLength: 6
                 inputMethodHints: Qt.ImhNoPredictiveText
             }
@@ -121,10 +132,14 @@ Flickable {
                 onClicked: deleteAccountDialog.close()
             }
             MD.Button {
-                text: qsTr("Permanently delete account")
-                enabled: !root.account.securityBusy && deletionConfirmation.text === "DELETE" && deletionPassword.text.length >= 12
+                text: deleteAccountDialog.providerTarget ? qsTr("Disconnect account") : qsTr("Permanently delete account")
+                enabled: !root.account.securityBusy && deletionConfirmation.text === (deleteAccountDialog.providerTarget ? "UNLINK" : "DELETE") && deletionPassword.text.length >= 12
                 onClicked: {
-                    root.account.deleteAccount(deleteAccountDialog.confirmedProfile, deletionPassword.text)
+                    const provider = deleteAccountDialog.providerTarget
+                    if (provider)
+                        root.account.unlinkProvider(deleteAccountDialog.confirmedProfile, provider.provider, provider.subject, deletionPassword.text)
+                    else
+                        root.account.deleteAccount(deleteAccountDialog.confirmedProfile, deletionPassword.text)
                     deletionPassword.clear()
                 }
             }
@@ -188,6 +203,41 @@ Flickable {
 
             SettingsRow {
                 visible: !!root.account && root.account.signedIn
+                title: qsTr("Verified game accounts")
+                subtitle: qsTr("Manage accounts verified for rewards. Disconnecting preserves existing points.")
+                below: ColumnLayout {
+                    Layout.fillWidth: true
+                    MD.Button {
+                        text: qsTr("Refresh verified accounts")
+                        enabled: !!root.account && !root.account.securityBusy
+                        onClicked: root.account.refreshProviders()
+                    }
+                    Repeater {
+                        model: root.account ? root.account.providers : []
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            MD.Label {
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                text: modelData.provider + " · " + modelData.subject
+                            }
+                            MD.Button {
+                                text: qsTr("Disconnect")
+                                enabled: !!root.account && !root.account.securityBusy
+                                onClicked: {
+                                    deleteAccountDialog.providerTarget = modelData
+                                    deleteAccountDialog.open()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsRow {
+                visible: !!root.account && root.account.signedIn
                 title: qsTr("Account data")
                 subtitle: root.account ? root.account.securityError || root.account.securityNotice : ""
                 below: Flow {
@@ -202,7 +252,7 @@ Flickable {
                         text: qsTr("Delete account")
                         enabled: !!root.account && !root.account.securityBusy
                         mdState.type: MD.Enum.BtText
-                        onClicked: deleteAccountDialog.open()
+                        onClicked: { deleteAccountDialog.providerTarget = null; deleteAccountDialog.open() }
                     }
                 }
             }
