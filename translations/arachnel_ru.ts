@@ -2993,6 +2993,10 @@
         <source>Could not recover the local save folder</source>
         <translation>Не удалось восстановить локальную папку сохранений</translation>
     </message>
+    <message>
+        <source>Wait for the cloud save operation to finish</source>
+        <translation>Дождитесь завершения операции с облачными сохранениями</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>
@@ -6876,6 +6880,18 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Cloud saves restored. The previous folder was kept as a local backup.</source>
         <translation>Сохранения восстановлены. Прежняя папка оставлена как локальная копия.</translation>
+    </message>
+    <message>
+        <source>Automatic backup needs your attention. Review the cloud versions before continuing.</source>
+        <translation>Автоматическое копирование приостановлено. Проверьте облачные версии перед продолжением.</translation>
+    </message>
+    <message>
+        <source>A backup is waiting. It will upload after the game closes and a connection is available.</source>
+        <translation>Копия ожидает отправки. Она загрузится после закрытия игры, когда появится соединение.</translation>
+    </message>
+    <message>
+        <source>Saves upload automatically after the game closes.</source>
+        <translation>Сохранения автоматически загружаются после закрытия игры.</translation>
     </message>
 </context>
 <context>

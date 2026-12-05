@@ -631,6 +631,19 @@ void CoreController::initializeServices()
                 emit launchOptionSelectionRequested(gameId, list);
             });
     m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
+    auto* saveRetry = new QTimer(this);
+    saveRetry->setInterval(60000);
+    connect(saveRetry, &QTimer::timeout, this, &CoreController::retryCloudSaveUploads);
+    saveRetry->start();
+    connect(m_platformAccount, &PlatformAccount::stateChanged, this, [this]() {
+        QTimer::singleShot(0, this, &CoreController::retryCloudSaveUploads);
+    });
+    connect(m_launchController, &LaunchController::confirmedPlayGameChanged, this, [this]() {
+        rememberCloudSaveSession(m_launchController->confirmedPlayGameId());
+    });
+    connect(m_launchController, &LaunchController::launchSessionEnded, this, [this]() {
+        QTimer::singleShot(2000, this, &CoreController::retryCloudSaveUploads);
+    });
     m_steamAchievements->setAccountRequests(
         [this](const QString& path, bool json) { return m_platformAccount->apiRequest(path, json); },
         [this]() { return m_platformAccount->m_accessToken; });

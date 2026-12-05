@@ -148,6 +148,15 @@ DetailsSection {
 
     MD.Label {
         Layout.fillWidth: true
+        visible: !!root.save.enabled && Core.account.signedIn
+        wrapMode: Text.WordWrap
+        text: root.save.paused ? qsTr("Automatic backup needs your attention. Review the cloud versions before continuing.")
+            : root.save.pending ? qsTr("A backup is waiting. It will upload after the game closes and a connection is available.")
+            : qsTr("Saves upload automatically after the game closes.")
+    }
+
+    MD.Label {
+        Layout.fillWidth: true
         visible: Core.account.signedIn && text.length > 0
         wrapMode: Text.WordWrap
         text: {

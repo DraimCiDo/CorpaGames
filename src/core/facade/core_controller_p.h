@@ -5,6 +5,8 @@
     void initializeServices();
     ConfiguredCloudSave configuredCloudSave(const QString& gameId) const;
     bool prepareCloudSaveLaunch(const QString& gameId);
+    void retryCloudSaveUploads();
+    void rememberCloudSaveSession(const QString& gameId);
 
     QString sourceWebsiteFor(const QString&) const;
     void applyMetadataToEntry(CatalogEntry&, const GameMetadata&) const;
