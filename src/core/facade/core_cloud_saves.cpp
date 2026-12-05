@@ -289,9 +289,21 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
         }
 
         const auto route = cloudSaveRoute(selection.profile) + QStringLiteral("/versions/") + id;
+        const auto manifestRevision = settings.value(QStringLiteral("deltaRevision")).toString();
+        const bool canReuse = (!base.isEmpty() && manifestRevision == base) || (repeat && manifestRevision == id);
+        const auto baseManifest = canReuse
+            ? QJsonDocument::fromJson(settings.value(QStringLiteral("deltaManifest")).toByteArray()).array() : QJsonArray();
+        const auto uploadFiles = cloudSaveUploadFiles(snapshot.files, baseManifest);
+        QJsonArray manifest;
+        for (const auto& entry : snapshot.files) {
+            auto file = entry.toObject();
+            file.remove(QStringLiteral("data"));
+            manifest.append(file);
+        }
+        const auto savedManifest = QJsonDocument(manifest).toJson(QJsonDocument::Compact);
         const QJsonObject body{{QStringLiteral("generation"), nullableId(generation)},
                                {QStringLiteral("baseRevision"), nullableId(base)},
-                               {QStringLiteral("device"), device}, {QStringLiteral("files"), snapshot.files}};
+                               {QStringLiteral("device"), device}, {QStringLiteral("files"), uploadFiles}};
         auto request = m_platformAccount->apiRequest(route);
         request.setTransferTimeout(30000);
         auto* reply = m_platformAccount->m_network.put(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
@@ -301,7 +313,7 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
                 emit cloudSaveTransferProgress(gameId, sent, total);
         });
         emit cloudSaveChanged(gameId, QStringLiteral("uploading"));
-        connect(reply, &QNetworkReply::finished, this, [reply, selection, id, generation, base, contentHash, afterReset, repeat, complete]() {
+        connect(reply, &QNetworkReply::finished, this, [reply, selection, id, generation, base, contentHash, savedManifest, afterReset, repeat, complete]() {
             reply->deleteLater();
             const auto code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const auto response = QJsonDocument::fromJson(reply->readAll()).object();
@@ -312,9 +324,11 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
             if ((code == 200 && status == QLatin1String("published") && revision == id)
                 || (code == 409 && status == QLatin1String("conflict_saved") && revision == id)) {
                 settings.setValue(QStringLiteral("generation"), generation);
-                if (code == 200)
+                if (code == 200) {
                     settings.setValue(QStringLiteral("baseRevision"), id);
-                else if (afterReset)
+                    settings.setValue(QStringLiteral("deltaRevision"), id);
+                    settings.setValue(QStringLiteral("deltaManifest"), savedManifest);
+                } else if (afterReset)
                     settings.remove(QStringLiteral("baseRevision"));
                 settings.setValue(QStringLiteral("lastContentHash"), contentHash);
                 settings.setValue(QStringLiteral("lastRevisionId"), id);
@@ -339,6 +353,10 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
                 settings.remove(QStringLiteral("pendingFingerprint"));
                 complete(status);
                 return;
+            }
+            if (code == 409 && status == QLatin1String("base_not_found")) {
+                settings.remove(QStringLiteral("deltaRevision"));
+                settings.remove(QStringLiteral("deltaManifest"));
             }
             complete(code == 413 ? QStringLiteral("limit") : QStringLiteral("unavailable"));
         });

@@ -45,7 +45,12 @@ test('cloud saves retain conflicts, restore versions and isolate accounts on Pos
   const staged = new Set();
   const removed = new Set();
   let failUpload = false;
+  let corruptRead = false;
   const store = {
+    async read(id) {
+      const bytes = external ? await external.read(id) : memory.get(id);
+      return corruptRead ? Buffer.alloc(bytes.length, 88) : bytes;
+    },
     async put(id, bytes) {
       staged.add(id);
       if (external) await external.put(id, bytes);
@@ -186,6 +191,40 @@ test('cloud saves retain conflicts, restore versions and isolate accounts on Pos
   assert.equal(replacementDetails.json().generation, generation);
   assert.equal((await request('POST', `${path}/clear`, clear, alice)).json().head, replacement);
   assert.equal((await history()).head, replacement);
+  const deltaPath = `/v1/me/saves/${gameId}/delta-test`;
+  const deltaVersion = id => `${deltaPath}/versions/${id}`;
+  const baseId = randomUUID();
+  const originalFiles = [file('slot/a.dat', 'keep'), file('slot/b.dat', 'before')];
+  const baseUpload = { ...root, files: originalFiles };
+  assert.equal((await request('PUT', deltaVersion(baseId), baseUpload, alice)).statusCode, 200);
+  const { data: omitted, ...reference } = originalFiles[0];
+  const delta = { ...root, baseRevision: baseId, files: [reference, file('slot/b.dat', 'after')] };
+  const deltaId = randomUUID();
+  assert.equal((await request('PUT', deltaVersion(deltaId), delta, bob)).json().status, 'base_not_found');
+  assert.equal((await request('PUT', deltaVersion(deltaId), {
+    ...delta, files: [{ ...reference, sha256: '0'.repeat(64) }],
+  }, alice)).statusCode, 400);
+  corruptRead = true;
+  assert.equal((await request('PUT', deltaVersion(deltaId), delta, alice)).statusCode, 503);
+  assert.equal((await request('GET', deltaPath, undefined, alice)).json().head, baseId);
+  corruptRead = false;
+  const publishedDelta = await request('PUT', deltaVersion(deltaId), delta, alice);
+  assert.equal(publishedDelta.statusCode, 200, publishedDelta.body);
+  assert.equal((await request('PUT', deltaVersion(deltaId), {
+    ...delta, files: [reference, { ...delta.files[1], data: 'invalid' }],
+  }, alice)).statusCode, 400);
+  const details = (await request('GET', deltaVersion(deltaId), undefined, alice)).json();
+  const combined = external ? Buffer.from(await (await fetch(details.downloadUrl)).arrayBuffer())
+    : memory.get(new URL(details.downloadUrl).pathname.slice(1));
+  assert.deepEqual(combined, Buffer.from('keepafter'));
+  assert.equal((await request('DELETE', deltaVersion(baseId), undefined, alice)).statusCode, 200);
+  assert.equal((await request('PUT', deltaVersion(deltaId), delta, alice)).statusCode, 200);
+  assert.equal((await request('PUT', deltaVersion(randomUUID()), delta, alice)).json().status, 'base_not_found');
+  const nextDelta = { ...delta, baseRevision: deltaId, files: [reference, file('slot/b.dat', 'next')] };
+  const concurrentDeltas = await Promise.all([randomUUID(), randomUUID()].map(id =>
+    request('PUT', deltaVersion(id), nextDelta, alice)));
+  assert.deepEqual(concurrentDeltas.map(reply => reply.statusCode).sort(), [200, 409]);
+
   await pool.query('DELETE FROM accounts');
   await pool.query("UPDATE cloud_save_objects SET cleanup_after = now() WHERE cleanup_after IS NOT NULL");
   await collectCloudSaveObjects(pool, store);

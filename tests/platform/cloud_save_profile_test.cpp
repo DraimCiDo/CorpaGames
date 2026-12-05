@@ -49,6 +49,7 @@ private slots:
     void verifiesDownloadedBytesAndProfilePaths();
     void restoresUsingBackupAndPreservesUnrelatedFiles();
     void recoversAnInterruptedDirectorySwap();
+    void omitsOnlyFilesMatchingTheBaseManifest();
 };
 
 void CloudSaveProfileTest::validatesSignedSelectorAndRejectsTampering()
@@ -242,6 +243,27 @@ void CloudSaveProfileTest::recoversAnInterruptedDirectorySwap()
     QCOMPARE(backups.size(), 1);
     QCOMPARE(readFile(root.filePath(backups.first() + QStringLiteral("/previous/a.sav"))), QByteArray("original"));
     QVERIFY(checkedSaveDirectory(root.path(), QStringLiteral("unused"), true).endsWith(QStringLiteral("/unused")));
+}
+
+void CloudSaveProfileTest::omitsOnlyFilesMatchingTheBaseManifest()
+{
+    const auto unchanged = manifestEntry(QStringLiteral("a.sav"), "same");
+    const auto previous = manifestEntry(QStringLiteral("b.sav"), "old");
+    auto first = unchanged;
+    first.insert(QStringLiteral("data"), QStringLiteral("c2FtZQ=="));
+    auto second = manifestEntry(QStringLiteral("b.sav"), "changed");
+    second.insert(QStringLiteral("data"), QStringLiteral("Y2hhbmdlZA=="));
+    const QJsonArray files{first, second};
+    const auto delta = cloudSaveUploadFiles(files, {unchanged, previous});
+    QCOMPARE(delta.at(0).toObject(), unchanged);
+    QCOMPARE(delta.at(1).toObject(), second);
+    QCOMPARE(cloudSaveUploadFiles(files, {}), files);
+    auto differentSize = unchanged;
+    differentSize.insert(QStringLiteral("size"), 100);
+    QCOMPARE(cloudSaveUploadFiles({first}, {differentSize}), QJsonArray{first});
+    auto differentPath = unchanged;
+    differentPath.insert(QStringLiteral("path"), QStringLiteral("different.sav"));
+    QCOMPARE(cloudSaveUploadFiles({first}, {differentPath}), QJsonArray{first});
 }
 
 QTEST_GUILESS_MAIN(CloudSaveProfileTest)

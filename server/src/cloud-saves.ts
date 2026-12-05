@@ -124,10 +124,30 @@ async function writeVersion(client: PoolClient, owner: Owner, stream: Stream, in
     head: published ? revision.id : stream.head, revision };
 }
 
+function uploadFingerprint(input: VersionInput, manifest: SaveFile[]) {
+  return sha256(JSON.stringify(['upload', input.generation, input.baseRevision, input.device, manifest]));
+}
+
+export async function readCloudSaveReplay(pool: Pool, scope: SaveScope, input: VersionInput, manifest: SaveFile[]) {
+  const { rows: [record] } = await pool.query<StoredVersion & Stream>(`
+    SELECT v.id, v.device, v.parent_id AS parent, v.created_at AS "createdAt", v.published,
+      v.object_id AS "objectId", v.fingerprint, stream.generation, stream.head_id AS head
+    FROM cloud_save_streams AS stream
+    JOIN accounts AS account ON account.id = stream.account_id
+    JOIN cloud_save_versions AS v USING (account_id, game_id, slot)
+    WHERE account.profile_id = $1 AND (stream.game_id, stream.slot, v.id) = ($2, $3, $4)
+  `, [scope.profileId, scope.gameId, scope.slot, input.id]);
+  if (!record) return null;
+  const stream = { generation: record.generation, head: record.head };
+  if (input.generation !== stream.generation) return { status: 'generation_changed', ...stream };
+  const { generation, head, ...previous } = record;
+  return previousResult(previous, uploadFingerprint(input, manifest), stream);
+}
+
 export async function uploadCloudSave(pool: Pool, store: SaveStorage, scope: SaveScope, input: VersionInput,
   save: NonNullable<ReturnType<typeof prepareSave>>,
 ) {
-  const fingerprint = sha256(JSON.stringify(['upload', input.generation, input.baseRevision, input.device, save.manifest]));
+  const fingerprint = uploadFingerprint(input, save.manifest);
   const objectId = randomUUID();
   // Persist the cleanup record before sending bytes. A crashed publisher leaves a collectible object.
   await pool.query(`INSERT INTO cloud_save_objects (id, manifest, size_bytes) VALUES ($1, $2, $3)`,

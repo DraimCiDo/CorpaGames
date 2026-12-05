@@ -159,6 +159,15 @@ by the client never become server filesystem paths or object keys.
 | `POST /clear` | Remove the slot's versions. Send `generation`, the current head in `baseRevision`, and a fresh UUID `requestId`. |
 
 Use a unique UUID for each revision and resend the same UUID and body on retry.
+For a file unchanged since `baseRevision`, omit `data` and send its path,
+size and SHA-256. The server verifies ownership of that base, checks its object,
+and reuses bytes only for an exact match of all three fields. Changed and new
+files include their data. Each request lists the complete resulting manifest.
+Files removed from that manifest are absent from the new version.
+If the base is unavailable, the server returns `base_not_found` with HTTP 409.
+Resend the same revision ID with all file data. Successful delta replays work
+after removal of the base version. The retained object is a complete snapshot.
+
 An upload from the current base publishes atomically. An upload from a stale
 base returns HTTP 409 with `conflict_saved` and the saved revision. Both versions
 are available for a manual restore. Restore and clear check the current head,

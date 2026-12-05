@@ -191,4 +191,23 @@ SaveSnapshot captureCloudSave(const QString& directory, const QStringList& patte
     return first.files == second.files ? first : SaveSnapshot{QStringLiteral("changed"), {}};
 }
 
+QJsonArray cloudSaveUploadFiles(const QJsonArray& files, const QJsonArray& baseManifest)
+{
+    QMap<QString, QJsonObject> previous;
+    for (const auto& entry : baseManifest) {
+        const auto file = entry.toObject();
+        previous.insert(file.value(QStringLiteral("path")).toString(), file);
+    }
+    QJsonArray result;
+    for (const auto& entry : files) {
+        auto file = entry.toObject();
+        auto metadata = file;
+        metadata.remove(QStringLiteral("data"));
+        if (previous.value(metadata.value(QStringLiteral("path")).toString()) == metadata)
+            file.remove(QStringLiteral("data"));
+        result.append(file);
+    }
+    return result;
+}
+
 } // namespace arachnel::core

@@ -1,12 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { readAccount } from './accounts.js';
-import { maxSaveBytes, maxSaveFiles, maxSaveRequestBytes, prepareSave } from './cloud-save-manifest.js';
+import { maxSaveBytes, maxSaveFiles, maxSaveRequestBytes, prepareSave, validateSaveManifest } from './cloud-save-manifest.js';
 import type { SaveUploadFile } from './cloud-save-manifest.js';
+import { expandSaveDelta } from './cloud-save-delta.js';
+import type { SaveDeltaFile } from './cloud-save-delta.js';
 import { saveDownloadSeconds } from './cloud-save-storage.js';
 import type { SaveStorage } from './cloud-save-storage.js';
 import {
-  clearCloudSaves, readCloudSaveHistory, readCloudSaveVersion, removeCloudSaveVersion, restoreCloudSave, uploadCloudSave,
+  clearCloudSaves, readCloudSaveHistory, readCloudSaveReplay, readCloudSaveVersion, removeCloudSaveVersion, restoreCloudSave, uploadCloudSave,
 } from './cloud-saves.js';
 import type { SaveBase, SaveScope } from './cloud-saves.js';
 import type { AccountIdentity } from './oidc.js';
@@ -15,7 +17,7 @@ type OwnProfile = (request: FastifyRequest, reply: FastifyReply,
   operation: (identity: AccountIdentity) => Promise<unknown>) => Promise<unknown>;
 type Slot = Pick<SaveScope, 'gameId' | 'slot'>;
 type Version = Slot & { revisionId: string };
-type Upload = SaveBase & { device: string; files: SaveUploadFile[] };
+type Upload = SaveBase & { device: string; files: SaveDeltaFile[] };
 type Restore = SaveBase & { device: string; sourceRevision: string };
 type Clear = SaveBase & { requestId: string };
 
@@ -78,21 +80,35 @@ export function registerCloudSaves(app: FastifyInstance, pool: Pool, store: Save
     schema: { security, params: schema(versionParams), body: schema({
       ...base, device, files: {
         type: 'array', minItems: 1, maxItems: maxSaveFiles,
-        items: schema({
+        items: { ...schema({
           path: { type: 'string', minLength: 1, maxLength: 240 },
           size: { type: 'integer', minimum: 0, maximum: maxSaveBytes },
           sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
           data: { type: 'string' },
-        }),
+        }), required: ['path', 'size', 'sha256'] },
       },
     }) },
   }, (request, reply) => withScope(request, reply, async (scope) => {
     const label = deviceName(request.body.device);
-    const save = prepareSave(request.body.files);
+    const manifest = validateSaveManifest(request.body.files);
+    if (!label || !manifest) return reply.code(400).send({ status: 'invalid_snapshot' });
+    const input = { ...normalizedBase(request.body), id: request.params.revisionId.toLowerCase(), device: label };
+    let save;
+    if (request.body.files.some(file => file.data === undefined)) {
+      const supplied = request.body.files.filter(file => file.data !== undefined) as SaveUploadFile[];
+      if (!prepareSave(supplied)) return reply.code(400).send({ status: 'invalid_snapshot' });
+      const replay = await readCloudSaveReplay(pool, scope, input, manifest);
+      if (replay) return sendMutation(reply, replay);
+      const previous = input.baseRevision ? await readCloudSaveVersion(pool, scope, input.baseRevision) : null;
+      if (!previous) return reply.code(409).send({ status: 'base_not_found' });
+      if (previous.generation !== input.generation)
+        return reply.code(409).send({ status: 'generation_changed', generation: previous.generation });
+      save = expandSaveDelta(request.body.files, previous.manifest, await store.read(previous.objectId));
+    } else {
+      save = prepareSave(request.body.files as SaveUploadFile[]);
+    }
     if (!label || !save) return reply.code(400).send({ status: 'invalid_snapshot' });
-    return sendMutation(reply, await uploadCloudSave(pool, store, scope, {
-      ...normalizedBase(request.body), id: request.params.revisionId.toLowerCase(), device: label,
-    }, save));
+    return sendMutation(reply, await uploadCloudSave(pool, store, scope, input, save));
   }));
 
   app.put<{ Params: Version; Body: Restore }>(`${path}/restores/:revisionId`, {

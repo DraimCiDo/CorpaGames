@@ -1,11 +1,12 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { sha256 } from './cloud-save-manifest.js';
+import { maxSaveBytes, sha256 } from './cloud-save-manifest.js';
 
 export type SaveStorage = {
   put(id: string, bytes: Buffer): Promise<void>;
   download(id: string): Promise<string>;
   remove(id: string): Promise<void>;
+  read(id: string): Promise<Buffer>;
 };
 
 const objectKey = (id: string) => `corpagames/saves/${id}`;
@@ -34,6 +35,19 @@ export function configuredSaveStorage(env: NodeJS.ProcessEnv): SaveStorage | und
     : new S3Client({ ...settings, endpoint: publicEndpoint, forcePathStyle: true });
 
   return {
+    async read(id) {
+      const response = await store.send(new GetObjectCommand({ Bucket: bucket, Key: objectKey(id) }),
+        { abortSignal: AbortSignal.timeout(12_000) });
+      if (!response.Body) throw new Error('Missing cloud save object body');
+      const parts: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of response.Body as AsyncIterable<Uint8Array>) {
+        size += chunk.length;
+        if (size > maxSaveBytes) throw new Error('Cloud save object exceeds the size limit');
+        parts.push(Buffer.from(chunk));
+      }
+      return Buffer.concat(parts, size);
+    },
     async put(id, bytes) {
       await store.send(new PutObjectCommand({
         Bucket: bucket, Key: objectKey(id), Body: bytes, ContentLength: bytes.length,

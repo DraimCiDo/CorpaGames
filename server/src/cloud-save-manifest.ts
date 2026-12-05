@@ -19,13 +19,14 @@ function portablePath(path: string) {
     && !/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *$/i.test(part.split('.')[0]));
 }
 
-export function prepareSave(files: SaveUploadFile[]) {
-  const entries = new Map<string, { file: SaveFile; bytes: Buffer }>();
+export function validateSaveManifest(files: SaveFile[]) {
+  const entries = new Map<string, SaveFile>();
   const directories = new Map<string, string>();
   let total = 0;
-  for (const { path, size, sha256: expected, data } of files) {
+  for (const { path, size, sha256: expected } of files) {
     const key = path.toUpperCase();
-    if (!portablePath(path) || entries.has(key) || directories.has(key)) return null;
+    if (!portablePath(path) || entries.has(key) || directories.has(key)
+      || !Number.isInteger(size) || size < 0 || !/^[a-f0-9]{64}$/.test(expected)) return null;
     for (let split = path.indexOf('/'); split !== -1; split = path.indexOf('/', split + 1)) {
       const directory = path.slice(0, split);
       const folded = directory.toUpperCase();
@@ -33,13 +34,24 @@ export function prepareSave(files: SaveUploadFile[]) {
       if (entries.has(folded) || (existing !== undefined && existing !== directory)) return null;
       directories.set(folded, directory);
     }
-
     total += size;
-    if (total > maxSaveBytes || data.length !== Math.ceil(size / 3) * 4) return null;
+    if (total > maxSaveBytes) return null;
+    entries.set(key, { path, size, sha256: expected });
+  }
+  return [...entries.keys()].sort().map(key => entries.get(key)!);
+}
+
+export function prepareSave(files: SaveUploadFile[]) {
+  const manifest = validateSaveManifest(files);
+  if (!manifest) return null;
+  const input = new Map(files.map(file => [file.path, file.data]));
+  const parts: Buffer[] = [];
+  for (const { path, size, sha256: expected } of manifest) {
+    const data = input.get(path);
+    if (typeof data !== 'string' || data.length !== Math.ceil(size / 3) * 4) return null;
     const bytes = Buffer.from(data, 'base64');
     if (bytes.length !== size || bytes.toString('base64') !== data || sha256(bytes) !== expected) return null;
-    entries.set(key, { file: { path, size, sha256: expected }, bytes });
+    parts.push(bytes);
   }
-  const ordered = [...entries.keys()].sort().map(key => entries.get(key)!);
-  return { manifest: ordered.map(entry => entry.file), bytes: Buffer.concat(ordered.map(entry => entry.bytes), total) };
+  return { manifest, bytes: Buffer.concat(parts) };
 }

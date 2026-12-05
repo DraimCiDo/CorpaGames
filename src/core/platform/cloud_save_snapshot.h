@@ -14,6 +14,7 @@ struct SaveSnapshot {
 };
 
 bool openCloudSaveFile(QFile& file, const QString& path);
+QJsonArray cloudSaveUploadFiles(const QJsonArray& files, const QJsonArray& baseManifest);
 SaveSnapshot captureCloudSave(const QString& directory, const QStringList& patterns);
 
 } // namespace arachnel::core
