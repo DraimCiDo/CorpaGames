@@ -77,10 +77,14 @@ void PlatformLobbies::accountChanged()
 void PlatformLobbies::resetView(const QString& reference, const QString& title)
 {
     cancelRequest(m_request);
+    m_refreshPending = false;
     m_reference = reference;
     m_gameTitle = title;
     m_gameId.clear();
     m_roomId.clear();
+    m_messageRoom.clear();
+    m_messageBody.clear();
+    m_messageId.clear();
     if (!m_modes.isEmpty()) {
         m_modes.clear();
         emit modesChanged();
@@ -166,7 +170,7 @@ void PlatformLobbies::send(const QByteArray& method, const QString& path, const 
             return;
         current.clear();
         int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const auto data = reply->bytesAvailable() <= 512 * 1024 ? reply->readAll() : QByteArray();
+        const auto data = reply->bytesAvailable() <= 1024 * 1024 ? reply->readAll() : QByteArray();
         if ((status >= 200 && status < 300 && reply->error() != QNetworkReply::NoError)
             || (status == 200 && data.isEmpty()))
             status = 0;
@@ -175,6 +179,8 @@ void PlatformLobbies::send(const QByteArray& method, const QString& path, const 
             m_error.clear();
         }
         done(status, QJsonDocument::fromJson(data).object());
+        if (lane == RequestLane::View && m_refreshPending && !busy())
+            QTimer::singleShot(0, this, &PlatformLobbies::refresh);
         if (lane == RequestLane::View)
             emit changed();
     });
@@ -186,7 +192,13 @@ void PlatformLobbies::reportError(int status, const QJsonObject& response)
 {
     const auto reason = response.value("status").toString();
     m_networkError = status == 0 || status >= 500;
-    if (reason == QLatin1String("lobby_full"))
+    if (reason == QLatin1String("rate_limited"))
+        m_error = tr("Too many messages. Wait a minute before sending again.");
+    else if (reason == QLatin1String("chat_suspended"))
+        m_error = tr("Sending messages is temporarily suspended for this account.");
+    else if (reason == QLatin1String("client_id_conflict"))
+        m_error = tr("This message could not be retried. Edit the message and send it again.");
+    else if (reason == QLatin1String("lobby_full"))
         m_error = tr("This lobby is full.");
     else if (reason == QLatin1String("already_hosting"))
         m_error = tr("Close your current lobby before creating another.");
@@ -201,6 +213,11 @@ void PlatformLobbies::reportError(int status, const QJsonObject& response)
 
 void PlatformLobbies::refresh()
 {
+    if (busy()) {
+        m_refreshPending = true;
+        return;
+    }
+    m_refreshPending = false;
     send("GET", QStringLiteral("/v1/me/lobbies"), {}, [this](int status, const QJsonObject& result) {
         if (status != 200) {
             reportError(status, result);
@@ -370,6 +387,30 @@ void PlatformLobbies::enterRoom(const QString& id, const QString& code)
             showRoom(id);
         else
             reportError(status, result);
+    });
+}
+
+void PlatformLobbies::sendMessage(const QString& text)
+{
+    const auto body = text.trimmed();
+    if (busy() || m_roomId.isEmpty() || body.isEmpty() || body.size() > 2000)
+        return;
+    // Retry an uncertain HTTP result with the same id, including after reconnect.
+    if (m_messageRoom != m_roomId || m_messageBody != body || m_messageId.isEmpty()) {
+        m_messageRoom = m_roomId;
+        m_messageBody = body;
+        m_messageId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    }
+    m_error.clear();
+    send("POST", roomPath(m_roomId) + QStringLiteral("/messages"),
+         {{"clientId", m_messageId}, {"body", body}}, [this, body](int status, const QJsonObject& result) {
+        if (status == 200 || status == 201) {
+            m_messageId.clear();
+            emit messageSent(body);
+            readRoom();
+        } else {
+            reportError(status, result);
+        }
     });
 }
 

@@ -418,13 +418,14 @@ All routes require an account token with the `profile` scope.
 | `PUT /v1/lobbies/<id>/members/me` | Join a public room with an empty JSON object or a private room with `{ "code": "..." }`. A full room returns HTTP 409. |
 | `PATCH /v1/lobbies/<id>/members/me` | Set readiness with `{ "ready": true }` or `false`. |
 | `DELETE /v1/lobbies/<id>/members/me` | Leave as a member or close as the owner. |
+| `POST /v1/lobbies/<id>/messages` | Members send `{ clientId, body }` with a UUID and 1–2,000 characters. An identical retry returns 200, a new message 201, conflicting reuse 409. Sending is limited to 30 messages per sender per minute across rooms and honors account chat suspensions. |
 | `PUT /v1/lobbies/<id>/heartbeat` | As the owner, extend the room lease to 90 seconds from the request. |
 
 Share a private invitation as the room ID plus its code. The API stores only the code's SHA-256 hash. Send the owner's heartbeat about every 30 seconds. Once the lease expires, the room disappears and the owner can create a new room. Blocking an account hides rooms shared with that account and prevents joining rooms that contain it. Membership explicitly allows another participant to block the account even when the profile is private.
 
 In the launcher, open the lobby dialog from a game card to find or create a room. The owner can invite a friend from the room and the recipient can accept or decline in Game lobbies under Friends. Migration `018-lobby-invitations.sql` stores personal invitations for up to 10 minutes while the room is active. Access is checked again on acceptance, including friendship, blocks and room capacity. The notification socket sends `lobby_invitations_changed` so clients can refresh their inbox over HTTPS. Incoming invitations remain available after reconnecting.
 
-The owner app keeps renewing its room while signed in even when the dialog is closed. The dialog checks room state over HTTP while open. Game connection adapters and room chat are tracked in CG-07.
+The owner app keeps renewing its room while signed in even when the dialog is closed. Room reads include the latest 100 messages in chronological order. Messages belong to the room and are deleted when it is deleted. Blocked senders are hidden, and nonmembers cannot read or send messages. The notification socket sends the content-free `lobbies_changed` hint for membership, readiness, chat and owner closure. Clients fetch the authorized room state over HTTPS and retain a six-second polling fallback. Reconnecting refreshes the room. Game connection adapters are tracked in CG-07.
 
 ## Public platform metrics
 

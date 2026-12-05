@@ -80,7 +80,7 @@ async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup:
 }
 
 export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator,
-  notifyChat: (...owners: string[]) => void, notifyLobbies: (...owners: string[]) => void, saveStorage?: SaveStorage,
+  notifyChat: (...owners: string[]) => void, notifyLobbies: (...owners: string[]) => void, notifyRooms: (...owners: string[]) => void, saveStorage?: SaveStorage,
 ) {
   async function ownProfile(
     request: FastifyRequest, reply: FastifyReply, operation: (identity: AccountIdentity) => Promise<unknown>,
@@ -93,7 +93,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
   }
 
   if (saveStorage) registerCloudSaves(app, pool, saveStorage, ownProfile);
-  registerLobbies(app, pool, ownProfile, notifyLobbies);
+  registerLobbies(app, pool, ownProfile, notifyLobbies, notifyRooms);
 
   app.put('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
     ownProfile(request, reply, (identity) => provisionAccount(pool, identity)));

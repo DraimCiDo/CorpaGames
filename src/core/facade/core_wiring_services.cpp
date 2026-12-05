@@ -654,6 +654,8 @@ void CoreController::initializeServices()
         [this]() { return m_platformAccount->m_accessToken; });
     m_platformFriends = new PlatformFriends(m_platformAccount, this);
     m_platformLobbies = new PlatformLobbies(m_platformAccount, this);
+    connect(m_platformFriends, &PlatformFriends::lobbiesChanged,
+            m_platformLobbies, &PlatformLobbies::refresh);
     connect(m_platformFriends, &PlatformFriends::lobbyInvitationsChanged,
             m_platformLobbies, &PlatformLobbies::refreshInvitations);
     connect(m_platformLobbies, &PlatformLobbies::invitationReceived, this, [this]() {

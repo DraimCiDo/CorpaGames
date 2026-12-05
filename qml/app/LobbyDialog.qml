@@ -8,6 +8,8 @@ import Qcm.Material as MD
 MD.Dialog {
     id: root
 
+    signal openGameRequested(string gameId)
+
     required property real scrollHeight
     readonly property var lobbies: Core.platformLobbies
     readonly property bool signedIn: Core.account.signedIn
@@ -40,6 +42,9 @@ MD.Dialog {
         }
     }
 
+    readonly property string chatRoomId: room.id || ""
+    onChatRoomIdChanged: chatInput.clear()
+
     onInRoomChanged: if (scroll.contentItem) scroll.contentItem.contentY = 0
     onOpened: {
         if (scroll.contentItem)
@@ -54,6 +59,9 @@ MD.Dialog {
     Connections {
         target: root.lobbies
         function onShowRequested() { root.open() }
+        function onMessageSent(body) {
+            if (chatInput.text.trim() === body) chatInput.clear()
+        }
     }
 
     QQC.ScrollView {
@@ -232,6 +240,13 @@ MD.Dialog {
                     Layout.fillWidth: true
                     spacing: MD.Token.spacing.small
                     MD.Button {
+                        text: qsTr("Open game card")
+                        onClicked: {
+                            root.openGameRequested(root.room.gameId)
+                            root.close()
+                        }
+                    }
+                    MD.Button {
                         enabled: !root.lobbies.busy && !!root.localPlayer
                         text: root.localPlayer?.ready ? qsTr("Mark not ready") : qsTr("Mark ready")
                         onClicked: root.lobbies.setReady(!root.localPlayer.ready)
@@ -309,6 +324,50 @@ MD.Dialog {
                             text: modelData.ready ? qsTr("Ready") : qsTr("Not ready")
                         }
                     }
+                }
+
+                MD.Label { text: qsTr("Lobby chat") }
+                MD.Label {
+                    Layout.fillWidth: true
+                    visible: !(root.room.messages ?? []).length
+                    text: qsTr("Messages are available to room members until the lobby closes.")
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    model: root.room.messages ?? []
+                    ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: MD.Token.spacing.small
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: modelData.senderId === Core.account.profileId ? qsTr("You")
+                                : ((root.room.members ?? []).find(member => member.profileId === modelData.senderId)?.displayName
+                                   || qsTr("Player %1").arg(modelData.senderId.slice(0, 8)))
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: modelData.body
+                            wrapMode: Text.WrapAnywhere
+                        }
+                    }
+                }
+                QQC.TextArea {
+                    id: chatInput
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 90
+                    placeholderText: qsTr("Message to the lobby (up to 2000 characters)")
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    selectByMouse: true
+                    Accessible.name: qsTr("Lobby message")
+                }
+                MD.Button {
+                    text: qsTr("Send message")
+                    enabled: !root.lobbies.busy && chatInput.text.trim().length > 0 && chatInput.text.length <= 2000
+                    onClicked: root.lobbies.sendMessage(chatInput.text)
                 }
             }
         }

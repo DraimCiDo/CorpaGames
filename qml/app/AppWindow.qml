@@ -137,9 +137,13 @@ MD.ApplicationWindow {
         if (!id.length)
             return
         root.raiseMainWindow()
+        root.openPlatformGameDetails(id)
+        Core.consumePendingDeepLink()
+    }
+
+    function openPlatformGameDetails(id) {
         const libraryId = Core.library.entryForPlatformGame(id)
         root.openGameDetails(libraryId || id, !libraryId)
-        Core.consumePendingDeepLink()
     }
 
     function closeGameDetails() {
@@ -592,6 +596,7 @@ MD.ApplicationWindow {
     }
 
     LobbyDialog {
+        onOpenGameRequested: id => root.openPlatformGameDetails(id)
         width: Math.min(610, root.width - 40)
         scrollHeight: Math.min(540, root.height - 155)
     }

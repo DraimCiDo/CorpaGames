@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { once } from 'node:events';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
 import { migrateDatabase } from '../dist/database.js';
@@ -19,7 +20,9 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
     checkDatabase: async () => {}, resolveGame: async () => null, resolveGameById: async () => null,
     nativeAuthPool: pool, accounts: { pool, authenticate: createNativeAuthenticator(pool) },
   });
+  const sockets = [];
   context.after(async () => {
+    for (const socket of sockets) socket.terminate();
     await app.close();
     await pool.end();
     await admin.query(`DROP SCHEMA ${schema} CASCADE`);
@@ -70,6 +73,39 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   assert.deepEqual(attempts.map(result => result.statusCode).sort(), [204, 409]);
   const joined = participants[attempts.findIndex(result => result.statusCode === 204)];
   assert.equal((await request('PUT', membership, joined, {})).statusCode, 204);
+  const messages = `${room}/messages`;
+  const send = (user, body, clientId = randomUUID()) => request('POST', messages, user, { clientId, body });
+  const outsider = participants.find(user => user !== joined);
+  assert.equal((await send(outsider, 'No admission')).statusCode, 404);
+  assert.equal((await send(joined, '  ')).statusCode, 400);
+  assert.equal((await send(joined, 'x'.repeat(2001))).statusCode, 400);
+  const socket = await app.injectWS('/v1/me/chat-notifications', {
+    headers: { authorization: `Bearer ${owner.accessToken}` },
+  });
+  sockets.push(socket);
+  const changed = once(socket, 'message', { signal: AbortSignal.timeout(2500) });
+  const clientId = randomUUID();
+  const sent = await Promise.all(Array.from({ length: 4 }, () => send(joined, 'Hello <b>room</b>!', clientId)));
+  assert.deepEqual(sent.map(response => response.statusCode).sort(), [200, 200, 200, 201]);
+  assert.deepEqual(JSON.parse((await changed)[0].toString()), { type: 'lobbies_changed' });
+  assert.equal(new Set(sent.map(response => response.json().id)).size, 1);
+  assert.equal((await send(joined, 'Different body', clientId)).statusCode, 409);
+  const history = (await request('GET', room, owner)).json().messages;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].body, 'Hello <b>room</b>!');
+  assert.equal(history[0].senderId, joined.profile.profileId);
+  assert.equal(history[0].clientId, clientId);
+  await pool.query("UPDATE accounts SET chat_send_suspended_until = clock_timestamp() + interval '1 minute' WHERE profile_id = $1",
+    [joined.profile.profileId]);
+  assert.equal((await send(joined, 'Suspended')).statusCode, 403);
+  assert.equal((await send(joined, 'Hello <b>room</b>!', clientId)).statusCode, 200);
+  await pool.query('UPDATE accounts SET chat_send_suspended_until = NULL WHERE profile_id = $1', [joined.profile.profileId]);
+  for (let i = 0; i < 29; i++) assert.equal((await send(joined, `Message ${i}`)).statusCode, 201);
+  const limited = await send(joined, 'Too fast');
+  assert.equal(limited.statusCode, 429);
+  assert.equal(limited.headers['retry-after'], '60');
+  socket.close();
+
   assert.equal((await request('PATCH', membership, joined, { ready: true })).statusCode, 204);
   const ownerView = (await request('GET', room, owner)).json();
   assert.equal(ownerView.ownerId, owner.profile.profileId);
@@ -79,12 +115,15 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   ]);
   assert.equal((await request('POST', `/v1/me/friends/${joined.profile.profileId}`, owner, { action: 'block' })).statusCode, 204);
   assert.equal((await request('GET', room, joined)).statusCode, 404);
+  assert.equal((await send(joined, 'Blocked')).statusCode, 404);
+  assert.deepEqual((await request('GET', room, owner)).json().messages, []);
   assert.deepEqual((await request('GET', discovery, joined)).json(), { lobbies: [] });
   assert.deepEqual((await request('GET', '/v1/me/lobbies', owner)).json().lobbies.map(({ id, owned }) => [id, owned]), [[id, true]]);
   assert.deepEqual((await request('GET', room, owner)).json().members.map(({ profileId }) => profileId), [owner.profile.profileId]);
   assert.equal((await request('DELETE', membership, joined)).statusCode, 204);
   assert.equal((await request('DELETE', membership, owner)).statusCode, 204);
   assert.equal((await request('GET', room, owner)).statusCode, 404);
+  assert.equal((await pool.query('SELECT 1 FROM game_lobby_messages WHERE lobby_id = $1', [id])).rowCount, 0);
 
   const openedPrivate = await request('POST', path, cara, { ...draft, visibility: 'private' });
   assert.equal(openedPrivate.statusCode, 201);

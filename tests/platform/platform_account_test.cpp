@@ -591,6 +591,8 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     PlatformFriends aliceFriends(&alice);
     PlatformFriends bobFriends(&bob);
     connect(&bobFriends, &PlatformFriends::lobbyInvitationsChanged, &bobLobbies, &PlatformLobbies::refreshInvitations);
+    connect(&aliceFriends, &PlatformFriends::lobbiesChanged, &aliceLobbies, &PlatformLobbies::refresh);
+    connect(&bobFriends, &PlatformFriends::lobbiesChanged, &bobLobbies, &PlatformLobbies::refresh);
     const auto email = []() {
         return QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
     };
@@ -656,8 +658,14 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
         return false;
     };
     QTRY_VERIFY(isReady(bobLobbies) && !bobLobbies.busy());
-    aliceLobbies.refresh();
-    QTRY_VERIFY(isReady(aliceLobbies) && !aliceLobbies.busy());
+    QTRY_VERIFY_WITH_TIMEOUT(isReady(aliceLobbies) && !aliceLobbies.busy(), 3500);
+    QSignalSpy sent(&bobLobbies, &PlatformLobbies::messageSent);
+    bobLobbies.sendMessage(QStringLiteral("Hello <b>Alice</b>!"));
+    QTRY_COMPARE_WITH_TIMEOUT(sent.size(), 1, 3500);
+    QTRY_COMPARE_WITH_TIMEOUT(aliceLobbies.room().value("messages").toList().size(), 1, 3500);
+    const auto message = aliceLobbies.room().value("messages").toList().first().toMap();
+    QCOMPARE(message.value("body").toString(), "Hello <b>Alice</b>!");
+    QCOMPARE(message.value("senderId").toString(), bob.profileId());
 
     aliceLobbies.setActive(false);
     QVERIFY(aliceLobbies.invite().isEmpty());
@@ -677,8 +685,7 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     aliceLobbies.leaveRoom();
     QTRY_VERIFY(aliceLobbies.room().isEmpty() && aliceLobbies.myRooms().isEmpty() && !aliceLobbies.busy());
     QTRY_VERIFY(!bobLobbies.busy());
-    bobLobbies.refresh();
-    QTRY_VERIFY(bobLobbies.room().isEmpty() && bobLobbies.myRooms().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(bobLobbies.room().isEmpty() && bobLobbies.myRooms().isEmpty(), 3500);
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

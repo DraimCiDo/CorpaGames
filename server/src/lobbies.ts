@@ -109,7 +109,15 @@ export async function readLobby(pool: Pool, viewer: string, lobbyId: string) {
         WHERE (block.blocker_id = $1 AND block.blocked_id = member.profile_id)
           OR (block.blocker_id = member.profile_id AND block.blocked_id = $1)
       )
-    ) AS members
+     ) AS members, COALESCE((
+      SELECT jsonb_agg(to_jsonb(message) ORDER BY message.id::bigint) FROM (
+        SELECT id::text, sender_id AS "senderId", client_id AS "clientId", body, sent_at AS "sentAt"
+        FROM game_lobby_messages WHERE lobby_id = lobby.id AND NOT EXISTS (
+          SELECT 1 FROM account_blocks WHERE (blocker_id = $1 AND blocked_id = sender_id)
+            OR (blocker_id = sender_id AND blocked_id = $1)
+        ) ORDER BY id DESC LIMIT 100
+      ) AS message
+    ), '[]'::jsonb) AS messages
     FROM game_lobbies AS lobby WHERE lobby.id = $2 AND ${active} AND (lobby.owner_id = $1 OR ${noBlockedMembers})
       AND EXISTS (SELECT 1 FROM game_lobby_members WHERE lobby_id = lobby.id AND profile_id = $1)
   `, [viewer, lobbyId]);
@@ -206,14 +214,18 @@ export async function declineLobbyInvitation(pool: Pool, viewer: string, invitat
   return rowCount === 1;
 }
 export async function leaveLobby(pool: Pool, viewer: string, lobbyId: string) {
-  await transaction(pool, async (client) => {
+  return transaction(pool, async (client) => {
     const { rows: [lobby] } = await client.query<{ owner_id: string }>(
       'SELECT owner_id FROM game_lobbies WHERE id = $1 FOR UPDATE', [lobbyId]);
-    if (!lobby) return;
+    if (!lobby) return [];
+    const { rows } = await client.query<{ profile_id: string }>(
+      'SELECT profile_id FROM game_lobby_members WHERE lobby_id = $1', [lobbyId]);
+    if (!rows.some(row => row.profile_id === viewer)) return [];
     if (lobby.owner_id === viewer)
       await client.query('DELETE FROM game_lobbies WHERE id = $1', [lobbyId]);
     else
       await client.query('DELETE FROM game_lobby_members WHERE lobby_id = $1 AND profile_id = $2', [lobbyId, viewer]);
+    return rows.map(row => row.profile_id);
   });
 }
 
@@ -243,4 +255,41 @@ export async function issueLobbyInvite(pool: Pool, owner: string, lobbyId: strin
     RETURNING invite_expires_at AS "expiresAt"
   `, [owner, lobbyId, inviteHash(code)]);
   return invite ? { code, expiresAt: invite.expiresAt } : null;
+}
+
+// A room lock serializes admission, departure and messages. Account locks use the
+// same order as friendships so a committed block immediately prevents sending.
+export function sendLobbyMessage(pool: Pool, viewer: string, lobbyId: string,
+  draft: { clientId: string; body: string }) {
+  return transaction(pool, async (client) => {
+    const locked = await client.query(`SELECT id FROM game_lobbies AS lobby
+      WHERE id = $1 AND ${active} FOR UPDATE`, [lobbyId]);
+    if (!locked.rowCount) return null;
+    await client.query(`SELECT profile_id FROM accounts WHERE profile_id = $1 OR profile_id IN (
+      SELECT profile_id FROM game_lobby_members WHERE lobby_id = $2
+    ) ORDER BY profile_id FOR UPDATE`, [viewer, lobbyId]);
+    const access = await client.query(`SELECT 1 FROM game_lobbies AS lobby
+      WHERE id = $2 AND ${active} AND ${noBlockedMembers}
+        AND EXISTS (SELECT 1 FROM game_lobby_members WHERE lobby_id = $2 AND profile_id = $1)`, [viewer, lobbyId]);
+    if (!access.rowCount) return null;
+    const { rows: [prior] } = await client.query(`SELECT id::text, body FROM game_lobby_messages
+      WHERE lobby_id = $1 AND sender_id = $2 AND client_id = $3`, [lobbyId, viewer, draft.clientId]);
+    if (prior) return { status: prior.body === draft.body ? 'replayed' : 'client_id_conflict', id: prior.id } as const;
+    const { rows: [account] } = await client.query<{ suspended: boolean }>(
+      'SELECT chat_send_suspended_until > clock_timestamp() AS suspended FROM accounts WHERE profile_id = $1', [viewer]);
+    if (account.suspended) return { status: 'chat_suspended' } as const;
+    const rate = await client.query(`SELECT 1 FROM game_lobby_messages WHERE sender_id = $1
+      AND sent_at > clock_timestamp() - interval '1 minute' LIMIT 1 OFFSET 29`, [viewer]);
+    if (rate.rowCount) return { status: 'rate_limited' } as const;
+    const { rows: [message] } = await client.query<{ id: string }>(`INSERT INTO game_lobby_messages
+      (lobby_id, sender_id, client_id, body) VALUES ($1, $2, $3, $4) RETURNING id::text`,
+    [lobbyId, viewer, draft.clientId, draft.body]);
+    return { status: 'created', id: message.id } as const;
+  });
+}
+
+export async function lobbyMembers(pool: Pool, lobbyId: string) {
+  const { rows } = await pool.query<{ profile_id: string }>(
+    'SELECT profile_id FROM game_lobby_members WHERE lobby_id = $1', [lobbyId]);
+  return rows.map(row => row.profile_id);
 }

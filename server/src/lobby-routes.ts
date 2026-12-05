@@ -5,7 +5,7 @@ import type { AccountIdentity } from './oidc.js';
 import {
   acceptLobbyInvitation, createLobby, declineLobbyInvitation, inviteLobbyFriend, issueLobbyInvite,
   joinLobby, leaveLobby, listLobbies, listLobbyInvitations, listLobbyModes,
-  lobbyModes, readLobby, renewLobby, setLobbyReady,
+  lobbyMembers, lobbyModes, readLobby, renewLobby, sendLobbyMessage, setLobbyReady,
 } from './lobbies.js';
 import type { LobbyDraft } from './lobbies.js';
 
@@ -29,7 +29,7 @@ const gameQuery = {
 };
 
 export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: OwnProfile,
-  notifyLobbies: (...profiles: string[]) => void,
+  notifyLobbies: (...profiles: string[]) => void, notifyRooms: (...profiles: string[]) => void,
 ) {
   const account = (request: FastifyRequest, reply: FastifyReply, operation: (profileId: string) => Promise<unknown>) =>
     ownProfile(request, reply, async (identity) => {
@@ -64,6 +64,7 @@ export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: Ow
       if (result.status === 'lobby_full') return reply.code(409).send({ status: result.status });
       if (result.status !== 'joined') return null;
       notifyLobbies(owner);
+      notifyRooms(...await lobbyMembers(pool, result.lobbyId!));
       return { lobbyId: result.lobbyId };
     }));
   app.delete<{ Params: { invitationId: string } }>(`${inbox}/:invitationId`, { schema: itemSchema },
@@ -96,7 +97,9 @@ export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: Ow
   }, (request, reply) => account(request, reply, async (owner) => {
     const status = await joinLobby(pool, owner, request.params.lobbyId, request.body?.code);
     if (status === 'lobby_full') return reply.code(409).send({ status });
-    return status === 'joined' ? reply.code(204).send() : null;
+    if (status !== 'joined') return null;
+    notifyRooms(...await lobbyMembers(pool, request.params.lobbyId));
+    return reply.code(204).send();
   }));
 
   app.patch<{ Params: LobbyParams; Body: { ready: boolean } }>(membership, {
@@ -105,14 +108,33 @@ export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: Ow
     } },
   }, (request, reply) => account(request, reply, async (owner) => {
     const found = await setLobbyReady(pool, owner, request.params.lobbyId, request.body.ready);
-    return found ? reply.code(204).send() : null;
+    if (!found) return null;
+    notifyRooms(...await lobbyMembers(pool, request.params.lobbyId));
+    return reply.code(204).send();
   }));
 
   app.delete<{ Params: LobbyParams }>(membership, { schema: roomSchema },
     (request, reply) => account(request, reply, async (owner) => {
-      await leaveLobby(pool, owner, request.params.lobbyId);
+      notifyRooms(...await leaveLobby(pool, owner, request.params.lobbyId));
       return reply.code(204).send();
     }));
+
+  app.post<{ Params: LobbyParams; Body: { clientId: string; body: string } }>(`${room}/messages`, {
+    schema: { ...roomSchema, body: {
+      type: 'object', additionalProperties: false, required: ['clientId', 'body'],
+      properties: { clientId: uuid, body: { type: 'string', minLength: 1, maxLength: 2000 } },
+    } },
+  }, (request, reply) => account(request, reply, async (owner) => {
+    const body = request.body.body.trim();
+    if (!body) return reply.code(400).send({ status: 'invalid_message' });
+    const result = await sendLobbyMessage(pool, owner, request.params.lobbyId, { ...request.body, body });
+    if (!result) return null;
+    if (result.status === 'client_id_conflict') return reply.code(409).send(result);
+    if (result.status === 'chat_suspended') return reply.code(403).send(result);
+    if (result.status === 'rate_limited') return reply.header('retry-after', '60').code(429).send(result);
+    notifyRooms(...await lobbyMembers(pool, request.params.lobbyId));
+    return reply.code(result.status === 'created' ? 201 : 200).send(result);
+  }));
 
   app.put<{ Params: LobbyParams }>(`${room}/heartbeat`, { schema: roomSchema },
     (request, reply) => account(request, reply, (owner) => renewLobby(pool, owner, request.params.lobbyId)));

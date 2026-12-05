@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { readAccount } from './accounts.js';
 import type { AccountAuthenticator } from './oidc.js';
 
-type Notification = 'chat_changed' | 'lobby_invitations_changed';
+type Notification = 'chat_changed' | 'lobby_invitations_changed' | 'lobbies_changed';
 
 export function registerChatNotifications(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator) {
   const profiles = new WeakMap<FastifyRequest, string>();
@@ -87,6 +87,7 @@ export function registerChatNotifications(app: FastifyInstance, pool: Pool, auth
   };
   return {
     chat: (...owners: string[]) => notify('chat_changed', owners),
+    rooms: (...owners: string[]) => notify('lobbies_changed', owners),
     lobbies: (...owners: string[]) => notify('lobby_invitations_changed', owners),
   };
 }

@@ -51,6 +51,7 @@ public:
     Q_INVOKABLE void joinRoom(const QString& id);
     Q_INVOKABLE void joinInvitation(const QString& invitation);
     Q_INVOKABLE void setReady(bool ready);
+    Q_INVOKABLE void sendMessage(const QString& text);
     Q_INVOKABLE void leaveRoom();
     Q_INVOKABLE void issueInvitation();
     Q_INVOKABLE void inviteFriend(const QString& profileId);
@@ -59,6 +60,7 @@ public:
 
 signals:
     void changed();
+    void messageSent(const QString& body);
     void modesChanged();
     void showRequested();
     void invitationsChanged();
@@ -87,6 +89,9 @@ private:
     QString m_gameId;
     QString m_roomId;
     QString m_ownedRoom;
+    QString m_messageRoom;
+    QString m_messageBody;
+    QString m_messageId;
     QStringList m_modes;
     QVariantList m_publicRooms;
     QVariantList m_myRooms;
@@ -96,6 +101,7 @@ private:
     QString m_error;
     QString m_notice;
     bool m_active = false;
+    bool m_refreshPending = false;
     bool m_referenceMissing = false;
     bool m_modesLoaded = false;
     bool m_networkError = false;

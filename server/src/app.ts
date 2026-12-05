@@ -120,7 +120,7 @@ export async function buildApp({
   if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
   if (accounts) {
     const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);
-    registerAccounts(app, accounts.pool, accounts.authenticate, notify.chat, notify.lobbies, saveStorage);
+    registerAccounts(app, accounts.pool, accounts.authenticate, notify.chat, notify.lobbies, notify.rooms, saveStorage);
     registerPlatformMetrics(app, accounts.pool);
   }
 
