@@ -39,6 +39,7 @@ services:
       STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
       ACCOUNT_EMAIL_API_KEY: ${ACCOUNT_EMAIL_API_KEY:-}
       ACCOUNT_EMAIL_FROM: ${ACCOUNT_EMAIL_FROM:-}
+      ACCOUNT_MESSAGE_RETENTION_DAYS: ${ACCOUNT_MESSAGE_RETENTION_DAYS:-365}
       STEAM_ACHIEVEMENT_APPS: ${STEAM_ACHIEVEMENT_APPS:-}
       CLOUD_SAVE_S3_BUCKET: ${CLOUD_SAVE_S3_BUCKET:-}
       CLOUD_SAVE_S3_REGION: ${CLOUD_SAVE_S3_REGION:-us-east-1}
@@ -54,6 +55,18 @@ services:
       interval: 10s
       timeout: 4s
       retries: 12
+
+  account-maintenance:
+    <<: *api
+    profiles: [maintenance]
+    entrypoint: ["node", "dist/collect-account-data.js"]
+    command: []
+    environment:
+      DATABASE_URL: postgres://corpagames:${POSTGRES_PASSWORD:?Set a hex POSTGRES_PASSWORD}@postgres:5432/corpagames
+      ACCOUNT_MESSAGE_RETENTION_DAYS: ${ACCOUNT_MESSAGE_RETENTION_DAYS:-365}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   web:
     image: corpagames-web:local

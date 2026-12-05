@@ -202,4 +202,9 @@ test('website exposes the four server metrics and the download and help pages', 
   assert.ok(download.includes('Windows 11 x64'));
   assert.ok(download.includes('AppImage'));
   assert.ok(download.includes('https://github.com/DraimCiDo/CorpaGames/releases'));
+  const policy = await (await request('/v1/retention-policy')).json();
+  const privacy = (await (await request('/privacy')).text()).replace(/<!--.*?-->/g,'');
+  assert.ok(privacy.includes(`сообщения хранятся ${policy.messageDays} дней`));
+  assert.ok(privacy.includes('до удаления аккаунта'));
+
 });

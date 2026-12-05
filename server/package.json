@@ -15,6 +15,7 @@
     "test": "npm run build && node --test",
     "chat:moderate": "node --enable-source-maps dist/moderate-chat.js",
     "wallet:manage": "node --enable-source-maps dist/manage-wallet.js",
+    "accounts:cleanup": "node --enable-source-maps dist/collect-account-data.js",
     "saves:cleanup": "node --enable-source-maps dist/collect-save-objects.js"
   },
   "dependencies": {

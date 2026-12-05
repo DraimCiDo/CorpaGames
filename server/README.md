@@ -310,6 +310,61 @@ Local achievements do not depend on these reward-provider bindings. The current 
 stores verified identities, not external OAuth access tokens; this operation removes
 the CorpaGames binding and does not sign the player out of the external game service.
 
+### Retention policy and maintenance
+
+`GET /v1/retention-policy` publishes the configured policy without account data.
+Set `ACCOUNT_MESSAGE_RETENTION_DAYS` to an integer from 1 to 3650; the default is 365.
+Use the same value for the API and maintenance process. Deployment Compose forwards
+it to both services. The website's privacy page reads this API value.
+
+Ordinary direct messages expire after this period. Messages covered by an open
+report stay available until review, and reported messages stay for the same period
+after the decision. Resolved profile reports expire after that period from their
+resolution; unresolved reports remain until review or account deletion. Expired
+sessions, verification/reset codes, contact transfers and lobby leases are removed
+on maintenance. Deleting a lobby also deletes its messages and invitations.
+
+Profile data, play-time intervals, local achievements, verified reward links and
+wallet history remain for the account's lifetime. Cloud versions remain within the
+existing quota until deletion or account deletion. Version metadata remains until
+account deletion to retain version identities and request deduplication. Cloud objects lose their references
+immediately and become eligible for S3 collection after five minutes. Abandoned
+uploads retain the existing one-hour grace period. Continue running `saves:cleanup`.
+Download UUIDs/timestamps have no account association and remain for lifetime metrics
+and deduplication until an explicit service reset.
+
+From `server/`, inspect one bounded batch first:
+
+```bash
+npm run accounts:cleanup
+```
+
+Apply the same policy with:
+
+```bash
+npm run accounts:cleanup -- --apply --batch-size 500
+```
+
+The default is a read-only preview; only `--apply` deletes records. `--batch-size`
+limits candidates per dataset to 1–1000 (default 500). JSON output contains aggregate
+`candidates` and `deleted` counts, not identities, message text or tokens. Repeat if a
+count reaches the batch limit. One advisory lock prevents overlapping collectors;
+locked rows are skipped, moderation is checked again after row locks, and an error
+rolls back the entire batch. Collection does not delete active accounts or their
+play-time/achievement history.
+
+Deployment provides an opt-in maintenance service. With the usual deployment
+environment loaded, preview it using:
+
+```bash
+docker compose -f deploy/compose.yaml --profile maintenance run --rm account-maintenance
+```
+
+Then use `run --no-deps --rm account-maintenance --apply` in a scheduler, for example
+every five minutes, after normal deployment and migration. Maintenance is not enabled
+by the default Compose profile. Configure both account cleanup and S3 collection;
+the API enforces expiry immediately while physical cleanup follows the job cadence.
+
 ### Account email delivery
 
 Set both `ACCOUNT_EMAIL_API_KEY` (a Resend API key) and `ACCOUNT_EMAIL_FROM` (a

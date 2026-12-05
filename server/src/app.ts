@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { configuredRetentionPolicy } from './account-retention.js';
+import type { RetentionPolicy } from './account-retention.js';
 import swagger from '@fastify/swagger';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -45,6 +47,7 @@ export async function buildApp({
   steamRarity,
   saveStorage,
   saveProfiles,
+  retentionPolicy = configuredRetentionPolicy({}),
   logger = false,
   trustProxy = false,
 }: {
@@ -59,6 +62,7 @@ export async function buildApp({
   steamRarity?: ReturnType<typeof createSteamRarityLookup>;
   saveStorage?: SaveStorage;
   saveProfiles?: SaveProfileCatalog;
+  retentionPolicy?: RetentionPolicy;
   logger?: FastifyServerOptions['logger'];
   trustProxy?: FastifyServerOptions['trustProxy'];
 }) {
@@ -128,6 +132,21 @@ export async function buildApp({
     registerAccounts(app, accounts.pool, accounts.authenticate, notify.chat, notify.lobbies, notify.rooms, saveStorage);
     registerPlatformMetrics(app, accounts.pool);
   }
+
+  app.get('/v1/retention-policy', { schema: { response: { 200: {
+    type: 'object', required: Object.keys(configuredRetentionPolicy({})), properties: {
+      messageDays: { type: 'integer', minimum: 1, maximum: 3650 },
+      resolvedReportDays: { type: 'integer', minimum: 1, maximum: 3650 },
+      pendingReports: { type: 'string', const: 'until_review_or_account_deletion' },
+      accountData: { type: 'string', const: 'until_account_deletion' },
+      cloudVersions: { type: 'string', const: 'within_quota_until_deleted' },
+      cloudCleanupGraceSeconds: { type: 'integer', const: 300 },
+      anonymousDownloadCounters: { type: 'string', const: 'until_service_reset' },
+    },
+  } } } }, async (_request, reply) => {
+    reply.header('cache-control', 'no-store');
+    return retentionPolicy;
+  });
 
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
 
