@@ -202,6 +202,7 @@ public:
 
 signals:
     void cloudSaveChanged(const QString& gameId, const QString& status);
+    void cloudSaveHistoryChanged(const QString& gameId, const QVariantMap& history);
     void userNoticeChanged();
     void pendingDeepLinkChanged();
     void deepLinkRequested(const QString& gameId);

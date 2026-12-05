@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 
 import Arachnel.Core 1.0
 import Qcm.Material as MD
@@ -11,16 +12,43 @@ DetailsSection {
     required property int revision
     property int saveRevision: 0
     property string status: ""
+    property var history: ({})
+    readonly property var versions: (history.versions ?? []).map(version => {
+        const date = new Date(version.createdAt)
+        const time = isNaN(date.getTime()) ? "" : Qt.formatDateTime(date, Qt.locale(), Locale.ShortFormat)
+        const badge = version.id === history.head ? qsTr("Current")
+            : !version.published ? qsTr("Conflict") : qsTr("Previous")
+        return { id: version.id, label: [time, version.device, badge].filter(Boolean).join(" · ") }
+    })
     readonly property var save: {
         void revision
         void saveRevision
         void Core.account.signedIn
         return gameId.length ? Core.cloudSaveInfo(gameId) : ({})
     }
+    readonly property string historyScope: save.scope ?? ""
 
     title: qsTr("Cloud saves")
 
-    onGameIdChanged: status = ""
+    onGameIdChanged: {
+        status = ""
+        history = ({})
+        restoreDialog.close()
+    }
+    onHistoryScopeChanged: {
+        history = ({})
+        restoreDialog.close()
+    }
+
+    Connections {
+        target: Core.account
+        function onStateChanged() {
+            if (!Core.account.signedIn) {
+                root.history = ({})
+                restoreDialog.close()
+            }
+        }
+    }
 
     Connections {
         target: Core
@@ -28,6 +56,10 @@ DetailsSection {
             if (root.gameId === gameId)
                 root.status = status
             root.saveRevision++
+        }
+        function onCloudSaveHistoryChanged(gameId, history) {
+            if (root.gameId === gameId && Core.account.signedIn)
+                root.history = history
         }
         function onLaunchSessionEnded(gameId, elapsedMs, suppressQuickExitLog) {
             if (root.gameId === gameId)
@@ -41,8 +73,9 @@ DetailsSection {
         wrapMode: Text.WordWrap
         text: !root.save.supported ? qsTr("This installation has no verified save profile.")
             : !Core.account.signedIn ? qsTr("Sign in to back up this game's saves.")
+            : !root.save.ready && root.save.canRestore ? qsTr("There are no local saves yet. Choose a cloud version to restore.")
             : !root.save.ready ? qsTr("The save folder is unavailable. Play the game and check again.")
-            : Core.gameRunning ? qsTr("Close the game before uploading its saves.")
+            : Core.gameRunning ? qsTr("Close the game before uploading or restoring its saves.")
             : ""
     }
 
@@ -61,11 +94,56 @@ DetailsSection {
         }
     }
 
-    MD.Button {
+    Flow {
+        Layout.fillWidth: true
         visible: !!root.save.enabled && Core.account.signedIn
-        enabled: !!root.save.ready && !root.save.busy && !Core.gameRunning
-        text: root.save.canRestart ? qsTr("Back up after cloud reset") : qsTr("Upload saves")
-        onClicked: Core.uploadCloudSave(root.gameId, !!root.save.canRestart)
+        spacing: 8
+        MD.Button {
+            enabled: !!root.save.ready && !root.save.busy && !Core.gameRunning
+            text: root.save.canRestart ? qsTr("Back up after cloud reset") : qsTr("Upload saves")
+            onClicked: Core.uploadCloudSave(root.gameId, !!root.save.canRestart)
+        }
+        MD.Button {
+            enabled: !root.save.busy
+            text: root.history.versions ? qsTr("Refresh versions") : qsTr("Show cloud versions")
+            onClicked: Core.loadCloudSaveHistory(root.gameId)
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        visible: !!root.save.enabled && Core.account.signedIn && root.versions.length > 0
+        QQC.ComboBox {
+            id: versionPicker
+            Layout.fillWidth: true
+            model: root.versions
+            textRole: "label"
+            valueRole: "id"
+            Accessible.name: qsTr("Cloud save version")
+        }
+        MD.Button {
+            text: qsTr("Restore")
+            enabled: !!root.save.canRestore && !root.save.busy && !Core.gameRunning && !!versionPicker.currentValue
+            onClicked: {
+                restoreDialog.revisionId = versionPicker.currentValue
+                restoreDialog.open()
+            }
+        }
+    }
+
+    MD.Dialog {
+        id: restoreDialog
+        property string revisionId: ""
+        title: qsTr("Restore cloud saves?")
+        modal: true
+        width: Math.min(420, root.width)
+        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
+        onAccepted: Core.restoreCloudSave(root.gameId, revisionId)
+        MD.Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: qsTr("The selected version will replace local files covered by this profile. The launcher keeps the previous save folder on this device.")
+        }
     }
 
     MD.Label {
@@ -76,6 +154,17 @@ DetailsSection {
             switch (root.status) {
             case "capturing": return qsTr("Checking local saves…")
             case "uploading": return qsTr("Uploading saves…")
+            case "loading_history": return qsTr("Loading cloud versions…")
+            case "history_ready": return root.versions.length === 0 ? qsTr("There are no cloud versions yet.") : ""
+            case "history_failed": return qsTr("Cloud versions could not be loaded.")
+            case "downloading_save": return qsTr("Downloading the selected version…")
+            case "applying_save": return qsTr("Restoring saves…")
+            case "download_failed": return qsTr("The selected version could not be downloaded.")
+            case "invalid_cloud_save": return qsTr("The downloaded save failed verification.")
+            case "restore_failed": return qsTr("The save could not be restored.")
+            case "recovery_pending": return qsTr("The local restore needs recovery before you can launch this game.")
+            case "restored": return qsTr("Cloud saves restored.")
+            case "restored_backup": return qsTr("Cloud saves restored. The previous folder was kept as a local backup.")
             case "published": return qsTr("Cloud backup saved.")
             case "unchanged": return qsTr("The local saves match the last uploaded copy.")
             case "conflict_saved": return qsTr("Both versions are in the cloud. The previous current version is still active.")

@@ -2981,6 +2981,14 @@
         <source>Could not open this game in Steam</source>
         <translation>Не удалось открыть игру в Steam</translation>
     </message>
+    <message>
+        <source>Wait for cloud save recovery to finish</source>
+        <translation>Дождитесь восстановления облачных сохранений</translation>
+    </message>
+    <message>
+        <source>Could not recover the local save folder</source>
+        <translation>Не удалось восстановить локальную папку сохранений</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>
@@ -6698,8 +6706,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Папка сохранений недоступна. Запустите игру и проверьте снова.</translation>
     </message>
     <message>
-        <source>Close the game before uploading its saves.</source>
-        <translation>Закройте игру перед загрузкой сохранений.</translation>
+        <source>Close the game before uploading or restoring its saves.</source>
+        <translation>Закройте игру перед загрузкой или восстановлением сохранений.</translation>
     </message>
     <message>
         <source>Allow cloud backup for this installation</source>
@@ -6764,6 +6772,90 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>The backup could not be uploaded. Try again.</source>
         <translation>Не удалось загрузить копию. Повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Текущая</translation>
+    </message>
+    <message>
+        <source>Conflict</source>
+        <translation>Конфликт</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Предыдущая</translation>
+    </message>
+    <message>
+        <source>There are no local saves yet. Choose a cloud version to restore.</source>
+        <translation>Локальных сохранений пока нет. Выберите облачную версию для восстановления.</translation>
+    </message>
+    <message>
+        <source>Refresh versions</source>
+        <translation>Обновить список версий</translation>
+    </message>
+    <message>
+        <source>Show cloud versions</source>
+        <translation>Показать облачные версии</translation>
+    </message>
+    <message>
+        <source>Cloud save version</source>
+        <translation>Версия облачного сохранения</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Восстановить</translation>
+    </message>
+    <message>
+        <source>Restore cloud saves?</source>
+        <translation>Восстановить сохранения из облака?</translation>
+    </message>
+    <message>
+        <source>The selected version will replace local files covered by this profile. The launcher keeps the previous save folder on this device.</source>
+        <translation>Выбранная версия заменит локальные файлы, указанные в профиле. Лаунчер сохранит прежнюю папку на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Loading cloud versions…</source>
+        <translation>Загружаем список облачных версий…</translation>
+    </message>
+    <message>
+        <source>There are no cloud versions yet.</source>
+        <translation>Облачных версий пока нет.</translation>
+    </message>
+    <message>
+        <source>Cloud versions could not be loaded.</source>
+        <translation>Не удалось загрузить список облачных версий.</translation>
+    </message>
+    <message>
+        <source>Downloading the selected version…</source>
+        <translation>Скачиваем выбранную версию…</translation>
+    </message>
+    <message>
+        <source>Restoring saves…</source>
+        <translation>Восстанавливаем сохранения…</translation>
+    </message>
+    <message>
+        <source>The selected version could not be downloaded.</source>
+        <translation>Не удалось скачать выбранную версию.</translation>
+    </message>
+    <message>
+        <source>The downloaded save failed verification.</source>
+        <translation>Скачанное сохранение не прошло проверку.</translation>
+    </message>
+    <message>
+        <source>The save could not be restored.</source>
+        <translation>Не удалось восстановить сохранение.</translation>
+    </message>
+    <message>
+        <source>The local restore needs recovery before you can launch this game.</source>
+        <translation>Перед запуском игры нужно завершить восстановление локальной папки.</translation>
+    </message>
+    <message>
+        <source>Cloud saves restored.</source>
+        <translation>Сохранения восстановлены из облака.</translation>
+    </message>
+    <message>
+        <source>Cloud saves restored. The previous folder was kept as a local backup.</source>
+        <translation>Сохранения восстановлены. Прежняя папка оставлена как локальная копия.</translation>
     </message>
 </context>
 </TS>

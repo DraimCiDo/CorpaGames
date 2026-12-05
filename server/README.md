@@ -153,7 +153,7 @@ by the client never become server filesystem paths or object keys.
 | --- | --- |
 | `GET` | Returns `generation`, `head`, newest-first versions and quota. Both tokens start at `null`. |
 | `PUT /versions/{revisionId}` | Upload with `generation`, `baseRevision`, `device`, and `files`. Each file contains a relative `path`, byte `size`, lowercase hexadecimal `sha256`, and standard base64 `data`. |
-| `GET /versions/{revisionId}` | Returns metadata, an ordered `manifest` and a private, signed `downloadUrl` valid for 120 seconds. The object contains the raw bytes of each file concatenated in manifest order. |
+| `GET /versions/{revisionId}` | Returns metadata, the slot `generation`, an ordered `manifest` and a private, signed `downloadUrl` valid for 120 seconds. The object contains the raw bytes of each file concatenated in manifest order. |
 | `PUT /restores/{revisionId}` | Publish an existing `sourceRevision` as a new head. Send `generation`, the current head in `baseRevision`, and `device`. |
 | `DELETE /versions/{revisionId}` | Delete a noncurrent version. Pass `?generation={uuid}` after a clear. |
 | `POST /clear` | Remove the slot's versions. Send `generation`, the current head in `baseRevision`, and a fresh UUID `requestId`. |
@@ -176,7 +176,8 @@ Schedule `npm run saves:cleanup` with the same database and S3 configuration.
 It deletes up to 100 unreferenced objects per run and is safe to retry. Deletions
 wait five minutes for previously issued download URLs to expire. Abandoned
 uploads become eligible after one hour. Back up the database and bucket
-together. Qt profile selection, syncing and local recovery are tracked in CG-08.
+together. Qt uses this API for manual backups, history and local restores when
+an installation matches a signed profile.
 
 ## Native accounts and profiles
 

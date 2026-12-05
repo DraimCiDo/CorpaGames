@@ -181,6 +181,9 @@ test('cloud saves retain conflicts, restore versions and isolate accounts on Pos
   assert.equal((await request('PUT', version(first), root, alice)).json().status, 'generation_changed');
   const replacement = randomUUID();
   assert.equal((await request('PUT', version(replacement), { ...root, generation }, alice)).statusCode, 200);
+  const replacementDetails = await request('GET', version(replacement), undefined, alice);
+  assert.equal(replacementDetails.statusCode, 200);
+  assert.equal(replacementDetails.json().generation, generation);
   assert.equal((await request('POST', `${path}/clear`, clear, alice)).json().head, replacement);
   assert.equal((await history()).head, replacement);
   await pool.query('DELETE FROM accounts');

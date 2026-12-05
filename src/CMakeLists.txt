@@ -29,6 +29,7 @@ set(ARACHNEL_APP_SOURCES
     src/core/platform/local_achievements.cpp
     src/core/platform/cloud_save_profile.cpp
     src/core/platform/cloud_save_snapshot.cpp
+    src/core/platform/cloud_save_restore.cpp
     src/core/facade/core_cloud_saves.cpp
     src/core/social/platform_friends.cpp
     src/core/social/platform_chat.cpp

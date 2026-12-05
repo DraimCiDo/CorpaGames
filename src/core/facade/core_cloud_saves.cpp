@@ -1,6 +1,7 @@
 #include "core_controller_impl.h"
 
 #include "cloud_save_profile.h"
+#include "cloud_save_restore.h"
 #include "cloud_save_snapshot.h"
 #include "platform_account.h"
 
@@ -8,13 +9,16 @@
 #include <QFile>
 #include <QFutureWatcher>
 #include <QHostInfo>
+#include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUuid>
 #include <QtConcurrent>
+#include <memory>
 
 namespace arachnel::core {
 
@@ -58,14 +62,14 @@ QString profileDirectory(const SaveProfile& profile, const LibraryGame& game, co
 {
     const auto& root = profile.root;
     if (root == QLatin1String("install"))
-        return checkedSaveDirectory(game.installPath, profile.directory);
+        return checkedSaveDirectory(game.installPath, profile.directory, true);
     if (profile.runtime == QLatin1String("proton")) {
         if (!proton || !portableSavePath(game.id) || game.id.contains(u'/'))
             return {};
         const auto windowsPath = root == QLatin1String("documents") ? QStringLiteral("Documents")
             : root == QLatin1String("roaming") ? QStringLiteral("AppData/Roaming") : QStringLiteral("AppData/Local");
         const auto prefix = game.id + QStringLiteral("/pfx/drive_c/users/steamuser/") + windowsPath;
-        return checkedSaveDirectory(proton->compatDataRoot(), prefix + u'/' + profile.directory);
+        return checkedSaveDirectory(proton->compatDataRoot(), prefix + u'/' + profile.directory, true);
     }
     QString anchor;
     if (profile.runtime == QLatin1String("windows")) {
@@ -75,7 +79,7 @@ QString profileDirectory(const SaveProfile& profile, const LibraryGame& game, co
         anchor = QStandardPaths::writableLocation(root == QLatin1String("data")
             ? QStandardPaths::GenericDataLocation : QStandardPaths::GenericConfigLocation);
     }
-    return checkedSaveDirectory(anchor, profile.directory);
+    return checkedSaveDirectory(anchor, profile.directory, true);
 }
 
 QString hashKey(const QJsonArray& values)
@@ -93,6 +97,53 @@ QString deviceLabel()
 {
     const auto name = QHostInfo::localHostName().trimmed();
     return name.isEmpty() ? QStringLiteral("CorpaGames") : name.left(64);
+}
+
+QString cloudSaveRoute(const SaveProfile& profile)
+{
+    return QStringLiteral("/v1/me/saves/") + profile.gameId + u'/' + profile.slot;
+}
+
+bool loopbackHost(const QString& host)
+{
+    return QHostAddress(host).isLoopback() || host.compare(QLatin1String("localhost"), Qt::CaseInsensitive) == 0;
+}
+
+bool validDownloadUrl(const QUrl& url, const QUrl& api)
+{
+    return url.isValid() && !url.host().isEmpty() && url.userInfo().isEmpty() && !url.hasFragment()
+        && (url.scheme() == QLatin1String("https")
+            || (url.scheme() == QLatin1String("http") && loopbackHost(url.host()) && loopbackHost(api.host())));
+}
+
+constexpr qsizetype maxSaveMetadataBytes = 512 * 1024;
+
+void consumeResponse(QNetworkReply* reply, qsizetype limit, QObject* context,
+                     const std::function<void(bool, int, QByteArray)>& done)
+{
+    auto contents = std::make_shared<QByteArray>();
+    const auto read = [reply, contents, limit]() {
+        const qsizetype available = reply->bytesAvailable();
+        if (available > limit - contents->size()) {
+            reply->abort();
+            return false;
+        }
+        if (available > 0)
+            contents->append(reply->read(available));
+        return true;
+    };
+    reply->setReadBufferSize(limit + 1);
+    QObject::connect(reply, &QNetworkReply::readyRead, reply, [read]() { read(); });
+    QObject::connect(reply, &QNetworkReply::finished, context, [reply, contents, read, done]() {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const bool ok = reply->error() == QNetworkReply::NoError && read();
+        done(ok, status, std::move(*contents));
+    });
+    QTimer::singleShot(30000, reply, [reply]() {
+        if (reply->isRunning())
+            reply->abort();
+    });
 }
 
 } // namespace
@@ -141,7 +192,9 @@ QVariantMap CoreController::cloudSaveInfo(const QString& gameId) const
     QSettings settings;
     return {
         {QStringLiteral("supported"), true},
-        {QStringLiteral("ready"), !selection.directory.isEmpty()},
+        {QStringLiteral("ready"), QFileInfo(selection.directory).isDir()},
+        {QStringLiteral("canRestore"), !selection.directory.isEmpty()},
+        {QStringLiteral("scope"), selection.settingsKey},
         {QStringLiteral("enabled"), !selection.settingsKey.isEmpty()
              && settings.value(selection.settingsKey + QStringLiteral("/enabled")).toBool()},
         {QStringLiteral("busy"), !m_cloudSaveBusyGame.isEmpty()},
@@ -163,7 +216,7 @@ void CoreController::setCloudSaveEnabled(const QString& gameId, bool enabled)
 void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
 {
     const auto selection = configuredCloudSave(gameId);
-    if (selection.settingsKey.isEmpty() || selection.directory.isEmpty() || !m_cloudSaveBusyGame.isEmpty())
+    if (selection.settingsKey.isEmpty() || !QFileInfo(selection.directory).isDir() || !m_cloudSaveBusyGame.isEmpty())
         return;
     if (gameRunning() || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
         return;
@@ -220,8 +273,7 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
             return;
         }
 
-        const auto route = QStringLiteral("/v1/me/saves/") + selection.profile.gameId
-            + u'/' + selection.profile.slot + QStringLiteral("/versions/") + id;
+        const auto route = cloudSaveRoute(selection.profile) + QStringLiteral("/versions/") + id;
         const QJsonObject body{{QStringLiteral("generation"), nullableId(generation)},
                                {QStringLiteral("baseRevision"), nullableId(base)},
                                {QStringLiteral("device"), device}, {QStringLiteral("files"), snapshot.files}};
@@ -274,6 +326,149 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
     watcher->setFuture(QtConcurrent::run([selection]() {
         return captureCloudSave(selection.directory, selection.profile.patterns);
     }));
+}
+
+bool CoreController::prepareCloudSaveLaunch(const QString& gameId)
+{
+    if (m_cloudSaveRestoring) {
+        showNotice(QCoreApplication::translate("Core", "Wait for cloud save recovery to finish"));
+        return false;
+    }
+    const auto selection = configuredCloudSave(gameId);
+    if (!selection.directory.isEmpty() && !recoverCloudSaveDirectory(selection.directory)) {
+        showNotice(QCoreApplication::translate("Core", "Could not recover the local save folder"));
+        return false;
+    }
+    return true;
+}
+
+void CoreController::loadCloudSaveHistory(const QString& gameId)
+{
+    const auto selection = configuredCloudSave(gameId);
+    if (selection.settingsKey.isEmpty() || !m_cloudSaveBusyGame.isEmpty()
+        || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
+        return;
+
+    const auto token = m_platformAccount->m_accessToken;
+    m_cloudSaveBusyGame = gameId;
+    emit cloudSaveChanged(gameId, QStringLiteral("loading_history"));
+    auto* reply = m_platformAccount->m_network.get(m_platformAccount->apiRequest(cloudSaveRoute(selection.profile), false));
+    consumeResponse(reply, maxSaveMetadataBytes, this, [this, gameId, key = selection.settingsKey, token](bool ok, int code, QByteArray bytes) {
+        m_cloudSaveBusyGame.clear();
+        const auto response = QJsonDocument::fromJson(bytes).object();
+        if (m_platformAccount->m_accessToken != token || configuredCloudSave(gameId).settingsKey != key) {
+            emit cloudSaveChanged(gameId, QStringLiteral("cancelled"));
+            return;
+        }
+        if (!ok || code != 200 || !response.value(QStringLiteral("versions")).isArray()) {
+            emit cloudSaveHistoryChanged(gameId, {});
+            emit cloudSaveChanged(gameId, QStringLiteral("history_failed"));
+            return;
+        }
+        emit cloudSaveHistoryChanged(gameId, response.toVariantMap());
+        emit cloudSaveChanged(gameId, QStringLiteral("history_ready"));
+    });
+}
+
+void CoreController::restoreCloudSave(const QString& gameId, const QString& revisionId)
+{
+    const auto selection = configuredCloudSave(gameId);
+    const auto revision = QUuid::fromString(revisionId);
+    if (selection.settingsKey.isEmpty() || selection.directory.isEmpty() || revision.isNull()
+        || !m_cloudSaveBusyGame.isEmpty() || gameRunning() || m_runtimeSetupInProgress
+        || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
+        return;
+    const auto id = revision.toString(QUuid::WithoutBraces);
+    const auto token = m_platformAccount->m_accessToken;
+    const auto complete = [this, gameId](const QString& status) {
+        m_cloudSaveRestoring = false;
+        m_cloudSaveBusyGame.clear();
+        emit cloudSaveChanged(gameId, status);
+    };
+    const auto stillSelected = [this, gameId, selection, token]() {
+        const auto current = configuredCloudSave(gameId);
+        return m_platformAccount->m_accessToken == token && !gameRunning() && !m_runtimeSetupInProgress
+            && current.directory == selection.directory && current.settingsKey == selection.settingsKey;
+    };
+    m_cloudSaveRestoring = true;
+    m_cloudSaveBusyGame = gameId;
+    emit cloudSaveChanged(gameId, QStringLiteral("downloading_save"));
+    auto request = m_platformAccount->apiRequest(cloudSaveRoute(selection.profile) + QStringLiteral("/versions/") + id, false);
+    auto* reply = m_platformAccount->m_network.get(request);
+    consumeResponse(reply, maxSaveMetadataBytes, this,
+                    [this, gameId, id, selection, stillSelected, complete](bool ok, int code, QByteArray details) {
+        if (!stillSelected()) {
+            complete(QStringLiteral("cancelled"));
+            return;
+        }
+        const auto metadata = QJsonDocument::fromJson(details).object();
+        if (!ok || code != 200) {
+            complete(QStringLiteral("download_failed"));
+            return;
+        }
+        const auto manifest = metadata.value(QStringLiteral("manifest")).toArray();
+        const auto size = metadata.value(QStringLiteral("size")).toInteger(-1);
+        const auto generation = metadata.value(QStringLiteral("generation"));
+        const QUrl url(metadata.value(QStringLiteral("downloadUrl")).toString(), QUrl::StrictMode);
+        if (metadata.value(QStringLiteral("id")).toString() != id || manifest.isEmpty() || manifest.size() > 256
+            || size < 0 || size > cloudSaveMaxBytes || (!generation.isNull() && QUuid(generation.toString()).isNull())
+            || !validDownloadUrl(url, m_platformAccount->m_apiUrl)) {
+            complete(QStringLiteral("invalid_cloud_save"));
+            return;
+        }
+
+        QNetworkRequest download(url);
+        download.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+        download.setAttribute(QNetworkRequest::AuthenticationReuseAttribute, QNetworkRequest::Manual);
+        download.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+        download.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+        download.setTransferTimeout(15000);
+        auto* network = new QNetworkAccessManager(this);
+        auto* object = network->get(download);
+        consumeResponse(object, size, this,
+                        [this, gameId, id, selection, manifest, size, generation, stillSelected, complete, network](
+                             bool ok, int code, QByteArray bytes) {
+            network->deleteLater();
+            if (!stillSelected()) {
+                complete(QStringLiteral("cancelled"));
+                return;
+            }
+            if (!ok || code != 200 || bytes.size() != size) {
+                complete(QStringLiteral("download_failed"));
+                return;
+            }
+            const auto files = verifyCloudSave(manifest, bytes, selection.profile.patterns);
+            if (!files) {
+                complete(QStringLiteral("invalid_cloud_save"));
+                return;
+            }
+            emit cloudSaveChanged(gameId, QStringLiteral("applying_save"));
+            auto* watcher = new QFutureWatcher<QString>(this);
+            const auto cancelled = std::make_shared<std::atomic_bool>(false);
+            const auto checkSelection = [stillSelected, cancelled]() {
+                if (!stillSelected())
+                    cancelled->store(true);
+            };
+            connect(m_platformAccount, &PlatformAccount::stateChanged, watcher, checkSelection);
+            connect(&m_libraryStore, &LibraryStore::gamesChanged, watcher, checkSelection);
+            connect(watcher, &QFutureWatcher<QString>::finished, this, [watcher, selection, generation, id, complete]() {
+                const auto status = watcher->result();
+                watcher->deleteLater();
+                if (status == QLatin1String("restored") || status == QLatin1String("restored_backup")) {
+                    QSettings settings;
+                    settings.beginGroup(selection.settingsKey);
+                    settings.setValue(QStringLiteral("generation"), generation.toString());
+                    settings.setValue(QStringLiteral("baseRevision"), id);
+                    for (const auto* key : {"observedGeneration", "pendingId", "pendingFingerprint", "lastContentHash"})
+                        settings.remove(QString::fromLatin1(key));
+                }
+                complete(status);
+            });
+            watcher->setFuture(QtConcurrent::run([selection, files = *files, cancelled]() {
+                return restoreCloudSaveDirectory(selection.directory, files, selection.profile.patterns, cancelled.get());
+            }));
+        });
+    });
 }
 
 } // namespace arachnel::core

@@ -36,11 +36,12 @@ export async function readCloudSaveHistory(pool: Pool, { profileId, gameId, slot
 }
 
 export async function readCloudSaveVersion(pool: Pool, { profileId, gameId, slot }: SaveScope, id: string) {
-  const { rows: [result] } = await pool.query<Version & { objectId: string; manifest: SaveFile[]; size: number }>(`
+  const { rows: [result] } = await pool.query<Version & { objectId: string; manifest: SaveFile[]; size: number; generation: string | null }>(`
     SELECT v.id, v.device, v.parent_id AS parent, v.created_at AS "createdAt", v.published,
-      o.id AS "objectId", o.manifest, o.size_bytes AS size
+      o.id AS "objectId", o.manifest, o.size_bytes AS size, stream.generation
     FROM cloud_save_versions AS v JOIN cloud_save_objects AS o ON o.id = v.object_id
     JOIN accounts AS account ON account.id = v.account_id
+    JOIN cloud_save_streams AS stream USING (account_id, game_id, slot)
     WHERE account.profile_id = $1 AND (v.game_id, v.slot, v.id) = ($2, $3, $4)
   `, [profileId, gameId, slot, id]);
   return result ?? null;

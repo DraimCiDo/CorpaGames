@@ -83,6 +83,8 @@
     Q_INVOKABLE QVariantMap cloudSaveInfo(const QString& gameId) const;
     Q_INVOKABLE void setCloudSaveEnabled(const QString& gameId, bool enabled);
     Q_INVOKABLE void uploadCloudSave(const QString& gameId, bool afterReset = false);
+    Q_INVOKABLE void loadCloudSaveHistory(const QString& gameId);
+    Q_INVOKABLE void restoreCloudSave(const QString& gameId, const QString& revisionId);
     Q_INVOKABLE bool isEntryPlayable(const QString&) const;
     Q_INVOKABLE bool isEntryDownloadComplete(const QString&) const;
     Q_INVOKABLE bool entryDownloadFilesExist(const QString&) const;

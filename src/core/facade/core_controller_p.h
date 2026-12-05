@@ -4,6 +4,7 @@
     explicit CoreController(QObject* parent = nullptr);
     void initializeServices();
     ConfiguredCloudSave configuredCloudSave(const QString& gameId) const;
+    bool prepareCloudSaveLaunch(const QString& gameId);
 
     QString sourceWebsiteFor(const QString&) const;
     void applyMetadataToEntry(CatalogEntry&, const GameMetadata&) const;
@@ -105,6 +106,7 @@
     GameUpdateService* m_gameUpdates = nullptr;
     LaunchController* m_launchController = nullptr;
     QString m_cloudSaveBusyGame;
+    bool m_cloudSaveRestoring = false;
     PlayTimeStore* m_playTimeStore = nullptr;
     RuntimeDependencyService* m_runtimeDependencyService = nullptr;
     ProtonManager* m_protonManager = nullptr;

@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+class QFile;
+
 namespace arachnel::core {
 
 struct SaveSnapshot {
@@ -11,6 +13,7 @@ struct SaveSnapshot {
     QJsonArray files;
 };
 
+bool openCloudSaveFile(QFile& file, const QString& path);
 SaveSnapshot captureCloudSave(const QString& directory, const QStringList& patterns);
 
 } // namespace arachnel::core

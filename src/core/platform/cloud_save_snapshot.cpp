@@ -30,7 +30,9 @@ constexpr qint64 maxBytes = 8 * 1024 * 1024;
 constexpr int maxFiles = 256;
 constexpr int maxEntriesExamined = 8192;
 
-bool openSaveFile(QFile& file, const QString& path)
+} // namespace
+
+bool openCloudSaveFile(QFile& file, const QString& path)
 {
 #ifdef Q_OS_UNIX
     const auto parts = path.split(u'/', Qt::SkipEmptyParts);
@@ -83,6 +85,8 @@ bool openSaveFile(QFile& file, const QString& path)
     return false;
 #endif
 }
+
+namespace {
 
 SaveSnapshot captureOnce(const QString& directory, const QStringList& patterns)
 {
@@ -158,7 +162,7 @@ SaveSnapshot captureOnce(const QString& directory, const QStringList& patterns)
             return {QStringLiteral("unsafe"), {}};
         const auto absolute = QDir(root).filePath(path);
         QFile file;
-        if (!openSaveFile(file, absolute))
+        if (!openCloudSaveFile(file, absolute))
             return {QStringLiteral("unsafe"), {}};
         const auto expected = file.size();
         if (expected < 0 || expected > maxBytes - total)

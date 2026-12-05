@@ -223,7 +223,7 @@ bool cloudSavePlainEntry(const QString& path)
     return true;
 }
 
-QString checkedSaveDirectory(const QString& anchor, const QString& relative)
+QString checkedSaveDirectory(const QString& anchor, const QString& relative, bool allowMissingLeaf)
 {
     if (!QDir::isAbsolutePath(anchor) || !portableSavePath(relative)
         || !cloudSavePlainEntry(anchor) || !QFileInfo(anchor).isDir())
@@ -231,8 +231,13 @@ QString checkedSaveDirectory(const QString& anchor, const QString& relative)
     QString current = QFileInfo(anchor).canonicalFilePath();
     if (current.isEmpty())
         return {};
-    for (const auto& segment : relative.split(u'/')) {
-        current = QDir(current).filePath(segment);
+    const auto parts = relative.split(u'/');
+    for (qsizetype index = 0; index < parts.size(); ++index) {
+        current = QDir(current).filePath(parts[index]);
+        const QFileInfo entry(current);
+        if (allowMissingLeaf && index == parts.size() - 1
+            && !entry.exists() && !entry.isSymLink() && !entry.isJunction())
+            return current;
         if (!cloudSavePlainEntry(current) || !QFileInfo(current).isDir())
             return {};
     }

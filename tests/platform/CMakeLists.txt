@@ -86,6 +86,7 @@ qt_add_executable(cloud_save_profile_test
     cloud_save_profile_test.cpp
     "${core}/platform/cloud_save_profile.cpp"
     "${core}/platform/cloud_save_snapshot.cpp"
+    "${core}/platform/cloud_save_restore.cpp"
 )
 target_compile_features(cloud_save_profile_test PRIVATE cxx_std_20)
 target_include_directories(cloud_save_profile_test PRIVATE "${core}/platform")

@@ -1,4 +1,5 @@
 #include "cloud_save_profile.h"
+#include "cloud_save_restore.h"
 #include "cloud_save_snapshot.h"
 
 #include <QCryptographicHash>
@@ -21,6 +22,19 @@ void writeFile(const QString& path, const QByteArray& data)
     QCOMPARE(file.write(data), data.size());
 }
 
+QByteArray readFile(const QString& path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+QJsonObject manifestEntry(const QString& path, const QByteArray& bytes)
+{
+    return {{QStringLiteral("path"), path}, {QStringLiteral("size"), bytes.size()},
+            {QStringLiteral("sha256"), QString::fromLatin1(
+                 QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex())}};
+}
+
 } // namespace
 
 class CloudSaveProfileTest : public QObject
@@ -32,6 +46,9 @@ private slots:
     void acceptsOnlyPortableRelativePaths();
     void snapshotsOnlyAllowedFiles();
     void refusesLinksAndOversizedSaves();
+    void verifiesDownloadedBytesAndProfilePaths();
+    void restoresUsingBackupAndPreservesUnrelatedFiles();
+    void recoversAnInterruptedDirectorySwap();
 };
 
 void CloudSaveProfileTest::validatesSignedSelectorAndRejectsTampering()
@@ -139,6 +156,92 @@ void CloudSaveProfileTest::refusesLinksAndOversizedSaves()
     QVERIFY(huge.resize(8 * 1024 * 1024 + 1));
     huge.close();
     QCOMPARE(captureCloudSave(saves, {QStringLiteral("*.sav")}).status, QStringLiteral("limit"));
+}
+
+void CloudSaveProfileTest::verifiesDownloadedBytesAndProfilePaths()
+{
+    const QStringList patterns{QStringLiteral("slots/*.sav"), QStringLiteral("profile.json")};
+    const QJsonArray manifest{manifestEntry(QStringLiteral("slots/slot.sav"), "slot"),
+                              manifestEntry(QStringLiteral("profile.json"), "{}")};
+    const auto files = verifyCloudSave(manifest, "slot{}", patterns);
+    QVERIFY(files);
+    QCOMPARE(files->value(QStringLiteral("slots/slot.sav")), QByteArray("slot"));
+    QVERIFY(!verifyCloudSave(manifest, "slot", patterns));
+    QVERIFY(!verifyCloudSave(manifest, "slot{}extra", patterns));
+    QVERIFY(!verifyCloudSave(manifest, "Slot{}", patterns));
+    QVERIFY(!verifyCloudSave({manifestEntry(QStringLiteral("slots/../outside.sav"), "X")}, "X", patterns));
+    QVERIFY(!verifyCloudSave({manifestEntry(QStringLiteral("slots/nested/injected.sav"), "X")}, "X", patterns));
+    QVERIFY(!verifyCloudSave({manifestEntry(QStringLiteral("notes.txt"), "X")}, "X", patterns));
+    QVERIFY(!verifyCloudSave({manifestEntry(QStringLiteral("slots/profile.sav"), "X"),
+                              manifestEntry(QStringLiteral("slots/PROFILE.sav"), "Y")}, "XY", patterns));
+    QVERIFY(!verifyCloudSave({manifestEntry(QStringLiteral("slots/file.sav"), "X"),
+                              manifestEntry(QStringLiteral("slots/file.sav/nested.sav"), "Y")}, "XY",
+                             {QStringLiteral("slots/*.sav"), QStringLiteral("slots/file.sav/*.sav")}));
+}
+
+void CloudSaveProfileTest::restoresUsingBackupAndPreservesUnrelatedFiles()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QDir root(QFileInfo(directory.path()).canonicalFilePath());
+    const auto target = root.filePath(QStringLiteral("saves"));
+    QVERIFY(root.mkpath(QStringLiteral("saves/slots")));
+    writeFile(root.filePath(QStringLiteral("saves/slots/old.sav")), "previous");
+    writeFile(root.filePath(QStringLiteral("saves/settings.ini")), "unrelated");
+    const auto patterns = QStringList{QStringLiteral("slots/*.sav")};
+    const CloudSaveFiles files{{QStringLiteral("slots/new.sav"), QByteArray("downloaded")}};
+    const std::atomic_bool cancelled{true};
+    QCOMPARE(restoreCloudSaveDirectory(target, files, patterns, &cancelled), QStringLiteral("cancelled"));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("saves/slots/old.sav"))), QByteArray("previous"));
+    QCOMPARE(restoreCloudSaveDirectory(target, files, patterns), QStringLiteral("restored_backup"));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("saves/slots/new.sav"))), QByteArray("downloaded"));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("saves/settings.ini"))), QByteArray("unrelated"));
+    QVERIFY(!QFileInfo::exists(root.filePath(QStringLiteral("saves/slots/old.sav"))));
+    const auto backups = root.entryList({QStringLiteral(".corpagames-save-backup-*")}, QDir::Dirs | QDir::Hidden);
+    QCOMPARE(backups.size(), 1);
+    QCOMPARE(readFile(root.filePath(backups.first() + QStringLiteral("/previous/slots/old.sav"))), QByteArray("previous"));
+    QCOMPARE(restoreCloudSaveDirectory(root.filePath(QStringLiteral("fresh")), files, patterns), QStringLiteral("restored"));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("fresh/slots/new.sav"))), QByteArray("downloaded"));
+#ifdef Q_OS_UNIX
+    QVERIFY(QFile::link(root.filePath(QStringLiteral("saves/settings.ini")), root.filePath(QStringLiteral("saves/alias"))));
+    QCOMPARE(restoreCloudSaveDirectory(target, {{QStringLiteral("slots/new.sav"), "malformed"}}, patterns),
+             QStringLiteral("restore_failed"));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("saves/slots/new.sav"))), QByteArray("downloaded"));
+#endif
+}
+
+void CloudSaveProfileTest::recoversAnInterruptedDirectorySwap()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QDir root(QFileInfo(directory.path()).canonicalFilePath());
+    const auto target = root.filePath(QStringLiteral("saves"));
+#ifdef Q_OS_WIN
+    const auto identity = QByteArrayLiteral("SAVES");
+#else
+    const auto identity = QByteArrayLiteral("saves");
+#endif
+    const auto hash = QCryptographicHash::hash(identity, QCryptographicHash::Sha256).toHex().left(24);
+    const auto work = QStringLiteral(".corpagames-save-restore-") + QString::fromLatin1(hash);
+    QVERIFY(root.mkpath(work + QStringLiteral("/previous")));
+    QVERIFY(root.mkpath(work + QStringLiteral("/candidate")));
+    writeFile(root.filePath(work + QStringLiteral("/state")), "CorpaGames save restore 1\n");
+    writeFile(root.filePath(work + QStringLiteral("/previous/a.sav")), "original");
+    writeFile(root.filePath(work + QStringLiteral("/candidate/a.sav")), "new");
+    QVERIFY(recoverCloudSaveDirectory(target));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("saves/a.sav"))), QByteArray("original"));
+    QVERIFY(!QFileInfo::exists(root.filePath(work)));
+    QVERIFY(root.mkpath(work + QStringLiteral("/previous")));
+    writeFile(root.filePath(work + QStringLiteral("/state")), "CorpaGames save restore 1\n");
+    QVERIFY(QFile::rename(root.filePath(QStringLiteral("saves/a.sav")),
+                          root.filePath(work + QStringLiteral("/previous/a.sav"))));
+    writeFile(root.filePath(QStringLiteral("saves/a.sav")), "published");
+    QVERIFY(recoverCloudSaveDirectory(target));
+    QCOMPARE(readFile(root.filePath(QStringLiteral("saves/a.sav"))), QByteArray("published"));
+    const auto backups = root.entryList({QStringLiteral(".corpagames-save-backup-*")}, QDir::Dirs | QDir::Hidden);
+    QCOMPARE(backups.size(), 1);
+    QCOMPARE(readFile(root.filePath(backups.first() + QStringLiteral("/previous/a.sav"))), QByteArray("original"));
+    QVERIFY(checkedSaveDirectory(root.path(), QStringLiteral("unused"), true).endsWith(QStringLiteral("/unused")));
 }
 
 QTEST_GUILESS_MAIN(CloudSaveProfileTest)

@@ -44,6 +44,8 @@ void CoreController::launchGame(const QString& gameId, const QString& optionId)
     const LibraryGame* game = m_libraryStore.gameById(gameId);
     if (!game)
         return;
+    if (!prepareCloudSaveLaunch(gameId))
+        return;
     if (game->isSteamImport()) {
         bool ok = false;
         const uint appId = game->steamAppId.toUInt(&ok);
@@ -59,7 +61,7 @@ void CoreController::launchGame(const QString& gameId, const QString& optionId)
         return;
     }
     prepareRuntimeDependenciesForGame(*game, [this, gameId, optionId](bool ready) {
-        if (ready && m_launchController)
+        if (ready && m_launchController && prepareCloudSaveLaunch(gameId))
             m_launchController->launchGame(gameId, optionId);
     });
 }
