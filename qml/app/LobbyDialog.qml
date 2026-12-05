@@ -47,7 +47,8 @@ MD.Dialog {
     QQC.ScrollView {
         id: scroll
         width: root.availableWidth
-        height: Math.min(root.scrollHeight, content.implicitHeight)
+        implicitHeight: Math.min(root.scrollHeight, content.implicitHeight)
+        height: implicitHeight
         contentWidth: availableWidth
         clip: true
         QQC.ScrollBar.horizontal.policy: QQC.ScrollBar.AlwaysOff
