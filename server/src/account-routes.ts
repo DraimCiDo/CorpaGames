@@ -1,0 +1,464 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Pool } from 'pg';
+import { profileVisibilities, provisionAccount, readAccount, readPublicProfile, updateOwnProfile } from './accounts.js';
+import type { ProfilePatch } from './accounts.js';
+import type { AccountAuthenticator, AccountIdentity } from './oidc.js';
+import { playTimeIntervalSchema, playTimeSummarySchema, readPlayTime, recordPlayTime } from './play-time.js';
+import type { PlayTimeInterval } from './play-time.js';
+import { nativeSessionHash } from './native-auth.js';
+import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibility } from './profile-activity.js';
+import type { ActivityVisibility } from './profile-activity.js';
+import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
+import { compareLocalProgress, publishLocalProgress, unpublishLocalProgress } from './local-achievements.js';
+import { readAchievementWallet } from './achievement-wallet.js';
+import { registerCloudSaves } from './cloud-save-routes.js';
+import { registerLobbies } from './lobby-routes.js';
+import type { SaveStorage } from './cloud-save-storage.js';
+import type { FriendAction } from './friends.js';
+
+import { markDirectMessagesRead, readDirectMessages, sendDirectMessage } from './direct-messages.js';
+import type { MessageDraft, MessagePage } from './direct-messages.js';
+
+import { reportChatMessage, reportReasons } from './chat-moderation.js';
+import type { ReportReason } from './chat-moderation.js';
+
+import { reportAccountProfile } from './profile-reports.js';
+import { issueTransfer, redeemTransfer } from './contact-transfer.js';
+import type { LegacyContact } from './contact-transfer.js';
+
+const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
+const visibility = { type: 'string', enum: profileVisibilities };
+const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
+const uuid = { type: 'string', format: 'uuid' };
+const profileParams = { type: 'object', required: ['profileId'], properties: { profileId: uuid } };
+const messageCursor = { type: 'string', pattern: '^(0|[1-9][0-9]{0,17})$' };
+const messageBody = { type: 'string', minLength: 1, maxLength: 2000 };
+const messageSchema = {
+  type: 'object', required: ['id', 'senderId', 'clientId', 'body', 'sentAt'],
+  properties: { id: messageCursor, senderId: uuid, clientId: uuid, body: messageBody, sentAt: { type: 'string', format: 'date-time' } },
+};
+const activitySchema = {
+  type: 'object', nullable: true, required: ['online', 'game'], properties: {
+    online: { type: 'boolean' },
+    game: { type: 'object', nullable: true, required: ['id', 'title'], properties: { id: uuid, title: { type: 'string' } } },
+  },
+};
+const publicProfileSchema = {
+  type: 'object', required: ['profileId', 'displayName'], properties: {
+    ...publicProfileFields, playTimeMilliseconds: { type: 'integer', minimum: 0 }, activity: activitySchema,
+  },
+};
+const friendListSchema = {
+  type: 'object', required: ['contacts'],
+  properties: { contacts: { type: 'array', items: {
+    type: 'object', required: ['profileId', 'displayName', 'relation', 'relationshipId', 'publicProfile', 'canViewProfile', 'activity', 'unreadMessages'],
+    properties: {
+      ...publicProfileFields, relation: { type: 'string', enum: ['friend', 'incoming', 'outgoing', 'blocked'] },
+      unreadMessages: { type: 'integer', minimum: 0 },
+      relationshipId: { ...uuid, nullable: true }, publicProfile: { type: 'boolean' },
+      canViewProfile: { type: 'boolean' }, activity: activitySchema,
+    },
+  } } },
+};
+const activityVisibilitySchema = {
+  type: 'object', required: ['sharePlayTime', 'shareLauncherActivity'], additionalProperties: false,
+  properties: { sharePlayTime: { type: 'boolean' }, shareLauncherActivity: { type: 'boolean' } },
+};
+const ownProfileSchema = {
+  type: 'object', required: ['profileId', 'displayName', 'visibility'], properties: { ...publicProfileFields, visibility },
+};
+const ownProfileResponse = { security: [{ platformBearer: [] }], response: { 200: ownProfileSchema } };
+
+async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup: () => Promise<unknown>) {
+  try {
+    const profile = await lookup();
+    return profile ?? reply.code(404).send({ status: 'not_found' });
+  } catch (error) {
+    request.log.error({ error: error instanceof Error ? error.name : 'Unknown' }, 'Profile operation failed');
+    return reply.code(503).send({ status: 'unavailable' });
+  }
+}
+
+export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator,
+  notifyChat: (...owners: string[]) => void, notifyLobbies: (...owners: string[]) => void, saveStorage?: SaveStorage,
+) {
+  async function ownProfile(
+    request: FastifyRequest, reply: FastifyReply, operation: (identity: AccountIdentity) => Promise<unknown>,
+  ) {
+    reply.header('cache-control', 'no-store');
+    const identity = await authenticate(request.headers.authorization);
+    if (!identity) return reply.header('www-authenticate', 'Bearer').code(401).send({ status: 'unauthenticated' });
+    if (!identity.scopes.includes('profile')) return reply.code(403).send({ status: 'forbidden' });
+    return sendProfile(request, reply, () => operation(identity));
+  }
+
+  if (saveStorage) registerCloudSaves(app, pool, saveStorage, ownProfile);
+  registerLobbies(app, pool, ownProfile, notifyLobbies);
+
+  app.put('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
+    ownProfile(request, reply, (identity) => provisionAccount(pool, identity)));
+
+  app.get('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
+    ownProfile(request, reply, (identity) => readAccount(pool, identity)));
+
+  app.get<{ Querystring: { before?: string } }>('/v1/me/wallet', {
+    schema: {
+      security: ownProfileResponse.security,
+      querystring: { type: 'object', properties: { before: { type: 'string', pattern: '^[1-9][0-9]{0,18}$' } } },
+      response: { 200: {
+        type: 'object',
+        required: ['balance', 'entries', 'nextBefore'],
+        properties: {
+          balance: { type: 'string' },
+          nextBefore: { type: ['string', 'null'] },
+          entries: { type: 'array', items: {
+            type: 'object',
+            required: ['id', 'delta', 'recordedAt', 'achievement', 'game', 'reversesId', 'policyVersion'],
+            properties: {
+              id: { type: 'string' }, delta: { type: 'integer' }, recordedAt: { type: 'string', format: 'date-time' },
+              achievement: { type: 'string' }, game: { type: 'string' }, reversesId: { type: ['string', 'null'] },
+              policyVersion: { type: 'integer' },
+            },
+          } },
+        },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const { before } = request.query;
+    if (before && BigInt(before) > 9223372036854775807n)
+      return reply.code(400).send({ status: 'invalid_cursor' });
+    const owner = await readAccount(pool, identity);
+    return owner ? readAchievementWallet(pool, owner.profileId, before) : null;
+  }));
+
+  const progressPath = '/v1/me/achievement-progress/steam/:appId';
+  const progressSchema = {
+    security: ownProfileResponse.security,
+    params: { type: 'object', required: ['appId'], properties: {
+      appId: { type: 'integer', minimum: 1, maximum: 4294967295 },
+    } },
+  };
+  app.get<{ Params: { appId: number } }>(progressPath, { schema: progressSchema }, (request, reply) =>
+    ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      return owner ? compareLocalProgress(pool, owner.profileId, request.params.appId) : null;
+    }));
+  app.put<{ Params: { appId: number }; Body: { unlockedIds: string[] } }>(progressPath, {
+    bodyLimit: 1024 * 1024,
+    schema: { ...progressSchema, body: {
+      type: 'object', required: ['unlockedIds'], additionalProperties: false,
+      properties: { unlockedIds: { type: 'array', uniqueItems: true, maxItems: 10_000,
+        items: { type: 'string', minLength: 1, maxLength: 250, pattern: '^[^\\x00-\\x1f\\x7f]+$' },
+      } },
+    } },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner ? publishLocalProgress(pool, owner.profileId, request.params.appId, request.body.unlockedIds) : null;
+  }));
+  app.delete<{ Params: { appId: number } }>(progressPath, { schema: progressSchema }, (request, reply) =>
+    ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      return owner ? unpublishLocalProgress(pool, owner.profileId, request.params.appId) : null;
+    }));
+
+  app.patch<{ Body: ProfilePatch }>('/v1/me/profile', {
+    bodyLimit: 1024,
+    schema: {
+      ...ownProfileResponse,
+      body: {
+        type: 'object', minProperties: 1, additionalProperties: false,
+        properties: { displayName, visibility },
+      },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const patch = request.body;
+    if (patch.displayName === undefined && patch.visibility === undefined) {
+      return reply.code(400).send({ status: 'invalid_profile' });
+    }
+    if (typeof patch.displayName === 'string') {
+      const name = patch.displayName.normalize('NFC').trim();
+      if (!name || [...name].length > 64 || /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(name)) {
+        return reply.code(400).send({ status: 'invalid_display_name' });
+      }
+      patch.displayName = name;
+    }
+    return updateOwnProfile(pool, identity, patch);
+  }));
+
+  app.get('/v1/me/play-time', {
+    schema: { security: ownProfileResponse.security, response: { 200: playTimeSummarySchema } },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const profile = await readAccount(pool, identity);
+    return profile && readPlayTime(pool, profile.profileId);
+  }));
+
+  app.post<{ Body: { intervals: PlayTimeInterval[] } }>('/v1/me/play-time', {
+    bodyLimit: 16_384,
+    schema: {
+      security: ownProfileResponse.security,
+      body: {
+        type: 'object', additionalProperties: false, required: ['intervals'],
+        properties: { intervals: { type: 'array', minItems: 1, maxItems: 64, items: playTimeIntervalSchema } },
+      },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const profile = await readAccount(pool, identity);
+    if (!profile) return null;
+    const latestEnd = Date.now() + 5 * 60_000;
+    const intervals = request.body.intervals;
+    if (intervals.some(({ startedAtMs, durationMs }) => startedAtMs + durationMs > latestEnd))
+      return reply.code(400).send({ status: 'invalid_play_time' });
+    try {
+      await recordPlayTime(pool, profile.profileId, intervals);
+    } catch (error) {
+      if (typeof error === 'object' && error && 'code' in error && error.code === '23503')
+        return reply.code(422).send({ status: 'unknown_catalog_game' });
+      throw error;
+    }
+    return reply.code(204).send();
+  }));
+
+  const visibilityResponse = { security: ownProfileResponse.security, response: { 200: activityVisibilitySchema } };
+  app.get('/v1/me/activity-visibility', { schema: visibilityResponse }, (request, reply) =>
+    ownProfile(request, reply, (identity) => readActivityVisibility(pool, identity)));
+  app.put<{ Body: ActivityVisibility }>('/v1/me/activity-visibility', {
+    bodyLimit: 256,
+    schema: { ...visibilityResponse, body: activityVisibilitySchema },
+  }, (request, reply) => ownProfile(request, reply, (identity) =>
+    updateActivityVisibility(pool, identity, request.body)));
+
+  app.put<{ Body: { gameId: string | null } }>('/v1/me/launcher-presence', {
+    bodyLimit: 256,
+    schema: {
+      security: ownProfileResponse.security,
+      body: {
+        type: 'object', required: ['gameId'], additionalProperties: false,
+        properties: { gameId: { ...uuid, nullable: true } },
+      },
+    },
+  }, async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    const digest = nativeSessionHash(request.headers.authorization);
+    if (!digest)
+      return reply.header('www-authenticate', 'Bearer').code(401).send({ status: 'unauthenticated' });
+    return sendProfile(request, reply, async () => {
+      try {
+        if (!await refreshLauncherPresence(pool, digest, request.body.gameId))
+          return reply.header('www-authenticate', 'Bearer').code(401).send({ status: 'unauthenticated' });
+      } catch (error) {
+        if (typeof error === 'object' && error && 'constraint' in error && error.constraint === 'launcher_presence_game_id_fkey')
+          return reply.code(422).send({ status: 'unknown_catalog_game' });
+        throw error;
+      }
+      return reply.code(204).send();
+    });
+  });
+
+  app.get('/v1/me/friends', {
+    schema: { security: ownProfileResponse.security, response: { 200: friendListSchema } },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner && listFriends(pool, owner.profileId);
+  }));
+
+  app.get<{ Params: { profileId: string } }>('/v1/me/friends/:profileId', {
+    schema: {
+      security: ownProfileResponse.security, params: profileParams,
+      response: { 200: { type: 'object', required: ['profileId', 'displayName'], properties: publicProfileFields } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner && findFriendProfile(pool, owner.profileId, request.params.profileId.toLowerCase());
+  }));
+
+  app.post<{ Params: { profileId: string }; Body: { action: FriendAction; relationshipId?: string } }>(
+    '/v1/me/friends/:profileId', {
+      bodyLimit: 256,
+      schema: {
+        security: ownProfileResponse.security, params: profileParams,
+        body: {
+          type: 'object', required: ['action'], additionalProperties: false,
+          properties: { action: { type: 'string', enum: friendActions }, relationshipId: uuid },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      if (!owner) return null;
+      const { action, relationshipId } = request.body;
+      if ((action === 'accept' || action === 'remove') && !relationshipId)
+        return reply.code(400).send({ status: 'relationship_id_required' });
+      const result = await changeFriend(pool, owner.profileId, request.params.profileId.toLowerCase(), action,
+        relationshipId?.toLowerCase());
+      if (result === 'changed') {
+        notifyChat(owner.profileId, request.params.profileId.toLowerCase());
+        notifyLobbies(owner.profileId, request.params.profileId.toLowerCase());
+      }
+      if (result === 'ok' || result === 'changed') return reply.code(204).send();
+      if (result === 'unavailable') return null;
+      return reply.code(result === 'self' ? 400 : 409).send({ status: result });
+    }),
+  );
+
+  app.post<{ Params: { profileId: string }; Body: { reason: ReportReason; clientId: string } }>(
+    '/v1/me/profile-reports/:profileId', {
+      bodyLimit: 256,
+      schema: {
+        security: ownProfileResponse.security, params: profileParams,
+        body: {
+          type: 'object', additionalProperties: false, required: ['reason', 'clientId'],
+          properties: { reason: { type: 'string', enum: reportReasons }, clientId: uuid },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      if (!owner) return null;
+      const result = await reportAccountProfile(pool, owner.profileId, request.params.profileId.toLowerCase(),
+        request.body.clientId.toLowerCase(), request.body.reason);
+      if (result === 'not_found') return null;
+      if (result === 'rate_limited')
+        return reply.header('retry-after', '86400').code(429).send({ status: result });
+      if (result === 'conflict') return reply.code(409).send({ status: result });
+      return reply.code(204).send();
+    }),
+  );
+
+  const fingerprint = { type: 'string', pattern: '^[0-9a-f]{64}$' };
+  const transferCode = { type: 'string', pattern: '^[A-Za-z0-9_-]{24}$' };
+  const transferProperties = { ownKey: fingerprint, peerKey: fingerprint };
+  app.post<{ Body: LegacyContact }>('/v1/me/contact-transfers', {
+    bodyLimit: 512,
+    schema: {
+      security: ownProfileResponse.security,
+      body: { type: 'object', additionalProperties: false, required: ['ownKey', 'peerKey'], properties: transferProperties },
+      response: { 200: {
+        type: 'object', required: ['code', 'expiresIn'], properties: { code: transferCode, expiresIn: { type: 'integer' } },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    if (request.body.ownKey === request.body.peerKey) return reply.code(400).send({ status: 'invalid_contact' });
+    return issueTransfer(pool, owner.profileId, request.body);
+  }));
+
+  app.post<{ Body: LegacyContact & { code: string } }>('/v1/me/contact-transfers/redeem', {
+    bodyLimit: 512,
+    schema: {
+      security: ownProfileResponse.security,
+      body: { type: 'object', additionalProperties: false, required: ['ownKey', 'peerKey', 'code'],
+        properties: { ...transferProperties, code: transferCode } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    const result = await redeemTransfer(pool, owner.profileId, request.body, request.body.code);
+    if (!result) return null;
+    if (result.changed) notifyChat(owner.profileId, result.issuer);
+    return reply.code(204).send();
+  }));
+
+  const chatPath = '/v1/me/friends/:profileId/messages';
+  const chatSchema = { security: ownProfileResponse.security, params: profileParams };
+
+  app.get<{ Params: { profileId: string }; Querystring: MessagePage }>(chatPath, {
+    schema: {
+      ...chatSchema,
+      querystring: {
+        type: 'object', not: { required: ['before', 'after'] },
+        properties: { before: messageCursor, after: messageCursor, limit: { type: 'integer', minimum: 1, maximum: 100 } },
+      },
+      response: { 200: {
+        type: 'object', required: ['messages', 'hasMore', 'lastReadId', 'unread'],
+        properties: {
+          messages: { type: 'array', items: messageSchema }, hasMore: { type: 'boolean' },
+          lastReadId: messageCursor, unread: { type: 'integer', minimum: 0 },
+        },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    return owner && readDirectMessages(pool, owner.profileId, request.params.profileId.toLowerCase(), request.query);
+  }));
+
+  app.post<{ Params: { profileId: string }; Body: MessageDraft }>(chatPath, {
+    bodyLimit: 16_384,
+    schema: {
+      ...chatSchema,
+      body: {
+        type: 'object', required: ['clientId', 'body'], additionalProperties: false,
+        properties: { clientId: uuid, body: messageBody },
+      },
+      response: { 200: messageSchema, 201: messageSchema },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    const body = request.body.body.trim();
+    if (!body || /[\u0000\p{Cs}]/u.test(body)) return reply.code(400).send({ status: 'invalid_message' });
+    const result = await sendDirectMessage(pool, owner.profileId, request.params.profileId.toLowerCase(), {
+      body, clientId: request.body.clientId.toLowerCase(),
+    });
+    if (!result) return null;
+    if (result.status === 'client_id_conflict') return reply.code(409).send({ status: result.status });
+    if (result.status === 'chat_suspended') return reply.code(403).send({ status: result.status });
+    if (result.status === 'rate_limited') return reply.header('retry-after', '60').code(429).send({ status: result.status });
+    if (result.status === 'created') notifyChat(owner.profileId, request.params.profileId.toLowerCase());
+    return reply.code(result.status === 'created' ? 201 : 200).send(result.message);
+  }));
+
+  app.put<{ Params: { profileId: string }; Body: { through: string } }>(chatPath + '/read', {
+    bodyLimit: 256,
+    schema: {
+      ...chatSchema,
+      body: {
+        type: 'object', required: ['through'], additionalProperties: false,
+        properties: { through: messageCursor },
+      },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    const result = await markDirectMessagesRead(pool, owner.profileId, request.params.profileId.toLowerCase(), request.body.through);
+    if (result === 'unknown_message') return reply.code(422).send({ status: result });
+    if (!result) return null;
+    notifyChat(owner.profileId);
+    return reply.code(204).send();
+  }));
+
+  app.post<{ Params: { messageId: string }; Body: { reason: ReportReason } }>(
+    '/v1/me/chat-reports/:messageId', {
+      bodyLimit: 256,
+      schema: {
+        security: ownProfileResponse.security,
+        params: { type: 'object', required: ['messageId'], properties: { messageId: messageCursor } },
+        body: {
+          type: 'object', required: ['reason'], additionalProperties: false,
+          properties: { reason: { type: 'string', enum: reportReasons } },
+        },
+      },
+    }, (request, reply) => ownProfile(request, reply, async (identity) => {
+      const owner = await readAccount(pool, identity);
+      if (!owner) return null;
+      const result = await reportChatMessage(pool, owner.profileId, request.params.messageId, request.body.reason);
+      if (result === 'not_found') return null;
+      if (result === 'rate_limited')
+        return reply.header('retry-after', '86400').code(429).send({ status: result });
+      return reply.code(204).send();
+    }),
+  );
+
+  app.get<{ Params: { profileId: string } }>('/v1/profiles/:profileId', {
+    schema: {
+      params: profileParams,
+      security: [{}, { platformBearer: [] }],
+      response: { 200: publicProfileSchema },
+    },
+  }, async (request, reply) => {
+    reply.header('cache-control', 'no-store').header('vary', 'Authorization');
+    return sendProfile(request, reply, async () => {
+      const header = request.headers.authorization;
+      const identity = header ? await authenticate(header) : null;
+      return readPublicProfile(pool, request.params.profileId, identity?.scopes.includes('profile') ? identity : undefined);
+    });
+  });
+}

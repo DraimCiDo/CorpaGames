@@ -1,8 +1,10 @@
 #include "catalog_process_cache.h"
 #include "igruha_plugin.h"
 #include "catalog_parser.h"
+#include "catalog_patch.h"
 #include "catalog_update_policy.h"
 #include "install_heuristics.h"
+#include "install_replacement.h"
 #include "linux_fix_launch.h"
 #include "archive_installer.h"
 #include "installer_runner.h"
@@ -15,12 +17,50 @@
 #include <QDirIterator>
 #include <QFileInfo>
 
+#include <algorithm>
+
 namespace corpagames {
 using namespace arachnel::core;
+namespace {
+
+bool isIsoPath(const QString& path)
+{
+    return path.endsWith(QLatin1String(".iso"), Qt::CaseInsensitive);
+}
+
+QStringList downloadIsoImages(const QFileInfo& download)
+{
+    if (download.isFile())
+        return isIsoPath(download.fileName()) ? QStringList{download.absoluteFilePath()} : QStringList{};
+    if (!download.isDir())
+        return {};
+    QStringList images;
+    QDirIterator files(download.absoluteFilePath(), QDir::Files, QDirIterator::Subdirectories);
+    while (files.hasNext()) {
+        const QString path = files.next();
+        if (isIsoPath(path))
+            images.append(path);
+    }
+    return images;
+}
+
+InstallAnalysis isoAnalysis(qsizetype count)
+{
+    return makeInstallAnalysis(InstallKind::Installer, QStringLiteral("igruha-iso"), 95,
+                               count == 1 ? QCoreApplication::translate("Core", "ISO installer")
+                                          : QCoreApplication::translate("Core", "Select one ISO image for installation"),
+                               count == 1);
+}
+
+}
+
 IgruhaPlugin::IgruhaPlugin(QString root) : m_root(std::move(root)), m_backend(m_root) {}
 QStringList IgruhaPlugin::capabilities() const
 {
-    return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"), QStringLiteral("launch"), QStringLiteral("background_catalog"), QStringLiteral("resolve_download")};
+    return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
+            QStringLiteral("launch"), QStringLiteral("background_catalog"),
+            QStringLiteral("resolve_download"), QString(portableUpdateCapability),
+            QString(catalogPatchCapability)};
 }
 QVector<CatalogEntry> IgruhaPlugin::catalog() const
 {
@@ -47,6 +87,9 @@ std::optional<CatalogEntry> IgruhaPlugin::entryById(const QString& entryId) cons
 }
 InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
 {
+    if (catalogPatch(QUrl(ctx.magnetUri)))
+        return m_backend.installFromDownload(ctx);
+
     InstallResult result;
     const QFileInfo target(ctx.targetPath);
     if (ctx.targetPath.isEmpty() || target.fileName().isEmpty()
@@ -61,16 +104,7 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
     }
     InstallContext prepared = ctx;
     prepared.targetPath = stage.filePath(QStringLiteral("game"));
-    QStringList images;
-    const QFileInfo input(ctx.downloadPath);
-    if (input.isFile() && input.suffix().compare(QLatin1String("iso"), Qt::CaseInsensitive) == 0)
-        images.append(input.absoluteFilePath());
-    else {
-        QDirIterator files(ctx.downloadPath, {QStringLiteral("*.iso"), QStringLiteral("*.ISO")},
-                           QDir::Files, QDirIterator::Subdirectories);
-        while (files.hasNext())
-            images.append(files.next());
-    }
+    const QStringList images = downloadIsoImages(QFileInfo(ctx.downloadPath));
     QString imageRoot;
     if (!images.isEmpty()) {
         if (images.size() != 1) {
@@ -110,7 +144,9 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
         prepared.downloadPath = imageRoot;
         prepared.installKind = setup.isEmpty() ? InstallKind::PortableArchive : InstallKind::Installer;
     }
-    result = m_backend.installFromDownload(prepared);
+    const QString receipt = portableUpdateReceipt(ctx.installMode);
+    const bool replacing = !receipt.isEmpty() && target.isDir();
+    result = m_backend.installFromDownloadAt(prepared, replacing ? ctx.targetPath : QString());
     if (!result.success)
         return result;
     if (!imageRoot.isEmpty()) {
@@ -130,18 +166,10 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
         result.error = QCoreApplication::translate("Core", "Game executable not found after installation");
         return result;
     }
-    const auto previous = stage.filePath(QStringLiteral("previous"));
-    const bool replacing = QFileInfo::exists(ctx.targetPath);
-    if (replacing && !QDir().rename(ctx.targetPath, previous)) {
-        result.success = false;
-        result.error = QCoreApplication::translate("Core", "Close the game before updating it");
+    if (replacing && result.installPath == externalReplacementPath(ctx.targetPath, receipt))
         return result;
-    }
-    if (!QDir().rename(result.installPath, ctx.targetPath)) {
-        if (replacing && !QDir().rename(previous, ctx.targetPath))
-            stage.setAutoRemove(false);
+    if (!publishPortableReplacement(result.installPath, ctx.targetPath, &result.error, receipt)) {
         result.success = false;
-        result.error = QCoreApplication::translate("Core", "Could not replace the game installation");
         return result;
     }
     result.installPath = QDir(ctx.targetPath).absolutePath();
@@ -150,20 +178,16 @@ InstallResult IgruhaPlugin::installFromDownload(const InstallContext& ctx) const
 }
 InstallAnalysis IgruhaPlugin::analyzeDownload(const InstallContext& ctx) const
 {
-    const QFileInfo input(ctx.downloadPath);
-    QDirIterator images(input.isDir() ? input.absoluteFilePath() : input.absolutePath(),
-                        {QStringLiteral("*.iso"), QStringLiteral("*.ISO")}, QDir::Files, QDirIterator::Subdirectories);
-    if ((input.isFile() && input.suffix().compare(QLatin1String("iso"), Qt::CaseInsensitive) == 0) || images.hasNext())
-        return makeInstallAnalysis(InstallKind::Installer, QStringLiteral("igruha-iso"), 95,
-                                   QCoreApplication::translate("Core", "ISO installer"), true);
+    const auto images = downloadIsoImages(QFileInfo(ctx.downloadPath));
+    if (!images.isEmpty())
+        return isoAnalysis(images.size());
     return m_backend.analyzeDownload(ctx);
 }
 InstallAnalysis IgruhaPlugin::analyzeFileNames(const QStringList& files) const
 {
-    for (const auto& file : files)
-        if (file.endsWith(QLatin1String(".iso"), Qt::CaseInsensitive))
-            return makeInstallAnalysis(InstallKind::Installer, QStringLiteral("igruha-iso"), 95,
-                                       QCoreApplication::translate("Core", "ISO installer"), true);
+    const auto count = std::count_if(files.cbegin(), files.cend(), isIsoPath);
+    if (count > 0)
+        return isoAnalysis(count);
     return m_backend.analyzeFileNames(files);
 }
 std::optional<QString> IgruhaPlugin::detectUpdate(const LibraryGame& local, const CatalogEntry& remote) const

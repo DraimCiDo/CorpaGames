@@ -3,12 +3,16 @@
 #include "catalog_types.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QFileInfo>
 #include <QDir>
 #include <QSaveFile>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -135,19 +139,169 @@ const LibraryGame* LibraryStore::gameById(const QString& id) const
     return nullptr;
 }
 
+static void upsert(QVector<LibraryGame>& games, const LibraryGame& game)
+{
+    const auto existing = std::find_if(games.begin(), games.end(),
+                                       [&](const LibraryGame& item) { return item.id == game.id; });
+    if (existing == games.end()) {
+        games.append(game);
+    } else {
+        const bool sourceChanged = existing->sourceId != game.sourceId;
+        *existing = game;
+        if (sourceChanged)
+            existing->platformGameId.clear();
+    }
+}
+
 void LibraryStore::upsertGame(const LibraryGame& game)
 {
-    for (auto& existing : m_games) {
-        if (existing.id == game.id) {
-            existing = game;
-            emit gamesChanged();
-            save();
-            return;
-        }
-    }
-    m_games.append(game);
+    upsert(m_games, game);
     emit gamesChanged();
     save();
+}
+
+bool LibraryStore::commitPortableReplacement(const LibraryGame& game, const QString& receipt)
+{
+    auto next = m_games;
+    auto receipts = m_portableReplacementReceipts;
+    upsert(next, game);
+    receipts.insert(repairCatalogEntryId(game.id), receipt);
+    if (!write(next, receipts))
+        return false;
+    m_games = std::move(next);
+    m_portableReplacementReceipts = std::move(receipts);
+    m_dirty = false;
+    m_saveTimer.stop();
+    emit gamesChanged();
+    return true;
+}
+
+QString LibraryStore::portableReplacementReceipt(const QString& gameId) const
+{
+    return m_portableReplacementReceipts.value(repairCatalogEntryId(gameId));
+}
+
+QString LibraryStore::importLocalExecutable(const QString& path)
+{
+    const QFileInfo selected(path);
+    if (!selected.isFile() || !selected.isReadable())
+        return {};
+    const bool windowsExecutable = selected.suffix().compare(QStringLiteral("exe"), Qt::CaseInsensitive) == 0;
+#if defined(Q_OS_WIN)
+    if (!windowsExecutable)
+        return {};
+#else
+    if (!windowsExecutable && !selected.isExecutable())
+        return {};
+#endif
+
+    const auto canonicalPath = selected.canonicalFilePath();
+    if (canonicalPath.isEmpty())
+        return {};
+    auto identity = canonicalPath;
+#if defined(Q_OS_WIN)
+    identity = identity.toCaseFolded();
+#endif
+    const auto hash = QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex();
+    const QString id = QStringLiteral("local-import-") + QString::fromLatin1(hash);
+    if (gameById(id))
+        return id;
+    for (const auto& game : m_games) {
+        const auto existing = QFileInfo(game.executableOverride).canonicalFilePath();
+#if defined(Q_OS_WIN)
+        if (existing.compare(canonicalPath, Qt::CaseInsensitive) == 0)
+#else
+        if (existing == canonicalPath)
+#endif
+            return game.id;
+    }
+
+    LibraryGame game;
+    game.id = id;
+    game.title = selected.completeBaseName();
+    game.sourceId = QStringLiteral("local-import");
+    game.sourceName = tr("Local import");
+    game.installPath = selected.absolutePath();
+    game.executableOverride = selected.absoluteFilePath();
+    game.autoUpdate = false;
+    auto next = m_games;
+    next.append(std::move(game));
+    if (!write(next, m_portableReplacementReceipts))
+        return {};
+    m_games = std::move(next);
+    m_dirty = false;
+    m_saveTimer.stop();
+    emit gamesChanged();
+    return id;
+}
+
+int LibraryStore::importSteamLibraries(const QStringList& libraries)
+{
+    auto next = m_games;
+    QSet<QString> ownedPaths;
+    QSet<QString> ownedIds;
+    for (const auto& game : std::as_const(m_games)) {
+        ownedIds.insert(game.id);
+        if (!game.installPath.isEmpty())
+            ownedPaths.insert(QDir(game.installPath).canonicalPath());
+    }
+    static const QRegularExpression field(QStringLiteral(R"acf(^\s*"(appid|name|installdir|StateFlags)"[ \t]+"([^"\r\n]*)")acf"),
+                                           QRegularExpression::MultilineOption);
+    int added = 0;
+    for (const auto& library : libraries) {
+        const QDir steamApps(QDir(library).filePath(QStringLiteral("steamapps")));
+        const QDir common(steamApps.filePath(QStringLiteral("common")));
+        const QString root = common.canonicalPath();
+        if (root.isEmpty())
+            continue;
+        const auto manifests = steamApps.entryList({QStringLiteral("appmanifest_*.acf")}, QDir::Files | QDir::NoSymLinks);
+        for (const auto& name : manifests) {
+            QFile manifest(steamApps.filePath(name));
+            if (!manifest.open(QIODevice::ReadOnly))
+                continue;
+            QHash<QString, QString> values;
+            auto fields = field.globalMatch(QString::fromUtf8(manifest.readAll()));
+            while (fields.hasNext()) {
+                const auto match = fields.next();
+                values.insert(match.captured(1), match.captured(2));
+            }
+            const QString appId = values.value(QStringLiteral("appid"));
+            const QString title = values.value(QStringLiteral("name")).trimmed();
+            const QString directory = values.value(QStringLiteral("installdir"));
+            bool validAppId = false;
+            const uint numericId = appId.toUInt(&validAppId);
+            if (!validAppId || !numericId || appId != QString::number(numericId)
+                || name != QStringLiteral("appmanifest_%1.acf").arg(appId) || title.isEmpty() || directory.isEmpty()
+                || directory.contains(u'/') || directory.contains(u'\\') || directory == "." || directory == ".."
+                || (values.value(QStringLiteral("StateFlags")).toUInt() & 4) == 0)
+                continue;
+            const QFileInfo target(common.filePath(directory));
+            const QString path = target.canonicalFilePath();
+            const QString id = QStringLiteral("steam-import-") + appId;
+            if (!target.isDir() || path != QDir(root).filePath(directory) || ownedPaths.contains(path)
+                || ownedIds.contains(id))
+                continue;
+            LibraryGame game;
+            game.id = id;
+            game.title = title;
+            game.sourceId = QStringLiteral("steam-import");
+            game.sourceName = QStringLiteral("Steam");
+            game.steamAppId = appId;
+            game.installPath = path;
+            game.autoUpdate = false;
+            next.append(std::move(game));
+            ownedPaths.insert(path);
+            ownedIds.insert(id);
+            ++added;
+        }
+    }
+    if (added == 0 || !write(next, m_portableReplacementReceipts))
+        return 0;
+    m_games = std::move(next);
+    m_dirty = false;
+    m_saveTimer.stop();
+    emit gamesChanged();
+    return added;
 }
 
 void LibraryStore::removeGame(const QString& id)
@@ -156,6 +310,7 @@ void LibraryStore::removeGame(const QString& id)
                                  [&](const LibraryGame& game) { return game.id == id; });
     if (it == m_games.end())
         return;
+    m_portableReplacementReceipts.remove(repairCatalogEntryId(id));
     m_games.erase(it);
     emit gamesChanged();
     save();
@@ -172,6 +327,7 @@ void LibraryStore::load()
         return;
 
     QVector<LibraryGame> games;
+    QHash<QString, QString> receipts;
     const QJsonArray array = doc.array();
     games.reserve(array.size());
     for (const auto& value : array) {
@@ -202,12 +358,17 @@ void LibraryStore::load()
         game.executableOverride = obj.value(QStringLiteral("executableOverride")).toString();
         game.protonId = obj.value(QStringLiteral("protonId")).toString();
         game.steamAppId = obj.value(QStringLiteral("steamAppId")).toString();
+        game.platformGameId = obj.value(QStringLiteral("platformGameId")).toString();
+        const QString receipt = obj.value(QStringLiteral("portableReplacementReceipt")).toString();
+        if (!receipt.isEmpty())
+            receipts.insert(repairCatalogEntryId(game.id), receipt);
         game.selectedLaunchOptionId = obj.value(QStringLiteral("selectedLaunchOptionId")).toString();
         game.launchOptions = launchOptionsFromJson(obj.value(QStringLiteral("launchOptions")).toArray());
         game.components = componentsFromJson(obj.value(QStringLiteral("components")).toArray());
         games.append(game);
     }
     m_games = std::move(games);
+    m_portableReplacementReceipts = std::move(receipts);
     emit gamesChanged();
 }
 
@@ -221,12 +382,14 @@ void LibraryStore::save()
 void LibraryStore::flush()
 {
     m_saveTimer.stop();
-    if (!m_dirty)
-        return;
-    m_dirty = false;
+    if (m_dirty && write(m_games, m_portableReplacementReceipts))
+        m_dirty = false;
+}
 
+bool LibraryStore::write(const QVector<LibraryGame>& games, const QHash<QString, QString>& receipts)
+{
     QJsonArray array;
-    for (const auto& game : m_games) {
+    for (const auto& game : games) {
         QJsonObject obj;
         obj.insert(QStringLiteral("id"), game.id);
         obj.insert(QStringLiteral("title"), game.title);
@@ -250,6 +413,11 @@ void LibraryStore::flush()
         obj.insert(QStringLiteral("executableOverride"), game.executableOverride);
         obj.insert(QStringLiteral("protonId"), game.protonId);
         obj.insert(QStringLiteral("steamAppId"), game.steamAppId);
+        if (!game.platformGameId.isEmpty())
+            obj.insert(QStringLiteral("platformGameId"), game.platformGameId);
+        const QString receipt = receipts.value(repairCatalogEntryId(game.id));
+        if (!receipt.isEmpty())
+            obj.insert(QStringLiteral("portableReplacementReceipt"), receipt);
         if (!game.selectedLaunchOptionId.isEmpty())
             obj.insert(QStringLiteral("selectedLaunchOptionId"), game.selectedLaunchOptionId);
         if (!game.launchOptions.isEmpty())
@@ -261,10 +429,8 @@ void LibraryStore::flush()
     // QSaveFile writes a temp file and renames it: a crash mid-write can't leave a truncated
     // library.json behind.
     QSaveFile file(libraryFilePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return;
-    file.write(QJsonDocument(array).toJson(QJsonDocument::Indented));
-    file.commit();
+    const auto data = QJsonDocument(array).toJson(QJsonDocument::Indented);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
 } // namespace arachnel::core

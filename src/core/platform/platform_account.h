@@ -1,0 +1,96 @@
+#pragma once
+
+#include <QNetworkAccessManager>
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+#include <QUrl>
+
+namespace arachnel::core {
+
+class DownloadCompletionOutbox;
+class PlayTimeStore;
+class PlatformChat;
+class PlatformFriends;
+class PlatformLobbies;
+class CoreController;
+
+class PlatformAccount final : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool configured READ configured CONSTANT)
+    Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
+    Q_PROPERTY(bool signedIn READ signedIn NOTIFY stateChanged)
+    Q_PROPERTY(QString profileId READ profileId NOTIFY stateChanged)
+    Q_PROPERTY(QString displayName READ displayName NOTIFY stateChanged)
+    Q_PROPERTY(QString profileVisibility READ profileVisibility NOTIFY stateChanged)
+    Q_PROPERTY(QUrl profileUrl READ profileUrl NOTIFY stateChanged)
+    Q_PROPERTY(bool publicProfile READ publicProfile NOTIFY stateChanged)
+    Q_PROPERTY(QUrl publicProfileUrl READ publicProfileUrl NOTIFY stateChanged)
+    Q_PROPERTY(QString error READ error NOTIFY stateChanged)
+
+public:
+    explicit PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox = nullptr, QObject* parent = nullptr);
+
+    void setPlayTimeStore(PlayTimeStore* store) { m_playTime = store; }
+    void setPresenceGame(const QString& gameId);
+
+    bool configured() const { return m_configured; }
+    bool busy() const { return m_busy; }
+    bool signedIn() const { return !m_profileId.isEmpty(); }
+    QString profileId() const { return m_profileId; }
+    QString displayName() const { return m_displayName; }
+    QString profileVisibility() const { return m_profileVisibility; }
+    QUrl profileUrl() const;
+    bool publicProfile() const { return m_profileVisibility == QLatin1String("public"); }
+    QUrl publicProfileUrl() const;
+    QString error() const { return m_error; }
+
+    Q_INVOKABLE void signIn(const QString& email, const QString& password);
+    Q_INVOKABLE void registerAccount(const QString& email, const QString& password, const QString& displayName);
+    Q_INVOKABLE void signOut();
+    Q_INVOKABLE void setPublicProfile(bool isPublic);
+    Q_INVOKABLE void setProfileVisibility(const QString& visibility);
+
+signals:
+    void stateChanged();
+    void playTimeIdentityNeeded(const QString& gameId);
+    void presenceGameIdentityNeeded();
+
+private:
+    friend class PlatformChat;
+    friend class PlatformFriends;
+    friend class PlatformLobbies;
+    friend class CoreController;
+
+    void authenticate(const QString& route, const QJsonObject& input, bool registration);
+    void startSession(const QByteArray& response);
+    QNetworkRequest apiRequest(const QString& path, bool json = true) const;
+    void uploadDownloadCompletions();
+    void uploadPlayTime();
+    void publishPresence();
+    void reset(const QString& failure = {});
+
+    QUrl m_apiUrl;
+    DownloadCompletionOutbox* m_outbox;
+    PlayTimeStore* m_playTime = nullptr;
+    bool m_configured;
+    bool m_busy = false;
+    bool m_downloadUploadsAllowed = true;
+    QString m_profileVisibility = QStringLiteral("private");
+    QString m_error;
+    QString m_profileId;
+    QString m_displayName;
+    QByteArray m_accessToken;
+    QString m_presenceGameId;
+    QPointer<QNetworkReply> m_request;
+    QPointer<QNetworkReply> m_uploadReply;
+    QPointer<QNetworkReply> m_playTimeReply;
+    QPointer<QNetworkReply> m_presenceReply;
+    QTimer m_uploadTimer;
+    QTimer m_presenceTimer;
+    QTimer m_tokenTimer;
+    QNetworkAccessManager m_network;
+};
+
+}

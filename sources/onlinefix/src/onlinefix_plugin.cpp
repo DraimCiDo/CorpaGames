@@ -53,8 +53,13 @@ std::optional<CatalogEntry> OnlineFixPlugin::entryById(const QString& entryId) c
 InstallResult OnlineFixPlugin::installFromDownload(const InstallContext& ctx) const
 {
     InstallResult result;
+    const QString python = findSourcePython();
+    if (python.isEmpty()) {
+        result.error = QCoreApplication::translate("Core", "Python 3 is required to install Online-Fix games");
+        return result;
+    }
     QProcess process;
-    process.start(QStringLiteral("python3"), {m_root + QStringLiteral("/tools/install.py"), ctx.downloadPath, ctx.targetPath});
+    process.start(python, {m_root + QStringLiteral("/tools/install.py"), ctx.downloadPath, ctx.targetPath});
     if (!process.waitForStarted(15000)) {
         result.error = QCoreApplication::translate("Core", "Python 3 is required to install Online-Fix games");
         return result;

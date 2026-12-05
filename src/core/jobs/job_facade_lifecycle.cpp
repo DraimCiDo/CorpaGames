@@ -1,4 +1,5 @@
 #include "core_controller_impl.h"
+#include "job_install_artifact.h"
 
 namespace arachnel::core {
 
@@ -136,21 +137,13 @@ QString CoreController::resolveAddonArtifactPath(const QString& parentEntryId,
     for (const JobEntry& job : m_jobStore.jobs()) {
         if (job.entryId != addonId || job.parentEntryId != parentEntryId)
             continue;
-        if (job.status != QStringLiteral("completed"))
+        if (job.status != QStringLiteral("completed")
+            && !(job.status == QStringLiteral("failed") && isJobInstallFailed(job.detail)))
             continue;
         if (!latest || job.completedAt > latest->completedAt)
             latest = &job;
     }
-    if (!latest)
-        return {};
-
-    if (!latest->artifactPath.isEmpty() && QFileInfo::exists(latest->artifactPath))
-        return latest->artifactPath;
-
-    if (!latest->savePath.isEmpty() && QFileInfo::exists(latest->savePath))
-        return latest->savePath;
-
-    return {};
+    return latest ? downloadInstallArtifact(*latest) : QString();
 }
 
 bool CoreController::isCatalogAddonInstalled(const QString& entryId,
@@ -385,8 +378,9 @@ void CoreController::reconcileJobInstallState()
         if (job.status != QStringLiteral("completed"))
             continue;
         if (!gameNeedsInstall(job.entryId)) {
-            if (job.detail == QStringLiteral("Installation required")
-                || job.detail == QStringLiteral("Требуется установка")) {
+            if (job.kind != JobKind::Update
+                && (job.detail == QStringLiteral("Installation required")
+                    || job.detail == QStringLiteral("Требуется установка"))) {
                 m_jobOrchestrator->setJobPhase(job.id, QStringLiteral("completed"),
                                                QStringLiteral("Installed"));
             }

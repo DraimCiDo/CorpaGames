@@ -137,7 +137,8 @@ MD.ApplicationWindow {
         if (!id.length)
             return
         root.raiseMainWindow()
-        root.openGameDetails(id, true)
+        const libraryId = Core.library.entryForPlatformGame(id)
+        root.openGameDetails(libraryId || id, !libraryId)
         Core.consumePendingDeepLink()
     }
 
@@ -243,6 +244,26 @@ MD.ApplicationWindow {
         }
         function onDeepLinkRequested(gameId) {
             root.handleDeepLink(gameId)
+        }
+        function onCloudSaveLaunchChoice(gameId, reason, canRestore) {
+            root.raiseMainWindow()
+            cloudLaunchDialog.gameId = gameId
+            cloudLaunchDialog.reason = reason
+            cloudLaunchDialog.canRestore = canRestore
+            cloudLaunchDialog.restoring = false
+            cloudLaunchDialog.open()
+        }
+        function onCloudSaveChanged(gameId, status) {
+            if (cloudLaunchDialog.restoring && cloudLaunchDialog.gameId === gameId
+                && status !== "downloading_save" && status !== "applying_save") {
+                cloudLaunchDialog.restoring = false
+                cloudLaunchDialog.finished = true
+                cloudLaunchDialog.close()
+            }
+        }
+        function onCloudSaveTransferProgress(gameId, transferred, total) {
+            if (cloudLaunchDialog.restoring && cloudLaunchDialog.gameId === gameId)
+                cloudLaunchDialog.transferFraction = total > 0 ? Math.min(1, transferred / total) : -1
         }
         function onActivationRequested() {
             root.raiseMainWindow()
@@ -533,6 +554,7 @@ MD.ApplicationWindow {
                 visible: opacity > 0
                 enabled: mainPages.pageIndex === 3 && opacity > 0.99
                 onOpenGame: function (id) { root.openGameDetails(id, true) }
+                onOpenLibraryGame: function (id) { root.openGameDetails(id, false) }
                 onOpenSettings: settingsSheet.openFriends()
 
                 Behavior on opacity {
@@ -567,6 +589,11 @@ MD.ApplicationWindow {
             onOpenSourcesRequested: settingsSheet.openSources()
             onProtonRequired: protonRequiredDialog.open()
         }
+    }
+
+    LobbyDialog {
+        width: Math.min(610, root.width - 40)
+        scrollHeight: Math.min(540, root.height - 155)
     }
 
     // Ctrl+1..6 jump between the rail tabs, Ctrl+, opens settings.
@@ -1026,4 +1053,85 @@ MD.ApplicationWindow {
         }
     }
 
+    MD.Dialog {
+        id: cloudLaunchDialog
+        property string gameId: ""
+        property string reason: ""
+        property bool canRestore: false
+        property bool restoring: false
+        property bool finished: false
+        property real transferFraction: -1
+        title: qsTr("Check saves before playing")
+        modal: true
+        width: Math.min(440, root.width - 32)
+        onAboutToShow: {
+            finished = false
+            transferFraction = -1
+        }
+        onAboutToHide: {
+            if (!finished)
+                Core.resolveCloudSaveLaunch(false)
+        }
+        ColumnLayout {
+            width: cloudLaunchDialog.width - cloudLaunchDialog.horizontalPadding * 2
+            MD.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: cloudLaunchDialog.reason === "offline"
+                    ? qsTr("Cloud saves could not be checked. You can play using the files on this device.")
+                    : qsTr("Cloud saves differ from this device's last synced version. Review the versions or continue with your local saves.")
+            }
+            MD.Button {
+                visible: cloudLaunchDialog.canRestore
+                enabled: !cloudLaunchDialog.restoring
+                text: cloudLaunchDialog.restoring ? qsTr("Restoring saves…") : qsTr("Restore cloud saves and play")
+                onClicked: {
+                    cloudLaunchDialog.restoring = true
+                    Core.restoreCloudSaveAndLaunch()
+                }
+            }
+            MD.Label {
+                Layout.fillWidth: true
+                visible: cloudLaunchDialog.canRestore
+                wrapMode: Text.WordWrap
+                text: qsTr("Restoring replaces the local save files. The previous folder is kept as a backup.")
+            }
+            ProgressBar {
+                Layout.fillWidth: true
+                visible: cloudLaunchDialog.restoring
+                indeterminate: cloudLaunchDialog.transferFraction < 0
+                value: Math.max(0, cloudLaunchDialog.transferFraction)
+                Accessible.name: qsTr("Cloud save transfer progress")
+            }
+            MD.Button {
+                text: qsTr("Play with local saves")
+                enabled: !cloudLaunchDialog.restoring
+                onClicked: {
+                    Core.resolveCloudSaveLaunch(true)
+                    cloudLaunchDialog.close()
+                }
+            }
+            MD.Button {
+                text: qsTr("Review cloud versions")
+                enabled: !cloudLaunchDialog.restoring
+                onClicked: {
+                    const gameId = cloudLaunchDialog.gameId
+                    Core.resolveCloudSaveLaunch(false)
+                    cloudLaunchDialog.close()
+                    root.openGameDetails(gameId, false)
+                }
+            }
+            MD.Button {
+                text: qsTr("Cancel")
+                onClicked: cloudLaunchDialog.close()
+            }
+        }
+        Connections {
+            target: Core.account
+            function onStateChanged() {
+                if (!Core.account.signedIn)
+                    cloudLaunchDialog.close()
+            }
+        }
+    }
 }

@@ -25,6 +25,8 @@ public:
 
     arachnel::core::InstallResult installFromDownload(
         const arachnel::core::InstallContext& ctx) const override;
+    arachnel::core::InstallResult installFromDownloadAt(
+        const arachnel::core::InstallContext& ctx, const QString& innoTarget) const;
 
     arachnel::core::InstallResult installAddonFromDownload(
         const arachnel::core::AddonInstallContext& ctx) const override;

@@ -1,4 +1,5 @@
 #include "install_analyzer.h"
+#include "catalog_patch.h"
 
 #include "install_heuristics.h"
 #include "plugin_host.h"
@@ -115,24 +116,28 @@ InstallPlan InstallAnalyzer::pickBestPlan(const QVector<Candidate>& candidates,
         return plan;
 
     plan.analysis = chosen->analysis;
-    if (chosen->plugin) {
-        plan.installerPlugin = chosen->plugin;
-        plan.installerPluginId = chosen->pluginId;
-        plan.needsUserInput = chosen->analysis.confidence < 40;
-    } else {
-        plan.installerPlugin = bestInstallable ? bestInstallable->plugin : nullptr;
-        plan.installerPluginId = bestInstallable ? bestInstallable->pluginId : QString();
-        plan.needsUserInput = true;
-    }
-
-    if (plan.installerPlugin)
+    if (bestInstallable) {
+        plan.installerPlugin = bestInstallable->plugin;
+        plan.installerPluginId = bestInstallable->pluginId;
         plan.needsUserInput = plan.analysis.confidence < 40;
+    }
 
     return plan;
 }
 
 InstallPlan InstallAnalyzer::resolveDownload(const InstallContext& ctx) const
 {
+    if (catalogPatch(QUrl(ctx.magnetUri))) {
+        auto* plugin = m_pluginHost ? m_pluginHost->plugin(ctx.sourceId) : nullptr;
+        if (!plugin || !plugin->capabilities().contains(catalogPatchCapability))
+            return {};
+        InstallPlan plan;
+        plan.installerPlugin = plugin;
+        plan.installerPluginId = ctx.sourceId;
+        plan.analysis.kind = InstallKind::PortableArchive;
+        plan.analysis.canInstall = true;
+        return plan;
+    }
     const QVector<Candidate> candidates = collectDownloadCandidates(ctx);
     const InstallAnalysis fallback = analyzeDownloadPath(ctx.downloadPath);
     return pickBestPlan(candidates, fallback, ctx.sourceId);

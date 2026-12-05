@@ -1,0 +1,693 @@
+#include "download_completion_outbox.h"
+#include "job_model.h"
+#include "platform_account.h"
+#include "platform_friends.h"
+#include "platform_lobbies.h"
+#include "platform_chat.h"
+#include "play_time_store.h"
+
+#include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkReply>
+#include <QSignalSpy>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QUuid>
+#include <QUrlQuery>
+
+using arachnel::core::DownloadCompletionOutbox;
+using arachnel::core::JobEntry;
+using arachnel::core::PlatformAccount;
+using arachnel::core::PlatformChat;
+using arachnel::core::PlatformFriends;
+using arachnel::core::PlatformLobbies;
+using arachnel::core::PlayTimeInterval;
+using arachnel::core::PlayTimeStore;
+
+namespace {
+
+struct Response {
+    QByteArray status;
+    QByteArray body;
+};
+
+QByteArray valueOfHeader(const QByteArray& header, const QByteArray& name)
+{
+    for (const auto& line : header.split('\n')) {
+        const qsizetype separator = line.indexOf(':');
+        if (separator > 0 && line.left(separator).compare(name, Qt::CaseInsensitive) == 0)
+            return line.sliced(separator + 1).trimmed();
+    }
+    return {};
+}
+
+void respond(QTcpServer& server, const std::function<Response(const QByteArray&, const QByteArray&, const QByteArray&)>& handler)
+{
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&server, handler]() {
+        auto* socket = server.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, handler]() {
+            const QByteArray bytes = socket->peek(socket->bytesAvailable());
+            const qsizetype end = bytes.indexOf("\r\n\r\n");
+            if (end < 0)
+                return;
+            const auto header = bytes.left(end);
+            qsizetype length = 0;
+            for (const auto& line : header.split('\n')) {
+                if (line.toLower().startsWith("content-length:"))
+                    length = line.sliced(15).trimmed().toInt();
+            }
+            if (bytes.size() < end + 4 + length)
+                return;
+            socket->readAll();
+            const auto result = handler(header.left(header.indexOf("\r\n")), header, bytes.sliced(end + 4, length));
+            socket->write("HTTP/1.1 " + result.status + "\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                          + QByteArray::number(result.body.size()) + "\r\n\r\n" + result.body);
+            socket->disconnectFromHost();
+        });
+    });
+}
+
+}
+
+class PlatformAccountTest : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void registersAndRetriesUnacknowledgedEvents();
+    void publishesOnlyTheCurrentPresenceWhileSignedIn();
+    void refreshesFriendsAndClearsThemWhenTheAccountChanges();
+    void synchronizesDirectMessagesAndRetriesWithTheSameId();
+    void exchangesMessagesOnLivePlatform();
+    void clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog();
+    void sharesAndRecoversLobbyOnLivePlatform();
+    void rejectsInsecureRemoteEndpoint();
+};
+
+void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    DownloadCompletionOutbox outbox(directory.filePath(QStringLiteral("events.sqlite")));
+    JobEntry job;
+    job.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    job.entryId = QStringLiteral("test-game");
+    job.sourceId = QStringLiteral("igruha");
+    job.status = QStringLiteral("completed");
+    job.completedAt = QStringLiteral("2026-01-02T03:04:05Z");
+    job.transferCompletedAt = job.completedAt;
+    QVERIFY(outbox.record(job));
+
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const QString origin = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+    const QString profileId = QStringLiteral("a4e56fd2-3f12-49c5-b26e-a4d65099ce40");
+    const QByteArray token = "cg_" + QByteArray(43, 'x');
+    const QByteArray session = R"({"expiresIn":120,"profile":{"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","displayName":"Player","visibility":"public"},"accessToken":")" + token + "\"}";
+    QByteArray registration;
+    int revocations = 0;
+    QList<QByteArray> batches;
+    QList<QByteArray> playBatches;
+    const auto canonical = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto otherProfile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto before = QDateTime::currentMSecsSinceEpoch() - 3'000;
+    PlayTimeStore playTime(directory.filePath(QStringLiteral("play-time.sqlite")), nullptr, QUrl(origin));
+    const auto interval = PlayTimeInterval{QUuid::createUuid(), job.entryId, 0, before, 2'000, profileId};
+    QVERIFY(playTime.record(interval));
+    QVERIFY(playTime.record({QUuid::createUuid(), job.entryId, 0, before, 2'000, otherProfile}));
+    playTime.bindGame(job.entryId, canonical);
+    respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/register ")) {
+            registration = body;
+            return {"201 Created", session};
+        }
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", session};
+        if (valueOfHeader(header, "authorization") == "Bearer " + token) {
+            if (line.startsWith("POST /v1/download-completions ")) {
+                batches.append(body);
+                return {batches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
+            }
+            if (line.startsWith("POST /v1/me/play-time ")) {
+                playBatches.append(body);
+                return {playBatches.size() == 1 ? "503 Service Unavailable" : "204 No Content", {}};
+            }
+            if (line.startsWith("PATCH /v1/me/profile ")) {
+                auto profile = QJsonDocument::fromJson(body).object();
+                profile.insert("profileId", profileId);
+                profile.insert("displayName", "Player");
+                return {"200 OK", QJsonDocument(profile).toJson(QJsonDocument::Compact)};
+            }
+            if (line.startsWith("DELETE /v1/auth/session ") && valueOfHeader(header, "content-type").isEmpty()) {
+                ++revocations;
+                return {"204 No Content", {}};
+            }
+        }
+        return {"404 Not Found", {}};
+    });
+
+    PlatformAccount account(QUrl(origin), &outbox);
+    account.setPlayTimeStore(&playTime);
+    QVERIFY(account.configured());
+    QVERIFY(account.publicProfileUrl().isEmpty());
+    account.registerAccount("player@example.test", "a-test-password", "Player");
+    QCOMPARE(account.busy(), true);
+    QTRY_VERIFY(account.signedIn());
+    QCOMPARE(account.profileId(), profileId);
+    QVERIFY(account.publicProfile());
+    QCOMPARE(account.publicProfileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
+    account.setProfileVisibility(QStringLiteral("friends"));
+    QTRY_COMPARE(account.profileVisibility(), QStringLiteral("friends"));
+    QVERIFY(!account.publicProfile());
+    QCOMPARE(account.profileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
+    account.setPublicProfile(false);
+    QTRY_COMPARE(account.profileVisibility(), QStringLiteral("private"));
+    QVERIFY(account.profileUrl().isEmpty());
+    QVERIFY(account.publicProfileUrl().isEmpty());
+    QCOMPARE(QJsonDocument::fromJson(registration).object().value("displayName").toString(), QStringLiteral("Player"));
+    QTRY_COMPARE(batches.size(), 1);
+    QCOMPARE(outbox.pending(10).size(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(batches.size(), 2, 17500);
+    QCOMPARE(batches[0], batches[1]);
+    QTRY_VERIFY(outbox.pending(10).isEmpty());
+    QTRY_COMPARE(playBatches.size(), 2);
+    QCOMPARE(playBatches[0], playBatches[1]);
+    const auto uploaded = QJsonDocument::fromJson(playBatches[0]).object().value("intervals").toArray();
+    QCOMPARE(uploaded.size(), 1);
+    QCOMPARE(uploaded.first().toObject().value("sessionId").toString(), interval.sessionId.toString(QUuid::WithoutBraces));
+    QCOMPARE(uploaded.first().toObject().value("gameId").toString(), canonical);
+    QTRY_VERIFY(playTime.pending(profileId).isEmpty());
+    QCOMPARE(playTime.pending(otherProfile).size(), 1);
+    QCOMPARE(playTime.milliseconds(job.entryId), 4'000);
+    account.signOut();
+    QVERIFY(!account.signedIn());
+    QVERIFY(account.publicProfileUrl().isEmpty());
+    QTRY_COMPARE(revocations, 1);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    QCOMPARE(account.profileId(), profileId);
+}
+
+void PlatformAccountTest::publishesOnlyTheCurrentPresenceWhileSignedIn()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const QByteArray token = "cg_" + QByteArray(43, 'p');
+    const QByteArray session = R"({"expiresIn":120,"profile":{"profileId":"a4e56fd2-3f12-49c5-b26e-a4d65099ce40","visibility":"public"},"accessToken":")" + token + "\"}";
+    QList<QJsonValue> presence;
+    int revoked = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", session};
+        if (valueOfHeader(header, "authorization") == "Bearer " + token) {
+            if (line.startsWith("PUT /v1/me/launcher-presence ")) {
+                presence.append(QJsonDocument::fromJson(body).object().value("gameId"));
+                return {"204 No Content", {}};
+            }
+            if (line.startsWith("DELETE /v1/auth/session ")) {
+                ++revoked;
+                return {"204 No Content", {}};
+            }
+        }
+        return {"404 Not Found", {}};
+    });
+
+    PlatformAccount account(origin);
+    account.setPresenceGame(QStringLiteral("wrong catalog identity"));
+    QVERIFY(presence.isEmpty());
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_COMPARE(presence.size(), 1);
+    QVERIFY(presence.first().isNull());
+
+    const QString first = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QString second = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    account.setPresenceGame(first);
+    account.setPresenceGame(second);
+    QTRY_COMPARE(presence.last().toString(), second);
+    QCOMPARE(presence.first().isNull(), true);
+
+    account.setPresenceGame({});
+    QTRY_VERIFY(presence.last().isNull());
+    const qsizetype publications = presence.size();
+    account.signOut();
+    QTRY_COMPARE(revoked, 1);
+    account.setPresenceGame(first);
+    QCOMPARE(presence.size(), publications);
+}
+
+void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const auto firstId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto secondId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto peer = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto relationship = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QByteArray firstToken = "cg_" + QByteArray(43, 'f');
+    const QByteArray secondToken = "cg_" + QByteArray(43, 's');
+    const auto path = QByteArray("/v1/me/friends/") + peer.toLatin1() + " ";
+    const QJsonObject profile{{"profileId", peer}, {"displayName", "Peer"}};
+    QString relation;
+    QList<QJsonObject> commands;
+    int lookups = 0;
+    int lists = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login ")) {
+            const bool second = QJsonDocument::fromJson(body).object().value("email") == "other@example.test";
+            const QJsonObject identity{{"profileId", second ? secondId : firstId}, {"visibility", "public"}};
+            const QJsonObject session{{"expiresIn", 120}, {"profile", identity},
+                                      {"accessToken", QString::fromLatin1(second ? secondToken : firstToken)}};
+            return {"200 OK", QJsonDocument(session).toJson(QJsonDocument::Compact)};
+        }
+
+        const QByteArray auth = valueOfHeader(header, "authorization");
+        if (auth != "Bearer " + firstToken && auth != "Bearer " + secondToken)
+            return {"401 Unauthorized", {}};
+        if (line.startsWith("GET /v1/me/friends ")) {
+            ++lists;
+            QJsonArray rows;
+            if (auth == "Bearer " + firstToken && !relation.isEmpty()) {
+                auto contact = profile;
+                contact.insert("relation", relation);
+                contact.insert("relationshipId", relationship);
+                rows.append(contact);
+            }
+            return {"200 OK", QJsonDocument(QJsonObject{{"contacts", rows}}).toJson(QJsonDocument::Compact)};
+        }
+        if (line.startsWith("GET " + path)) {
+            ++lookups;
+            return {"200 OK", QJsonDocument(profile).toJson(QJsonDocument::Compact)};
+        }
+        if (line.startsWith("POST " + path) && auth == "Bearer " + firstToken) {
+            const auto bodyObject = QJsonDocument::fromJson(body).object();
+            commands.append(bodyObject);
+            relation = bodyObject.value("action") == "request" ? QStringLiteral("outgoing") : QStringLiteral("friend");
+            return {"204 No Content", {}};
+        }
+        return {"204 No Content", {}};
+    });
+
+    PlatformAccount account(origin);
+    PlatformFriends friends(&account);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(friends.loaded());
+    QVERIFY(friends.contacts().isEmpty());
+
+    friends.lookup(QStringLiteral("https://other.example.test/u/") + peer);
+    QVERIFY(!friends.error().isEmpty());
+    QCOMPARE(lookups, 0);
+    friends.lookup(friends.profileUrl(peer).toString());
+    QTRY_COMPARE(friends.found().value("profileId").toString(), peer);
+    QCOMPARE(lookups, 1);
+
+    friends.change(peer, QStringLiteral("request"));
+    QTRY_COMPARE(friends.contacts().size(), 1);
+    QCOMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("outgoing"));
+    QVERIFY(friends.found().isEmpty());
+
+    relation = QStringLiteral("incoming");
+    friends.refresh();
+    QTRY_COMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("incoming"));
+    friends.change(peer, QStringLiteral("accept"), relationship);
+    QTRY_COMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("friend"));
+    QCOMPARE(commands.size(), 2);
+    QCOMPARE(commands.last().value("relationshipId").toString(), relationship);
+
+    account.signOut();
+    QVERIFY(friends.contacts().isEmpty());
+    QVERIFY(!friends.loaded());
+    const int previousLists = lists;
+    account.signIn("other@example.test", "a-test-password");
+    QTRY_VERIFY(friends.loaded());
+    QCOMPARE(lists, previousLists + 1);
+    QVERIFY(friends.contacts().isEmpty());
+}
+
+void PlatformAccountTest::synchronizesDirectMessagesAndRetriesWithTheSameId()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const QByteArray owner = "a4e56fd2-3f12-49c5-b26e-a4d65099ce40";
+    const QString peer = QStringLiteral("63013ee6-71ed-4368-91a6-42fb59eb35fb");
+    const QByteArray token = "cg_" + QByteArray(43, 'x');
+    const QByteArray session = R"({"expiresIn":120,"profile":{"profileId":")" + owner
+        + R"(","displayName":"Player","visibility":"public"},"accessToken":")" + token + "\"}";
+    const QByteArray path = "/v1/me/friends/" + peer.toLatin1() + "/messages";
+    const auto message = [&](const QString& id, const QString& text) {
+        return QJsonObject{{"id", id}, {"senderId", peer}, {"body", text}};
+    };
+    const auto page = [](const QJsonArray& rows, bool more, const QString& lastRead) {
+        return Response{"200 OK", QJsonDocument(QJsonObject{
+            {"messages", rows}, {"hasMore", more}, {"lastReadId", lastRead},
+        }).toJson(QJsonDocument::Compact)};
+    };
+    QString lastRead = QStringLiteral("0");
+    QList<QJsonObject> submissions;
+    QJsonObject report;
+    bool sessionAuthenticated = true;
+    bool blocked = false;
+    bool loseHistory = false;
+    int id10Polls = 0;
+    int id12Polls = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", session};
+        if (line.startsWith("POST /v1/me/chat-reports/10 ")) {
+            sessionAuthenticated &= valueOfHeader(headers, "Authorization") == "Bearer " + token;
+            report = QJsonDocument::fromJson(body).object();
+            return {"204 No Content", {}};
+        }
+        if (!line.contains(path))
+            return {"204 No Content", {}};
+
+        sessionAuthenticated &= valueOfHeader(headers, "Authorization") == "Bearer " + token;
+        if (blocked)
+            return {"404 Not Found", "{}"};
+        if (line.startsWith("GET " + path + ' '))
+            return page({message("10", "Latest")}, true, lastRead);
+        if (line.startsWith("GET " + path + "?before=10 "))
+            return page({message("2", "Older")}, false, lastRead);
+        if (line.startsWith("GET " + path + "?after=10 ")) {
+            ++id10Polls;
+            if (loseHistory)
+                return {"503 Service Unavailable", "{}"};
+            return page({message("12", "Missed")}, true, lastRead);
+        }
+        if (line.startsWith("GET " + path + "?after=12 ")) {
+            ++id12Polls;
+            return page({message("13", "Current")}, false, lastRead);
+        }
+        if (line.startsWith("PUT " + path + "/read ")) {
+            lastRead = QJsonDocument::fromJson(body).object().value("through").toString();
+            return {"204 No Content", {}};
+        }
+        if (line.startsWith("POST " + path + ' ')) {
+            submissions.append(QJsonDocument::fromJson(body).object());
+            return submissions.size() == 1 ? Response{"503 Service Unavailable", "{}"} : Response{"200 OK", "{}"};
+        }
+        return page({}, false, lastRead);
+    });
+
+    PlatformAccount account(origin);
+    PlatformChat chat(&account);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    chat.open(peer);
+    QTRY_COMPARE(lastRead, QStringLiteral("10"));
+    QTRY_VERIFY(!chat.busy());
+    QVERIFY(chat.hasOlder());
+    chat.loadOlder();
+    QTRY_COMPARE(chat.messages().size(), 2);
+    QCOMPARE(chat.messages().first().toMap().value("id").toString(), QStringLiteral("2"));
+    QVERIFY(!chat.hasOlder());
+
+    chat.reportMessage(QStringLiteral("10"), QStringLiteral("spam"));
+    QTRY_VERIFY(!chat.reportStatus().isEmpty());
+    QCOMPARE(report.value("reason").toString(), QStringLiteral("spam"));
+
+    chat.send("  Hello  ");
+    QTRY_VERIFY(!chat.error().isEmpty());
+    QCOMPARE(chat.pendingText(), QStringLiteral("Hello"));
+    QVERIFY(!QUuid(submissions.first().value("clientId").toString()).isNull());
+    loseHistory = true;
+    chat.retry();
+    QTRY_VERIFY(!chat.busy());
+    QCOMPARE(submissions.size(), 2);
+    QCOMPARE(submissions.first(), submissions.last());
+    QVERIFY(chat.pendingText().isEmpty());
+    QCOMPARE(chat.messages().size(), 2);
+
+    loseHistory = false;
+    chat.refresh();
+    QTRY_COMPARE(lastRead, QStringLiteral("13"));
+    QTRY_VERIFY(!chat.busy());
+    QCOMPARE(chat.messages().size(), 4);
+    QCOMPARE(id10Polls, 2);
+    QCOMPARE(id12Polls, 1);
+    QVERIFY(sessionAuthenticated);
+
+    blocked = true;
+    chat.refresh();
+    QTRY_VERIFY(!chat.ready());
+    QVERIFY(chat.messages().isEmpty());
+    QVERIFY(!chat.error().isEmpty());
+    account.signOut();
+    QVERIFY(chat.peer().isEmpty());
+    QVERIFY(chat.pendingText().isEmpty());
+}
+
+void PlatformAccountTest::exchangesMessagesOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty())
+        QSKIP("Set TEST_PLATFORM_API_ORIGIN for the live two-account scenario");
+
+    PlatformAccount alice(origin);
+    PlatformAccount bob(origin);
+    PlatformFriends aliceFriends(&alice);
+    PlatformFriends bobFriends(&bob);
+    const auto email = []() {
+        return QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    };
+    const QString password = QStringLiteral("a-test-password");
+    const auto aliceEmail = email();
+    const auto bobEmail = email();
+    alice.registerAccount(aliceEmail, password, QStringLiteral("Alice"));
+    bob.registerAccount(bobEmail, password, QStringLiteral("Bob"));
+    QTRY_VERIFY(alice.signedIn() && bob.signedIn());
+    QTRY_VERIFY(aliceFriends.loaded() && bobFriends.loaded());
+    QTRY_VERIFY(!aliceFriends.busy());
+
+    aliceFriends.lookup(bob.profileId());
+    QTRY_COMPARE(aliceFriends.found().value("displayName").toString(), QStringLiteral("Bob"));
+    aliceFriends.change(bob.profileId(), QStringLiteral("request"));
+    QTRY_VERIFY_WITH_TIMEOUT(!bobFriends.contacts().isEmpty() && !bobFriends.busy(), 3500);
+    const auto contact = bobFriends.contacts().first().toMap();
+    QCOMPARE(contact.value("relation").toString(), QStringLiteral("incoming"));
+    bobFriends.change(alice.profileId(), QStringLiteral("accept"), contact.value("relationshipId").toString());
+    const auto isFriend = [](const PlatformFriends& friends) {
+        return !friends.contacts().isEmpty() && friends.contacts().first().toMap().value("relation").toString() == QLatin1String("friend");
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(isFriend(aliceFriends) && isFriend(bobFriends), 3500);
+
+    // Check HTTP profile reporting through the launcher before exercising the conversation.
+    QTRY_VERIFY(!aliceFriends.busy());
+    aliceFriends.reportProfile(bob.profileId(), QStringLiteral("other"));
+    QTRY_VERIFY(!aliceFriends.notice().isEmpty());
+
+    auto* aliceChat = qobject_cast<PlatformChat*>(aliceFriends.chat());
+    auto* bobChat = qobject_cast<PlatformChat*>(bobFriends.chat());
+    QVERIFY(aliceChat && bobChat);
+    aliceFriends.openChat(bob.profileId());
+    bobFriends.openChat(alice.profileId());
+    QTRY_VERIFY(aliceChat->ready() && !aliceChat->busy() && bobChat->ready() && !bobChat->busy());
+    aliceChat->send(QStringLiteral("Hello from Alice"));
+    // The fallback HTTP polling interval is five seconds. This assertion requires a live notification.
+    QTRY_COMPARE_WITH_TIMEOUT(bobChat->messages().size(), 1, 3500);
+    QCOMPARE(bobChat->messages().first().toMap().value("body").toString(), QStringLiteral("Hello from Alice"));
+    QTRY_VERIFY(!bobChat->busy() && !aliceChat->busy());
+    QTRY_COMPARE(bobFriends.contacts().first().toMap().value("unreadMessages").toInt(), 0);
+
+    bobChat->close();
+    bob.signOut();
+    aliceChat->send(QStringLiteral("Sent while Bob was offline"));
+    QTRY_COMPARE(aliceChat->messages().size(), 2);
+
+    PlatformAccount secondDevice(origin);
+    PlatformFriends secondFriends(&secondDevice);
+    secondDevice.signIn(bobEmail, password);
+    QTRY_VERIFY(secondDevice.signedIn() && isFriend(secondFriends));
+    QCOMPARE(secondFriends.contacts().first().toMap().value("unreadMessages").toInt(), 1);
+    auto* secondChat = qobject_cast<PlatformChat*>(secondFriends.chat());
+    QVERIFY(secondChat);
+    secondFriends.openChat(alice.profileId());
+    QTRY_COMPARE(secondChat->messages().size(), 2);
+    QCOMPARE(secondChat->messages().last().toMap().value("body").toString(), QStringLiteral("Sent while Bob was offline"));
+    QTRY_COMPARE(secondFriends.contacts().first().toMap().value("unreadMessages").toInt(), 0);
+    QTRY_VERIFY(!secondChat->busy());
+    secondChat->send(QStringLiteral("Reply from another device"));
+    QTRY_COMPARE_WITH_TIMEOUT(aliceChat->messages().size(), 3, 3500);
+
+    QTRY_VERIFY(!secondFriends.busy());
+    secondFriends.change(alice.profileId(), QStringLiteral("block"));
+    QTRY_VERIFY_WITH_TIMEOUT(!aliceChat->ready() && aliceChat->messages().isEmpty(), 3500);
+    QTRY_VERIFY(!aliceFriends.busy());
+    aliceFriends.change(secondDevice.profileId(), QStringLiteral("request"));
+    QTRY_VERIFY(!aliceFriends.error().isEmpty());
+
+    QTRY_VERIFY(!secondFriends.busy());
+    secondFriends.change(alice.profileId(), QStringLiteral("unblock"));
+    QTRY_VERIFY(secondFriends.contacts().isEmpty() && !secondFriends.busy());
+    const QString aliceKey(64, u'a');
+    const QString bobKey(64, u'b');
+    QTRY_VERIFY(!aliceFriends.busy());
+    aliceFriends.issueTransfer(aliceKey, bobKey);
+    QTRY_COMPARE(aliceFriends.transferCode().size(), 24);
+    secondFriends.redeemTransfer(bobKey, aliceKey, aliceFriends.transferCode());
+    QTRY_VERIFY(isFriend(secondFriends) && isFriend(aliceFriends));
+    aliceFriends.clearTransfer();
+    QVERIFY(aliceFriends.transferCode().isEmpty());
+}
+
+void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const QByteArray id = "2b368c00-5153-4f71-8a21-c8a59029ca30";
+    const QByteArray owner = "a4e56fd2-3f12-49c5-b26e-a4d65099ce40";
+    const QByteArray token = "cg_" + QByteArray(43, 'x');
+    bool authenticated = false;
+    int renewed = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray&) -> Response {
+        if (line.startsWith("POST /v1/auth/login ")) {
+            return {"200 OK", "{\"expiresIn\":120,\"profile\":{\"profileId\":\"" + owner
+                + "\",\"displayName\":\"Host\",\"visibility\":\"public\"},\"accessToken\":\"" + token + "\"}"};
+        }
+        if (line.startsWith("GET /v1/me/lobbies ")) {
+            authenticated = valueOfHeader(headers, "authorization") == "Bearer " + token;
+            return {"200 OK", "{\"lobbies\":[{\"id\":\"" + id + "\",\"owned\":true}]}"};
+        }
+        if (line.startsWith("GET /v1/me/lobby-invitations "))
+            return {"200 OK", "{\"invitations\":[{\"id\":\"1f607fc0-ac02-4ee3-a81f-50bb5b922a74\"}]}"};
+        if (line.startsWith("PUT /v1/lobbies/" + id + "/heartbeat ")) {
+            ++renewed;
+            return {"200 OK", "{\"expiresAt\":\"2026-01-02T03:04:05Z\"}"};
+        }
+        return {"204 No Content", {}};
+    });
+
+    PlatformAccount account(origin);
+    PlatformLobbies lobbies(&account);
+    account.signIn("host@example.test", "a-test-password");
+    QTRY_COMPARE(renewed, 1);
+    QTRY_COMPARE(lobbies.invitations().size(), 1);
+    QVERIFY(authenticated);
+    QCOMPARE(lobbies.myRooms().first().toMap().value("id").toByteArray(), id);
+    QVERIFY(lobbies.room().isEmpty());
+    account.signOut();
+    QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()
+            && lobbies.invitations().isEmpty());
+}
+
+void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty())
+        QSKIP("Set TEST_PLATFORM_API_ORIGIN for the live two-account scenario");
+
+    PlatformAccount alice(origin);
+    PlatformAccount bob(origin);
+    PlatformLobbies aliceLobbies(&alice);
+    PlatformLobbies bobLobbies(&bob);
+    PlatformFriends aliceFriends(&alice);
+    PlatformFriends bobFriends(&bob);
+    connect(&bobFriends, &PlatformFriends::lobbyInvitationsChanged, &bobLobbies, &PlatformLobbies::refreshInvitations);
+    const auto email = []() {
+        return QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    };
+    const QString password = QStringLiteral("a-test-password");
+    const auto aliceEmail = email();
+    const auto bobEmail = email();
+    alice.registerAccount(aliceEmail, password, QStringLiteral("Alice"));
+    bob.registerAccount(bobEmail, password, QStringLiteral("Bob"));
+    QTRY_VERIFY(alice.signedIn() && bob.signedIn());
+
+    QTRY_VERIFY(aliceFriends.loaded() && !aliceFriends.busy() && bobFriends.loaded() && !bobFriends.busy());
+    aliceFriends.change(bob.profileId(), QStringLiteral("request"));
+    QTRY_VERIFY(!bobFriends.contacts().isEmpty() && !bobFriends.busy());
+    const auto relationship = bobFriends.contacts().first().toMap().value("relationshipId").toString();
+    bobFriends.change(alice.profileId(), QStringLiteral("accept"), relationship);
+    QTRY_VERIFY(!aliceFriends.contacts().isEmpty()
+                && aliceFriends.contacts().first().toMap().value("relation").toString() == QLatin1String("friend"));
+
+    aliceLobbies.setActive(true);
+    aliceLobbies.openForGame("test", "lobby fixture #1", "Lobby fixture");
+    QTRY_VERIFY(aliceLobbies.modes().contains("online_coop") && !aliceLobbies.busy());
+    aliceLobbies.createRoom("online_coop", true, 3);
+    QTRY_VERIFY(!aliceLobbies.room().isEmpty() && !aliceLobbies.busy());
+    const auto id = aliceLobbies.room().value("id").toString();
+    const auto expiry = aliceLobbies.room().value("expiresAt").toString();
+    QCOMPARE(aliceLobbies.room().value("gameTitle").toString(), "Lobby fixture");
+    QCOMPARE(aliceLobbies.room().value("ownerId").toString(), alice.profileId());
+    QCOMPARE(aliceLobbies.room().value("capacity").toInt(), 3);
+
+    aliceLobbies.issueInvitation();
+    QTRY_VERIFY(!aliceLobbies.invite().isEmpty() && !aliceLobbies.busy());
+    const auto invitation = aliceLobbies.invite();
+    QVERIFY(invitation.startsWith(id + u' '));
+
+    bobLobbies.setActive(true);
+    bobLobbies.openForGame("steam-import", "steam-import-1234555555", "Lobby fixture");
+    QTRY_VERIFY(bobLobbies.modes().contains("online_coop") && !bobLobbies.busy());
+    QVERIFY(bobLobbies.myRooms().isEmpty());
+    bobLobbies.joinInvitation(QStringLiteral("not an invitation"));
+    QVERIFY(!bobLobbies.error().isEmpty());
+    bobLobbies.setActive(false);
+    QSignalSpy invited(&bobLobbies, &PlatformLobbies::invitationReceived);
+    aliceLobbies.inviteFriend(bob.profileId());
+    QTRY_COMPARE_WITH_TIMEOUT(bobLobbies.invitations().size(), 1, 3500);
+    QCOMPARE(invited.size(), 1);
+    const auto delivered = bobLobbies.invitations().first().toMap();
+    QCOMPARE(delivered.value("lobbyId").toString(), id);
+    QCOMPARE(delivered.value("senderName").toString(), "Alice");
+    QTRY_COMPARE(aliceLobbies.notice(), QStringLiteral("Lobby invitation sent."));
+    bobLobbies.setActive(true);
+    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.respondToInvitation(delivered.value("id").toString(), true);
+    QTRY_COMPARE(bobLobbies.room().value("id").toString(), id);
+    QTRY_VERIFY(bobLobbies.invitations().isEmpty());
+    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.setReady(true);
+    const auto isReady = [&](const PlatformLobbies& lobbies) {
+        for (const auto& member : lobbies.room().value("members").toList()) {
+            const auto view = member.toMap();
+            if (view.value("profileId").toString() == bob.profileId())
+                return view.value("ready").toBool();
+        }
+        return false;
+    };
+    QTRY_VERIFY(isReady(bobLobbies) && !bobLobbies.busy());
+    aliceLobbies.refresh();
+    QTRY_VERIFY(isReady(aliceLobbies) && !aliceLobbies.busy());
+
+    aliceLobbies.setActive(false);
+    QVERIFY(aliceLobbies.invite().isEmpty());
+    alice.signOut();
+    QVERIFY(aliceLobbies.room().isEmpty() && aliceLobbies.myRooms().isEmpty());
+    alice.signIn(aliceEmail, password);
+    QTRY_VERIFY(alice.signedIn() && !aliceLobbies.myRooms().isEmpty());
+    QCOMPARE(aliceLobbies.myRooms().first().toMap().value("id").toString(), id);
+    aliceLobbies.openPersonal();
+    aliceLobbies.setActive(true);
+    QTRY_VERIFY(!aliceLobbies.busy());
+    aliceLobbies.showRoom(id);
+    QTRY_COMPARE(aliceLobbies.room().value("id").toString(), id);
+    QTRY_VERIFY_WITH_TIMEOUT(aliceLobbies.room().value("expiresAt").toString() > expiry, 8000);
+    QTRY_VERIFY(!aliceLobbies.busy());
+
+    aliceLobbies.leaveRoom();
+    QTRY_VERIFY(aliceLobbies.room().isEmpty() && aliceLobbies.myRooms().isEmpty() && !aliceLobbies.busy());
+    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.refresh();
+    QTRY_VERIFY(bobLobbies.room().isEmpty() && bobLobbies.myRooms().isEmpty());
+}
+
+void PlatformAccountTest::rejectsInsecureRemoteEndpoint()
+{
+    PlatformAccount account(QUrl("http://api.example.invalid/"));
+    QVERIFY(!account.configured());
+    account.signIn("player@example.test", "a-test-password");
+    QVERIFY(!account.busy());
+}
+
+QTEST_GUILESS_MAIN(PlatformAccountTest)
+#include "platform_account_test.moc"

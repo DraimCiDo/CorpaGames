@@ -1,6 +1,8 @@
 #include "install_session_service.h"
 
 #include "install_analyzer.h"
+#include "catalog_patch.h"
+#include "install_replacement.h"
 #include "job_model.h"
 #include "job_orchestrator.h"
 #include "job_status.h"
@@ -11,6 +13,8 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
+#include <QUuid>
 
 namespace arachnel::core {
 
@@ -50,15 +54,27 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
     ctx.sourceId = sourceId;
     ctx.title = entry.title;
     const LibraryGame* existing = m_libraryStore->gameById(entry.id);
-    ctx.targetPath = existing && !existing->installPath.isEmpty() && QDir(existing->installPath).exists()
-                         ? existing->installPath
-                         : m_settings->gameDirFor(libId, entry.id);
+    const bool replacing = existing && !existing->installPath.isEmpty() && QDir(existing->installPath).exists();
+    ctx.targetPath = replacing ? existing->installPath : m_settings->gameDirFor(libId, entry.id);
+    const bool managedReplacement = replacing && !existing->isLocalImport();
     ctx.downloadsPath = m_settings->resolvedDownloadsRoot(libId);
     ctx.downloadPath = savePath;
     ctx.magnetUri = entry.magnetUris.value(0);
     ctx.uploadDate = entry.uploadDate;
     ctx.version = entry.version;
     ctx.steamAppId = entry.steamAppId;
+    if (const auto patch = catalogPatch(QUrl(ctx.magnetUri))) {
+        if (!managedReplacement || existing->sourceId != sourceId || existing->version != patch->baseVersion
+            || ctx.version != patch->targetVersion) {
+            const QString error = QCoreApplication::translate("Core", "This patch requires a different base version");
+            if (!jobId.isEmpty())
+                m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                               QStringLiteral("Install failed: %1").arg(error));
+            clearSession(entry.id);
+            m_hooks.showNotice(error, true);
+            return;
+        }
+    }
     m_hooks.fillProtonInstallFields(
         ctx.entryId, m_settings->resolvedProtonId(QString(), *m_protonManager),
         &ctx.protonExecutable, &ctx.compatDataPath, &ctx.steamCompatClientPath);
@@ -66,52 +82,93 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
     const InstallPlan plan = m_installAnalyzer ? m_installAnalyzer->resolveDownload(ctx) : InstallPlan{};
     if (!plan.installerPlugin) {
         if (!jobId.isEmpty()) {
-            if (const JobEntry* job = m_jobStore->jobById(jobId))
-                m_hooks.offerManualInstall(*job);
-        } else {
-            m_hooks.showNotice(
-                QCoreApplication::translate("Core", "Can't install %1 - install a plugin for this source")
-                    .arg(entry.title),
-                true);
+            clearSession(entry.id);
+            m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("completed"),
+                                          QStringLiteral("Installation required"));
         }
+        m_hooks.showNotice(QCoreApplication::translate(
+                               "Core", "Automatic installation is unavailable for %1").arg(entry.title),
+                           true);
         return;
     }
 
     m_installingEntries.insert(entry.id);
     const InstallKind detectedKind = plan.analysis.kind;
-    m_hooks.syncCatalogInstallKind(entry.id, detectedKind);
     ctx.installKind = detectedKind;
     ctx.installMode = kind == JobKind::Update ? QStringLiteral("update") : QStringLiteral("install");
+    QString receipt;
+    if (managedReplacement
+        && plan.installerPlugin->capabilities().contains(portableUpdateCapability)) {
+        receipt = QUuid::createUuid().toString(QUuid::Id128);
+        ctx.installMode = portableUpdateMode(receipt);
+    }
     if (!jobId.isEmpty()) {
-        if (m_installSessions.contains(entry.id))
+        const JobEntry* job = m_jobStore->jobById(jobId);
+        const bool saveAttempt = !receipt.isEmpty() || (job && !job->portableReplacementReceipt.isEmpty());
+        if (saveAttempt && !m_jobOrchestrator->beginInstallAttempt(jobId, receipt)) {
+            const QString error = QCoreApplication::translate("Core", "Could not save the installation task");
+            m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                           QStringLiteral("Install failed: %1").arg(error));
+            m_installingEntries.remove(entry.id);
+            clearSession(entry.id);
+            m_hooks.showNotice(QCoreApplication::translate("Core", "Install failed for %1: %2")
+                                   .arg(entry.title, error),
+                               true);
+            return;
+        }
+        if (m_installSessions.contains(entry.id)) {
             syncInstallSessionPhase(entry.id);
-        else
+        } else if (!saveAttempt) {
             m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("installing"),
                                            QStringLiteral("Installing…"));
+        }
     }
+    m_hooks.syncCatalogInstallKind(entry.id, detectedKind);
 
     m_pluginHost->runInstallAsync(
         plan.installerPlugin, ctx,
-        [this, entry, sourceId, savePath, kind, libId, jobId, detectedKind](const InstallResult& result) {
+        [this, entry, sourceId, savePath, kind, libId, jobId, detectedKind, receipt,
+         targetPath = ctx.targetPath](const InstallResult& result) {
             m_installingEntries.remove(entry.id);
-            if (!result.success) {
-                const QString detail = result.error.isEmpty()
-                                           ? QStringLiteral("Install failed")
-                                           : QStringLiteral("Install failed: %1").arg(result.error);
+            const auto published = publishedPortableReplacement(targetPath, receipt);
+            const bool awaitingCommit = published.value_or(false);
+            const QFileInfo installedPath(result.installPath);
+            const QString alternatePath = externalReplacementPath(targetPath, receipt);
+            const bool installedSeparately = !alternatePath.isEmpty() && !installedPath.isSymLink()
+                && !installedPath.isJunction() && installedPath.absoluteFilePath() == alternatePath;
+            QString error = result.error;
+            bool installed = false;
+            if (result.success && !published) {
+                error = install_replacement::recoveryError(portableReplacementPath(targetPath));
+            } else if (result.success && installedPath.isDir()
+                       && (!awaitingCommit || installedPath.canonicalFilePath() == QFileInfo(targetPath).canonicalFilePath())) {
+                installed = commitInstalledCatalogGame(entry, sourceId, savePath, libId, result.installPath,
+                                                       detectedKind, awaitingCommit || installedSeparately ? receipt : QString());
+                if (!installed)
+                    error = QCoreApplication::translate("Core", "Could not save the game library");
+            } else if (result.success) {
+                error = QStringLiteral("Missing installation directory");
+            }
+            if (!installed) {
+                QString recoveryError;
+                if (awaitingCommit && !recoverPortableReplacement(targetPath, &recoveryError, {}, receipt))
+                    error += QStringLiteral("\n") + recoveryError;
+                const QString detail = error.isEmpty() ? QStringLiteral("Install failed")
+                                                       : QStringLiteral("Install failed: %1").arg(error);
                 if (!jobId.isEmpty())
                     m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"), detail);
                 clearSession(entry.id);
                 m_hooks.showNotice(QCoreApplication::translate("Core", "Install failed for %1: %2")
-                                       .arg(entry.title, result.error),
+                                       .arg(entry.title, error),
                                    true);
                 if (!jobId.isEmpty()) {
-                    if (const JobEntry* job = m_jobStore->jobById(jobId))
+                    if (const JobEntry* job = m_jobStore->jobById(jobId);
+                        job && !catalogPatch(QUrl(job->magnetUri)))
                         m_hooks.offerManualInstall(*job);
                 }
                 return;
             }
 
-            commitInstalledCatalogGame(entry, sourceId, savePath, libId, result.installPath, detectedKind);
             if (GameInstallSession* session = m_installSessions.contains(entry.id)
                                                   ? &m_installSessions[entry.id]
                                                   : nullptr) {

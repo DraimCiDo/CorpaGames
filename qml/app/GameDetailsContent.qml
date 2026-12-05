@@ -78,6 +78,21 @@ Item {
         typescale: MD.Token.typescale.headline_large
     }
 
+    property int playTimeRevision: 0
+
+    readonly property real playedMilliseconds: {
+        void playTimeRevision
+        return page.gameId.length ? Core.playedMilliseconds(page.gameId) : 0
+    }
+
+    Connections {
+        target: Core
+        function onPlayTimeChanged(gameId) {
+            if (gameId === page.gameId)
+                detailsRoot.playTimeRevision++
+        }
+    }
+
     function openLaunchLog() {
         launchLogDialog.openForGame(page.gameId)
     }
@@ -291,6 +306,20 @@ Item {
                             maximumLineCount: 3
                             elide: Text.ElideRight
                             RevealIn { delay: 80 }
+                        }
+
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: detailsRoot.playedMilliseconds > 0
+                            text: {
+                                const minutes = Math.floor(detailsRoot.playedMilliseconds / 60000)
+                                return minutes === 0
+                                    ? qsTr("Played on this device: less than a minute")
+                                    : qsTr("Played on this device: %1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60)
+                            }
+                            typescale: MD.Token.typescale.body_medium
+                            color: MD.Token.color.on_surface_variant
+                            wrapMode: Text.Wrap
                         }
 
                         // Facts as a single quiet line of icon + value pairs.
@@ -527,6 +556,12 @@ Item {
                                     autoClose: true
 
                                     MD.MenuItem {
+                                        visible: page.inLibrary
+                                        text: qsTr("Manage collections")
+                                        onTriggered: gameCollections.openForGame(page.gameId)
+                                    }
+
+                                    MD.MenuItem {
                                         text: qsTr("Delete")
                                         icon.name: MD.Token.icon.delete
                                         onTriggered: removeDialog.open()
@@ -547,6 +582,14 @@ Item {
                             typescale: MD.Token.typescale.label_large
                             elide: Text.ElideRight
                             maximumLineCount: 1
+                        }
+
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: page.localImport && !page.playable
+                            text: qsTr("The selected game file is unavailable. Choose its new location in game settings.")
+                            color: MD.Token.color.on_surface_variant
+                            wrapMode: Text.Wrap
                         }
 
                         // Notes about the state the buttons are in.
@@ -658,6 +701,32 @@ Item {
                     RevealIn { target: aboutCard; flickable: flick; delay: 60 }
                 }
 
+                GameDetailsAchievements {
+                    Layout.fillWidth: true
+                    gameId: page.gameId
+                    appId: Core.achievementAppId(page.gameId, String(page.info.steamAppId ?? ""))
+                }
+
+                GameDetailsCloudSaves {
+                    Layout.fillWidth: true
+                    gameId: page.gameId
+                    revision: page.detailsRevision
+                    visible: page.installed
+                }
+
+                DetailsSection {
+                    Layout.fillWidth: true
+                    visible: Core.account.configured && page.gameFound && page.info.sourceId !== "local-import"
+                        && String(page.info.sourceId ?? "").length > 0
+                    title: qsTr("Game lobbies")
+
+                    MD.Button {
+                        text: qsTr("Find or create a lobby")
+                        onClicked: Core.platformLobbies.openForGame(String(page.info.sourceId ?? ""),
+                                                                    page.gameId, String(page.info.title ?? ""))
+                    }
+                }
+
                 // ================= Media =================
                 DetailsSection {
                     id: mediaCard
@@ -756,6 +825,11 @@ Item {
         icon.name: MD.Token.icon.arrow_back
         Accessible.name: qsTr("Back")
         onClicked: page.backRequested()
+    }
+
+    LibraryCollectionsDialog {
+        id: gameCollections
+        width: Math.min(540, Math.max(260, detailsRoot.width - 32))
     }
 
     GameSettingsSheet {
@@ -999,7 +1073,7 @@ Item {
 
         MD.Label {
             width: removeDialog.width - removeDialog.horizontalPadding * 2
-            text: Messages.gameDeleteWarning
+            text: page.localImport ? qsTr("Remove the library entry and keep the game files.") : Messages.gameDeleteWarning
             wrapMode: Text.WordWrap
             typescale: MD.Token.typescale.body_medium
         }
@@ -1021,7 +1095,7 @@ Item {
                 }
                 MD.Button {
                     mdState.type: MD.Enum.BtFilled
-                    text: qsTr("Delete")
+                    text: page.localImport ? qsTr("Remove") : qsTr("Delete")
                     DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                     onClicked: {
                         removeDialog.close()

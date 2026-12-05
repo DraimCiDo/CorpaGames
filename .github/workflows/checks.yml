@@ -14,9 +14,42 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
+          modules: qtwebsockets
           cache: true
       - name: Python source and installation checks
         run: python3 -m unittest discover -s tests -v
+      - name: Check platform identity in the Qt client
+        run: |
+          cmake -S tests/platform -B build-platform -G Ninja
+          cmake --build build-platform -j2
+          ctest --test-dir build-platform --output-on-failure
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Check account friends, chat and lobbies with two real Qt clients
+        env:
+          DATABASE_URL: postgres://corpagames:local-development@127.0.0.1:5432/corpagames
+          TEST_PLATFORM_API_ORIGIN: http://127.0.0.1:3204
+          PORT: '3204'
+        run: |
+          docker compose -f server/compose.yaml up -d --wait postgres
+          npm ci --prefix server
+          npm run --prefix server build
+          npm run --prefix server migrate
+          docker compose -f server/compose.yaml exec -T postgres psql -v ON_ERROR_STOP=1 -U corpagames -d corpagames <<'SQL'
+          INSERT INTO catalog_games (id, title) VALUES ('2b368c00-5153-4f71-8a21-c8a59029ca30', 'Lobby fixture');
+          INSERT INTO catalog_game_references (namespace, external_id, game_id)
+            VALUES ('test', 'lobby fixture #1', '2b368c00-5153-4f71-8a21-c8a59029ca30'),
+                   ('steam', '1234555555', '2b368c00-5153-4f71-8a21-c8a59029ca30');
+          INSERT INTO catalog_lobby_modes (game_id, mode)
+            VALUES ('2b368c00-5153-4f71-8a21-c8a59029ca30', 'online_coop');
+          SQL
+          node server/dist/main.js > "$RUNNER_TEMP/cg04-api.log" 2>&1 &
+          trap 'kill "$!"; cat "$RUNNER_TEMP/cg04-api.log"' EXIT
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$TEST_PLATFORM_API_ORIGIN/health/ready"
+          build-platform/platform_account_test exchangesMessagesOnLivePlatform sharesAndRecoversLobbyOnLivePlatform
       - name: Build native Online-Fix plugin
         run: |
           cmake -S sources/onlinefix -B build-onlinefix -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -40,3 +73,127 @@ jobs:
           path: |
             build-onlinefix/dist/online-fix.arach
             build-igruha/dist/igruha.arach
+  platform-api:
+    name: Platform API (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - if: runner.os == 'Linux'
+        run: docker compose up -d --wait postgres
+      - if: runner.os == 'Linux'
+        run: npm test
+        env:
+          TEST_DATABASE_URL: postgres://corpagames:local-development@127.0.0.1:5432/corpagames
+      - if: runner.os == 'Windows'
+        run: npm test
+  platform-web:
+    name: Site, API and PostgreSQL over HTTPS
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: deploy
+    env:
+      CORPAGAMES_DOMAIN: localhost
+      POSTGRES_PASSWORD: local-development-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test ../status/history.test.mjs
+      - run: node --test ../web/test/releases.test.mjs
+      - run: docker compose build api web status
+      - run: docker compose up -d
+      - name: Check account registration, login and public profiles
+        run: |
+          for attempt in {1..20}; do
+            if docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/corpagames-ca.crt" &&
+               curl -fsS --cacert "$RUNNER_TEMP/corpagames-ca.crt" https://localhost/health/ready &&
+               curl -fsS --cacert "$RUNNER_TEMP/corpagames-ca.crt" https://localhost/register -o /dev/null; then
+              TEST_PLAY_TIME_GAME_ID=58897241-6fb6-4d05-b6db-f2b9d1da1ff3
+              docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U corpagames -d corpagames \
+                -c "INSERT INTO catalog_games (id, title) VALUES ('$TEST_PLAY_TIME_GAME_ID', 'Example game')"
+              NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/corpagames-ca.crt" TEST_WEB_ORIGIN=https://localhost \
+                TEST_PLAY_TIME_GAME_ID="$TEST_PLAY_TIME_GAME_ID" node --test ../web/test/account.test.mjs
+              exit $?
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Check uptime and serve status during a website outage
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/corpagames-ca.crt
+          TEST_WEB_ORIGIN: https://localhost
+        run: |
+          docker compose restart status
+          node --test ../status/https.test.mjs
+          docker compose stop web
+          docker compose restart status
+          EXPECT_STATUS=down,up,up node --test ../status/https.test.mjs
+      - name: Distinguish database failure from an API outage
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/corpagames-ca.crt
+          TEST_WEB_ORIGIN: https://localhost
+        run: |
+          docker compose stop postgres
+          docker compose restart status
+          EXPECT_STATUS=down,up,down node --test ../status/https.test.mjs
+          docker compose stop api
+          docker compose restart status
+          EXPECT_STATUS=down,down,unknown node --test ../status/https.test.mjs
+      - if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down --volumes
+  platform-client-windows:
+    name: Qt library integration (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          modules: qtwebsockets
+          arch: win64_msvc2022_64
+          tools: tools_opensslv3_x64
+          cache: true
+      - run: cmake -S tests/platform -B build-platform -A x64
+      - run: cmake --build build-platform --config Release --parallel 2
+      - name: Stage OpenSSL for cloud save signature tests
+        shell: pwsh
+        run: |
+          $qtVersion = Split-Path $env:QT_ROOT_DIR
+          $roots = @($env:IQTA_TOOLS, (Join-Path $qtVersion 'Tools'), (Join-Path (Split-Path $qtVersion) 'Tools')) |
+            Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+          $crypto = $roots | ForEach-Object {
+            Get-ChildItem -LiteralPath $_ -Recurse -Filter 'libcrypto-3-x64.dll' -File
+          } | Select-Object -First 1
+          if (!$crypto) { throw 'OpenSSL 3 runtime was not installed' }
+          Copy-Item $crypto.FullName build-platform/Release/
+      - run: ctest --test-dir build-platform -C Release --output-on-failure
+      - name: Locate 7-Zip
+        shell: pwsh
+        run: |
+          $sevenZip = Join-Path $env:ProgramFiles '7-Zip'
+          if (!(Test-Path (Join-Path $sevenZip '7z.exe'))) {
+            choco install 7zip -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          $sevenZip | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - run: python tests/test_onlinefix.py
+      - run: cmake -S sources/igruha -B build-installation -A x64
+      - run: cmake --build build-installation --config Release --parallel 2
+      - run: ctest --test-dir build-installation -C Release --output-on-failure

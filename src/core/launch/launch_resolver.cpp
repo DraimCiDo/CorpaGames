@@ -120,7 +120,7 @@ ResolvedLaunch resolveLaunch(const LaunchInfo& pluginInfo, const LibraryGame& ga
     ResolvedLaunch resolved;
 
     QString overrideExe = game.executableOverride.trimmed();
-    if (!overrideExe.isEmpty()
+    if (!game.isLocalImport() && !overrideExe.isEmpty()
         && isExcludedGameExecutable(QFileInfo(overrideExe).fileName())) {
         overrideExe.clear();
     }
@@ -149,6 +149,8 @@ ResolvedLaunch resolveLaunch(const LaunchInfo& pluginInfo, const LibraryGame& ga
     arguments += splitLaunchArguments(game.launchArgs);
 
     const bool useProton = shouldUseProton(executable);
+    resolved.gameExecutable = QFileInfo(executable).canonicalFilePath();
+    resolved.usesProton = useProton;
 
     if (useProton) {
         ProtonManager localManager;

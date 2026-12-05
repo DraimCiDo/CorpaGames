@@ -10,6 +10,8 @@ Flickable {
     property int contentMargin: MD.Token.spacing.large
     property string draftDisplayName: Core.social.displayName
     property string draftRelayUrl: Core.social.relayBaseUrl
+    readonly property var account: Core.account
+    property bool registering: false
 
     function saveIdentity() {
         const next = draftDisplayName.trim()
@@ -41,6 +43,113 @@ Flickable {
     SettingsColumn {
         id: body
         margin: root.contentMargin
+
+        SettingsGroup {
+            visible: !!root.account && root.account.configured
+            title: qsTr("CorpaGames account")
+
+            SettingsRow {
+                visible: root.account && root.account.signedIn
+                iconName: MD.Token.icon.person
+                title: root.account ? root.account.displayName || qsTr("Signed in") : ""
+                subtitle: root.account ? root.account.error || root.account.profileId : ""
+                MD.Button {
+                    text: qsTr("Sign out")
+                    onClicked: root.account.signOut()
+                }
+            }
+
+            SettingsRow {
+                visible: !!root.account && root.account.signedIn
+                title: qsTr("Profile visibility")
+                below: Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+
+                    Repeater {
+                        model: [
+                            { value: "public", label: qsTr("Everyone") },
+                            { value: "friends", label: qsTr("Friends only") },
+                            { value: "private", label: qsTr("Hidden") }
+                        ]
+
+                        MD.Button {
+                            required property var modelData
+                            text: modelData.label
+                            enabled: !!root.account && !root.account.busy
+                            mdState.type: root.account && root.account.profileVisibility === modelData.value
+                                ? MD.Enum.BtFilledTonal : MD.Enum.BtText
+                            onClicked: root.account.setProfileVisibility(modelData.value)
+                        }
+                    }
+                }
+            }
+
+            SettingsRow {
+                visible: !!root.account && root.account.signedIn && root.account.profileVisibility !== "private"
+                title: qsTr("Profile link")
+                subtitle: visible ? root.account.profileUrl.toString() : ""
+                MD.Button {
+                    text: qsTr("Open on website")
+                    onClicked: Qt.openUrlExternally(root.account.profileUrl)
+                }
+            }
+
+            SettingsRow {
+                visible: root.account && !root.account.signedIn
+                title: root.registering ? qsTr("Create account") : qsTr("Sign in to CorpaGames")
+                subtitle: root.account ? root.account.error : ""
+
+                below: [
+                    AppTextField {
+                        id: accountName
+                        visible: root.registering
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Display name")
+                        maximumLength: 64
+                    },
+                    AppTextField {
+                        id: accountEmail
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Email")
+                        inputMethodHints: Qt.ImhEmailCharactersOnly
+                        maximumLength: 254
+                    },
+                    AppTextField {
+                        id: accountPassword
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Password")
+                        echoMode: TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                        maximumLength: 128
+                    },
+                    RowLayout {
+                        MD.Button {
+                            text: root.registering ? qsTr("Register") : qsTr("Sign in")
+                            enabled: !!root.account && !root.account.busy && accountEmail.text.trim().length > 0
+                                     && accountPassword.text.length >= 12
+                            onClicked: {
+                                const password = accountPassword.text
+                                accountPassword.clear()
+                                if (root.registering)
+                                    root.account.registerAccount(accountEmail.text, password, accountName.text)
+                                else
+                                    root.account.signIn(accountEmail.text, password)
+                            }
+                        }
+                        MD.Button {
+                            text: root.registering ? qsTr("Back to sign in") : qsTr("Create account")
+                            enabled: !!root.account && !root.account.busy
+                            mdState.type: MD.Enum.BtText
+                            onClicked: {
+                                accountPassword.clear()
+                                root.registering = !root.registering
+                            }
+                        }
+                    }
+                ]
+            }
+        }
 
         SettingsGroup {
             title: qsTr("Identity")

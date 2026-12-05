@@ -1,5 +1,7 @@
 #include "plugin_catalog_json.h"
 
+#include "catalog_download_files.h"
+#include "catalog_patch.h"
 #include "json_row_scanner.h"
 
 #include <QJsonArray>
@@ -56,7 +58,7 @@ QJsonObject componentToJson(const CatalogComponent& c)
     QJsonArray uris;
     for (const QString& u : c.magnetUris)
         uris.append(u);
-    if (!c.downloadUrl.isEmpty())
+    if (!c.downloadUrl.isEmpty() && !c.magnetUris.contains(c.downloadUrl))
         uris.append(c.downloadUrl);
     o.insert(QStringLiteral("uris"), uris);
     QJsonArray shots;
@@ -93,9 +95,16 @@ CatalogComponent componentFromJson(const QJsonObject& o)
             c.magnetUris.append(value);
         else if (value.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
                  || value.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive)) {
+            if (hasCatalogDownloadFile(QUrl(value)))
+                c.magnetUris.append(value);
             if (c.downloadUrl.isEmpty())
                 c.downloadUrl = value;
         }
+    }
+    if (const auto files = catalogDownloadFiles(o)) {
+        c.magnetUris = *files;
+        c.downloadUrl = files->value(0);
+        c.delivery = ComponentDelivery::Direct;
     }
     for (const QJsonValue& shot : o.value(QStringLiteral("screenshotUrls")).toArray()) {
         const QString u = shot.toString().trimmed();
@@ -134,10 +143,24 @@ QJsonObject entryToJson(const CatalogEntry& e)
     o.insert(QStringLiteral("currentPlayers"), e.currentPlayers);
     o.insert(QStringLiteral("hypeScore"), e.hypeScore);
 
-    QJsonArray magnets;
-    for (const QString& m : e.magnetUris)
-        magnets.append(m);
-    o.insert(QStringLiteral("uris"), magnets);
+    o.insert(QStringLiteral("uris"), QJsonArray::fromStringList(fullDistributionUrls(e.magnetUris)));
+    QJsonArray patches;
+    for (const QString& uri : e.magnetUris) {
+        QUrl url(uri);
+        const QJsonObject metadata = catalogDownloadFileMetadata(url);
+        QJsonObject patch = metadata.value(QStringLiteral("patch")).toObject();
+        if (patch.isEmpty() || patch.value(QStringLiteral("targetVersion")).toString() != e.version)
+            continue;
+        auto file = metadata;
+        file.remove(QStringLiteral("patch"));
+        url.setFragment({});
+        file.insert(QStringLiteral("url"), url.toString(QUrl::FullyEncoded));
+        patch.remove(QStringLiteral("targetVersion"));
+        patch.insert(QStringLiteral("downloadFiles"), QJsonArray{file});
+        patches.append(patch);
+    }
+    if (!patches.isEmpty())
+        o.insert(QStringLiteral("patches"), patches);
 
     QJsonArray shots;
     for (const QString& s : e.screenshotUrls)
@@ -200,6 +223,10 @@ CatalogEntry entryFromJson(const QJsonObject& o, const QString& defaultSourceId)
     const QJsonArray uris = o.value(QStringLiteral("uris")).toArray();
     for (const QJsonValue& uri : uris)
         e.magnetUris.append(uri.toString());
+    if (const auto files = catalogDownloadFiles(o))
+        e.magnetUris = *files;
+    if (e.itemKind == CatalogItemKind::Game)
+        appendCatalogPatches(o, e.magnetUris);
 
     const QJsonArray shots = o.value(QStringLiteral("screenshotUrls")).toArray();
     for (const QJsonValue& s : shots)

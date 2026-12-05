@@ -1,8 +1,10 @@
 #include "install_session_service.h"
+#include "catalog_patch.h"
 
 #include "file_utils.h"
 #include "install_heuristics.h"
 #include "install_marker.h"
+#include "install_replacement.h"
 #include "job_model.h"
 #include "job_orchestrator.h"
 #include "plugin_host.h"
@@ -17,6 +19,7 @@
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QSet>
 #include <QtConcurrent>
@@ -185,12 +188,13 @@ void InstallSessionService::startPluginAddonInstall(const CatalogEntry& parent,
         });
 }
 
-void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entryHint,
+bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entryHint,
                                                        const QString& sourceId,
                                                        const QString& savePath,
                                                        const QString& libraryId,
                                                        const QString& installPath,
-                                                       InstallKind installKind)
+                                                       InstallKind installKind,
+                                                       const QString& replacementReceipt)
 {
     const CatalogEntry* fresh = m_hooks.findCatalogEntry(entryHint.id);
     CatalogEntry catalog = fresh && fresh->sourceId == sourceId && fresh->id == entryHint.id
@@ -212,6 +216,7 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
 
     const QString previousVersion = game.version;
     const QString previousUploadDate = game.uploadDate;
+    const QString previousPath = game.installPath;
 
     game.id = catalog.id;
     game.title = catalog.title;
@@ -226,8 +231,11 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
     game.installKind = installKind;
     if (!catalog.uploadDate.isEmpty())
         game.uploadDate = catalog.uploadDate;
-    if (!catalog.magnetUris.isEmpty())
-        game.magnetUri = catalog.magnetUris.value(0);
+    if (!catalog.magnetUris.isEmpty()) {
+        const auto urls = catalogPatch(QUrl(catalog.magnetUris.first())) && fresh && fresh->version == catalog.version
+            ? fullDistributionUrls(fresh->magnetUris) : fullDistributionUrls(catalog.magnetUris);
+        game.magnetUri = urls.value(0);
+    }
     game.downloadPath = savePath;
     game.libraryId = libId;
     game.hasUpdate = false;
@@ -255,7 +263,7 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
         const bool installChanged =
             previousInstall.isEmpty()
             || QDir::cleanPath(previousInstall).compare(cleanInstall, Qt::CaseInsensitive) != 0;
-        if (override.isEmpty() || !overrideInsideInstall || installChanged) {
+        if (!overrideInsideInstall || installChanged || !QFileInfo(override).isFile()) {
             // Check if source plugin provides launch executable (e.g. steamidra / steam manifest)
             QString pluginExe;
             if (m_pluginHost) {
@@ -340,18 +348,31 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
                       << "uploadDate" << previousUploadDate << "->" << game.uploadDate
                       << "steamAppId" << game.steamAppId;
 
-    if (!game.installPath.isEmpty() && QFileInfo::exists(game.installPath))
-        writeInstallMarker(game.installPath, game.id, game.sourceId);
-
-    // Drop installer/torrent payload once the game is in the library.
-    cleanupDownloadArtifact(savePath, game.installPath, libId);
     if (!savePath.isEmpty()
         && QDir::cleanPath(savePath).compare(QDir::cleanPath(game.installPath),
                                              Qt::CaseInsensitive)
             != 0)
         game.downloadPath.clear();
 
-    m_libraryStore->upsertGame(game);
+    if (replacementReceipt.isEmpty()) {
+        m_libraryStore->upsertGame(game);
+    } else if (!m_libraryStore->commitPortableReplacement(game, replacementReceipt)) {
+        return false;
+    }
+
+    const bool marked = !game.installPath.isEmpty() && writeInstallMarker(game.installPath, game.id, game.sourceId);
+    if (!replacementReceipt.isEmpty()) {
+        if (marked && !previousPath.isEmpty() && QFileInfo(game.installPath).absoluteFilePath()
+            == externalReplacementPath(previousPath, replacementReceipt))
+            QFile::remove(installMarkerPath(previousPath));
+        (void)QtConcurrent::run([installPath, replacementReceipt]() {
+            QString error;
+            if (!recoverPortableReplacement(installPath, &error, replacementReceipt, replacementReceipt))
+                qWarning().noquote() << error;
+        });
+    }
+    // Drop installer/torrent payload once the game is in the library.
+    cleanupDownloadArtifact(savePath, game.installPath, libId);
     m_hooks.syncLibrary();
     m_hooks.recalculateLibraryUpdates();
     m_hooks.gameCommitted(game);
@@ -363,6 +384,7 @@ void InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
     // Apply installscript.vdf registry entries for Ubisoft, EA, and Steam titles.
     if (!game.installPath.isEmpty())
         applyInstallScriptForGame(game.installPath);
+    return true;
 }
 
 } // namespace arachnel::core
