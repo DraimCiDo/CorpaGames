@@ -12,6 +12,7 @@ DetailsSection {
     required property int revision
     property int saveRevision: 0
     property string status: ""
+    property string profileStatus: ""
     property real transferFraction: -1
     property var history: ({})
     readonly property var versions: (history.versions ?? []).map(version => {
@@ -74,10 +75,28 @@ DetailsSection {
             if (root.gameId === gameId && Core.account.signedIn)
                 root.history = history
         }
+        function onCloudSaveProfilesChanged(status) {
+            root.profileStatus = status
+            root.saveRevision++
+        }
         function onLaunchSessionEnded(gameId, elapsedMs, suppressQuickExitLog) {
             if (root.gameId === gameId)
                 root.saveRevision++
         }
+    }
+
+    MD.Label {
+        Layout.fillWidth: true
+        visible: root.profileStatus === "unavailable"
+        wrapMode: Text.WordWrap
+        text: qsTr("Save support could not be updated. Try again when a connection is available.")
+    }
+
+    MD.Button {
+        visible: !!root.save.canRefresh
+        enabled: !root.save.busy && !Core.gameRunning && root.profileStatus !== "loading"
+        text: root.profileStatus === "loading" ? qsTr("Updating save support…") : qsTr("Refresh save support")
+        onClicked: Core.refreshCloudSaveProfiles()
     }
 
     MD.Label {

@@ -111,6 +111,7 @@
     LaunchController* m_launchController = nullptr;
     QString m_cloudSaveBusyGame;
     bool m_cloudSaveRestoring = false;
+    bool m_cloudSaveProfilesBusy = false;
     QString m_cloudLaunchGame;
     QString m_cloudLaunchOption;
     QString m_cloudLaunchScope;

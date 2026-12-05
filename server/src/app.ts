@@ -16,6 +16,8 @@ import { registerSteamAchievements } from './steam-achievements.js';
 import type { createSteamAchievementCatalog } from './steam-achievements.js';
 import type { createSteamRarityLookup } from './steam-rarity.js';
 import type { SaveStorage } from './cloud-save-storage.js';
+import { registerSaveProfiles } from './cloud-save-profiles.js';
+import type { SaveProfileCatalog } from './cloud-save-profiles.js';
 
 const gameSchema = {
   type: 'object',
@@ -39,6 +41,7 @@ export async function buildApp({
   steamAchievements,
   steamRarity,
   saveStorage,
+  saveProfiles,
   logger = false,
   trustProxy = false,
 }: {
@@ -51,6 +54,7 @@ export async function buildApp({
   steamAchievements?: ReturnType<typeof createSteamAchievementCatalog>;
   steamRarity?: ReturnType<typeof createSteamRarityLookup>;
   saveStorage?: SaveStorage;
+  saveProfiles?: SaveProfileCatalog;
   logger?: FastifyServerOptions['logger'];
   trustProxy?: FastifyServerOptions['trustProxy'];
 }) {
@@ -112,6 +116,7 @@ export async function buildApp({
 
   if (downloads) registerDownloadEvents(app, downloads);
   if (steamAchievements) registerSteamAchievements(app, steamAchievements, steamRarity);
+  if (saveProfiles) registerSaveProfiles(app, saveProfiles);
   if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
   if (accounts) {
     const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);

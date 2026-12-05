@@ -631,6 +631,11 @@ void CoreController::initializeServices()
                 emit launchOptionSelectionRequested(gameId, list);
             });
     m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
+    auto* profileRefresh = new QTimer(this);
+    profileRefresh->setInterval(6 * 60 * 60 * 1000);
+    connect(profileRefresh, &QTimer::timeout, this, &CoreController::refreshCloudSaveProfiles);
+    profileRefresh->start();
+    QTimer::singleShot(0, this, &CoreController::refreshCloudSaveProfiles);
     auto* saveRetry = new QTimer(this);
     saveRetry->setInterval(60000);
     connect(saveRetry, &QTimer::timeout, this, &CoreController::retryCloudSaveUploads);

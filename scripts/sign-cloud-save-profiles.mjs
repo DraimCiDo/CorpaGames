@@ -17,7 +17,7 @@ if (!profilePath || !keyPath || !outputPath || extra.length) {
       payload: payload.toString('base64url'),
       signature: sign(null, payload, key).toString('base64url'),
     });
-    if (Buffer.byteLength(envelope) > 256 * 1024) throw new Error('Profile envelope is too large');
+    if (Buffer.byteLength(envelope) + 1 > 256 * 1024) throw new Error('Profile envelope is too large');
     writeFileSync(outputPath, envelope + '\n', { flag: 'wx' });
     console.log(createPublicKey(key).export({ format: 'jwk' }).x);
   } catch (error) {

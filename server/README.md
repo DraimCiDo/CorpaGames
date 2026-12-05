@@ -134,6 +134,14 @@ reports `awarded`, `already_recorded`, or `ineligible` for award inputs.
 
 ## Cloud save pilot
 
+Set `CLOUD_SAVE_PROFILES_FILE` to a signed profile envelope file and
+`CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY` to its pinned Ed25519 public key in
+unpadded base64url. `GET /v1/saves/profiles` serves the verified envelope
+without authentication. Invalid signatures, unsupported document versions,
+missing files and oversized catalogs return HTTP 503. The launcher independently
+verifies the signature with its built-in key and retains a valid cached copy
+when updates fail.
+
 Set `CLOUD_SAVE_S3_BUCKET` to enable the cloud save routes. Use a private
 S3 bucket without object versioning or retention locks for this pilot. Grant the
 API access to upload, read, and delete objects under `corpagames/saves/`.

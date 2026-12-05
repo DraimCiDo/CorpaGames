@@ -15,6 +15,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QStandardPaths>
+#include <QSaveFile>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QUuid>
@@ -189,11 +190,14 @@ ConfiguredCloudSave CoreController::configuredCloudSave(const QString& gameId) c
 QVariantMap CoreController::cloudSaveInfo(const QString& gameId) const
 {
     const auto selection = configuredCloudSave(gameId);
+    const bool canRefresh = m_platformAccount && m_platformAccount->configured()
+        && QByteArray::fromBase64(QByteArrayLiteral(CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY), QByteArray::Base64UrlEncoding).size() == 32;
     if (selection.profile.slot.isEmpty())
-        return {};
+        return {{QStringLiteral("canRefresh"), canRefresh}};
     QSettings settings;
     return {
         {QStringLiteral("supported"), true},
+        {QStringLiteral("canRefresh"), canRefresh},
         {QStringLiteral("ready"), QFileInfo(selection.directory).isDir()},
         {QStringLiteral("canRestore"), !selection.directory.isEmpty()},
         {QStringLiteral("scope"), selection.settingsKey},
@@ -207,6 +211,43 @@ QVariantMap CoreController::cloudSaveInfo(const QString& gameId) const
         {QStringLiteral("canRestart"), !selection.settingsKey.isEmpty()
              && settings.contains(selection.settingsKey + QStringLiteral("/observedGeneration"))},
     };
+}
+
+void CoreController::refreshCloudSaveProfiles()
+{
+    const auto key = QByteArray::fromBase64(QByteArrayLiteral(CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY),
+                                          QByteArray::Base64UrlEncoding);
+    if (!m_platformAccount || !m_platformAccount->configured() || key.size() != 32 || m_cloudSaveProfilesBusy)
+        return;
+    if (!m_cloudSaveBusyGame.isEmpty() || !m_cloudLaunchGame.isEmpty() || gameRunning() || m_runtimeSetupInProgress) {
+        emit cloudSaveProfilesChanged(QStringLiteral("deferred"));
+        return;
+    }
+    const auto appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (appData.isEmpty())
+        return;
+    m_cloudSaveProfilesBusy = true;
+    emit cloudSaveProfilesChanged(QStringLiteral("loading"));
+    auto* reply = m_platformAccount->m_network.get(m_platformAccount->apiRequest(QStringLiteral("/v1/saves/profiles"), false));
+    consumeResponse(reply, 256 * 1024, this, [this, key, appData](bool ok, int code, QByteArray bytes) {
+        m_cloudSaveProfilesBusy = false;
+        if (!ok || code != 200 || verifiedSaveProfiles(bytes, key).isEmpty()) {
+            emit cloudSaveProfilesChanged(QStringLiteral("unavailable"));
+            return;
+        }
+        if (!m_cloudSaveBusyGame.isEmpty() || !m_cloudLaunchGame.isEmpty() || gameRunning() || m_runtimeSetupInProgress) {
+            emit cloudSaveProfilesChanged(QStringLiteral("deferred"));
+            return;
+        }
+        QSaveFile file(QDir(appData).filePath(QStringLiteral("save-profiles.json")));
+        if (!QDir().mkpath(appData) || !file.open(QIODevice::WriteOnly)
+            || !file.setPermissions(QFile::ReadOwner | QFile::WriteOwner)
+            || file.write(bytes) != bytes.size() || !file.commit()) {
+            emit cloudSaveProfilesChanged(QStringLiteral("unavailable"));
+            return;
+        }
+        emit cloudSaveProfilesChanged(QStringLiteral("updated"));
+    });
 }
 
 void CoreController::setCloudSaveEnabled(const QString& gameId, bool enabled)

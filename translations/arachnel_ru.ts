@@ -6977,6 +6977,18 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Cloud save transfer progress</source>
         <translation>Ход передачи облачного сохранения</translation>
     </message>
+    <message>
+        <source>Save support could not be updated. Try again when a connection is available.</source>
+        <translation>Не удалось обновить поддержку сохранений. Повторите попытку, когда появится соединение.</translation>
+    </message>
+    <message>
+        <source>Updating save support…</source>
+        <translation>Обновляем поддержку сохранений…</translation>
+    </message>
+    <message>
+        <source>Refresh save support</source>
+        <translation>Обновить поддержку сохранений</translation>
+    </message>
 </context>
 <context>
     <name>LobbyDialog</name>
