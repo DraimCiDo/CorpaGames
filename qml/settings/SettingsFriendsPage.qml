@@ -12,6 +12,17 @@ Flickable {
     property string draftRelayUrl: Core.social.relayBaseUrl
     readonly property var account: Core.account
     property bool registering: false
+    property bool recovering: false
+    readonly property string settingsOwner: account ? account.profileId : ""
+    onSettingsOwnerChanged: {
+        if (accountPassword) accountPassword.clear()
+        if (emailCode) emailCode.clear()
+        if (resetCode) resetCode.clear()
+        if (resetPassword) resetPassword.clear()
+        if (resetEmail) resetEmail.clear()
+        if (accountEmail) accountEmail.clear()
+        root.recovering = false
+    }
 
     function saveIdentity() {
         const next = draftDisplayName.trim()
@@ -145,7 +156,107 @@ Flickable {
             }
 
             SettingsRow {
-                visible: root.account && !root.account.signedIn
+                visible: !!root.account && root.account.signedIn
+                title: root.account && root.account.emailVerified ? qsTr("Email confirmed") : qsTr("Confirm your email")
+                subtitle: root.account ? root.account.securityError || root.account.securityNotice : ""
+                below: ColumnLayout {
+                    Layout.fillWidth: true
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: MD.Token.spacing.small
+                        MD.Button {
+                            text: qsTr("Check email status")
+                            enabled: !!root.account && !root.account.securityBusy
+                            onClicked: root.account.refreshEmailStatus()
+                        }
+                        MD.Button {
+                            visible: !!root.account && !root.account.emailVerified
+                            text: qsTr("Send confirmation code")
+                            enabled: !!root.account && !root.account.securityBusy
+                            onClicked: root.account.requestEmailVerification()
+                        }
+                    }
+                    AppTextField {
+                        id: emailCode
+                        visible: !!root.account && !root.account.emailVerified
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Code from the confirmation email")
+                        maximumLength: 46
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                    }
+                    MD.Button {
+                        visible: !!root.account && !root.account.emailVerified
+                        text: qsTr("Confirm email")
+                        enabled: !!root.account && !root.account.securityBusy && emailCode.text.trim().length === 46
+                        onClicked: {
+                            root.account.confirmEmail(emailCode.text)
+                            emailCode.clear()
+                        }
+                    }
+                }
+            }
+
+            SettingsRow {
+                visible: !!root.account && !root.account.signedIn && root.recovering
+                title: qsTr("Recover account")
+                subtitle: root.account ? root.account.securityError || root.account.securityNotice : ""
+                below: ColumnLayout {
+                    Layout.fillWidth: true
+                    AppTextField {
+                        id: resetEmail
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Account email")
+                        inputMethodHints: Qt.ImhEmailCharactersOnly
+                        maximumLength: 254
+                    }
+                    MD.Button {
+                        text: qsTr("Send password reset code")
+                        enabled: !!root.account && !root.account.securityBusy && resetEmail.text.trim().length > 0
+                        onClicked: root.account.requestPasswordReset(resetEmail.text)
+                    }
+                    AppTextField {
+                        id: resetCode
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("Code from the password reset email")
+                        maximumLength: 46
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                    }
+                    AppTextField {
+                        id: resetPassword
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("New password (12–128 characters)")
+                        echoMode: TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                        maximumLength: 128
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: MD.Token.spacing.small
+                        MD.Button {
+                            text: qsTr("Change password")
+                            enabled: !!root.account && !root.account.securityBusy && resetCode.text.trim().length === 46
+                                && resetPassword.text.length >= 12
+                            onClicked: {
+                                root.account.resetPassword(resetCode.text, resetPassword.text)
+                                resetCode.clear()
+                                resetPassword.clear()
+                            }
+                        }
+                        MD.Button {
+                            text: qsTr("Back to sign in")
+                            enabled: !!root.account && !root.account.securityBusy
+                            onClicked: {
+                                resetCode.clear()
+                                resetPassword.clear()
+                                root.recovering = false
+                            }
+                        }
+                    }
+                }
+            }
+
+            SettingsRow {
+                visible: root.account && !root.account.signedIn && !root.recovering
                 title: root.registering ? qsTr("Create account") : qsTr("Sign in to CorpaGames")
                 subtitle: root.account ? root.account.error : ""
 
@@ -175,7 +286,7 @@ Flickable {
                     RowLayout {
                         MD.Button {
                             text: root.registering ? qsTr("Register") : qsTr("Sign in")
-                            enabled: !!root.account && !root.account.busy && accountEmail.text.trim().length > 0
+                            enabled: !!root.account && !root.account.busy && !root.account.securityBusy && accountEmail.text.trim().length > 0
                                      && accountPassword.text.length >= 12
                             onClicked: {
                                 const password = accountPassword.text
@@ -194,6 +305,17 @@ Flickable {
                                 accountPassword.clear()
                                 root.registering = !root.registering
                             }
+                        }
+                    },
+                    MD.Button {
+                        visible: !root.registering
+                        text: qsTr("Forgot password?")
+                        enabled: !!root.account && !root.account.busy && !root.account.securityBusy
+                        mdState.type: MD.Enum.BtText
+                        onClicked: {
+                            accountPassword.clear()
+                            resetEmail.text = accountEmail.text
+                            root.recovering = true
                         }
                     }
                 ]

@@ -9,7 +9,7 @@ const profileFields = 'id, profile_id AS "profileId", display_name AS "displayNa
 type AccountRow = AccountProfile & { id: string };
 type Database = Pool | PoolClient;
 
-function derivePassword(password: string, salt: Buffer) {
+export function derivePassword(password: string, salt: Buffer) {
   return new Promise<Buffer>((resolve, reject) => {
     scrypt(password, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 }, (error, key) => {
       if (error) reject(error);
@@ -32,7 +32,9 @@ async function issueSession(db: Database, account: AccountRow, deviceName = 'Cor
   await db.query(`INSERT INTO account_sessions (token_hash, account_id, expires_at, device_name)
     VALUES ($1, $2, now() + $3 * interval '1 second', $4)`, [hashToken(accessToken), account.id, sessionSeconds, deviceName]);
   const { profileId, displayName, visibility } = account;
-  return { accessToken, expiresIn: sessionSeconds, profile: { profileId, displayName, visibility } };
+  const { rows: [credential] } = await db.query<{ verified: boolean }>(
+    'SELECT email_verified AS verified FROM account_credentials WHERE account_id = $1', [account.id]);
+  return { accessToken, emailVerified: Boolean(credential?.verified), expiresIn: sessionSeconds, profile: { profileId, displayName, visibility } };
 }
 
 export async function registerNativeAccount(pool: Pool, email: string, password: string, name: string | null, deviceName = 'CorpaGames') {
@@ -65,8 +67,22 @@ export async function signInNativeAccount(pool: Pool, email: string, password: s
   const account = rows[0];
   const key = await derivePassword(password, account?.password_salt ?? Buffer.alloc(16));
   if (!timingSafeEqual(account?.password_hash ?? Buffer.alloc(32), key) || !account) return null;
-  await pool.query('DELETE FROM account_sessions WHERE account_id = $1 AND expires_at <= now()', [account.id]);
-  return issueSession(pool, account, deviceName);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [account.id]);
+    const current = await client.query<{ password_hash: Buffer }>(
+      'SELECT password_hash FROM account_credentials WHERE account_id = $1', [account.id]);
+    // A reset may have committed while scrypt ran. The old password cannot issue a new session.
+    if (!current.rows[0] || !timingSafeEqual(current.rows[0].password_hash, account.password_hash)) {
+      await client.query('COMMIT'); return null;
+    }
+    await client.query('DELETE FROM account_sessions WHERE account_id = $1 AND expires_at <= now()', [account.id]);
+    const session = await issueSession(client, account, deviceName);
+    await client.query('COMMIT');
+    return session;
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
 }
 
 export function createNativeAuthenticator(pool: Pool, fallback?: AccountAuthenticator): AccountAuthenticator {

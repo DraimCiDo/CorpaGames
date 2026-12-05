@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QNetworkAccessManager>
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -32,6 +33,10 @@ class PlatformAccount final : public QObject
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
     Q_PROPERTY(bool devicesBusy READ devicesBusy NOTIFY devicesChanged)
     Q_PROPERTY(QString devicesError READ devicesError NOTIFY devicesChanged)
+    Q_PROPERTY(bool emailVerified READ emailVerified NOTIFY securityChanged)
+    Q_PROPERTY(bool securityBusy READ securityBusy NOTIFY securityChanged)
+    Q_PROPERTY(QString securityNotice READ securityNotice NOTIFY securityChanged)
+    Q_PROPERTY(QString securityError READ securityError NOTIFY securityChanged)
 
 public:
     explicit PlatformAccount(QUrl apiUrl, DownloadCompletionOutbox* outbox = nullptr, QObject* parent = nullptr);
@@ -52,11 +57,20 @@ public:
     QVariantList devices() const { return m_devices; }
     bool devicesBusy() const { return bool(m_deviceRequest); }
     QString devicesError() const { return m_devicesError; }
+    bool emailVerified() const { return m_emailVerified; }
+    bool securityBusy() const { return bool(m_securityRequest); }
+    QString securityNotice() const { return m_securityNotice; }
+    QString securityError() const { return m_securityError; }
 
     Q_INVOKABLE void signIn(const QString& email, const QString& password);
     Q_INVOKABLE void registerAccount(const QString& email, const QString& password, const QString& displayName);
     Q_INVOKABLE void signOut();
     Q_INVOKABLE void refreshDevices();
+    Q_INVOKABLE void refreshEmailStatus();
+    Q_INVOKABLE void requestEmailVerification();
+    Q_INVOKABLE void confirmEmail(const QString& code);
+    Q_INVOKABLE void requestPasswordReset(const QString& email);
+    Q_INVOKABLE void resetPassword(const QString& code, const QString& password);
     Q_INVOKABLE void revokeDevice(const QString& sessionId);
     Q_INVOKABLE void revokeOtherDevices();
     Q_INVOKABLE void setPublicProfile(bool isPublic);
@@ -65,6 +79,7 @@ public:
 signals:
     void stateChanged();
     void devicesChanged();
+    void securityChanged();
     void playTimeIdentityNeeded(const QString& gameId);
     void presenceGameIdentityNeeded();
 
@@ -81,6 +96,8 @@ private:
     void uploadPlayTime();
     void publishPresence();
     void reset(const QString& failure = {});
+    enum class EmailOperation { Status, RequestVerify, ConfirmVerify, RequestReset, ResetPassword };
+    void emailRequest(EmailOperation operation, const QJsonObject& body = {});
     void requestDevices(const QByteArray& method, const QString& path, const QString& revokeId = {});
 
     QUrl m_apiUrl;
@@ -99,6 +116,10 @@ private:
     QPointer<QNetworkReply> m_deviceRequest;
     QVariantList m_devices;
     QString m_devicesError;
+    QPointer<QNetworkReply> m_securityRequest;
+    bool m_emailVerified = false;
+    QString m_securityNotice;
+    QString m_securityError;
     QPointer<QNetworkReply> m_uploadReply;
     QPointer<QNetworkReply> m_playTimeReply;
     QPointer<QNetworkReply> m_presenceReply;

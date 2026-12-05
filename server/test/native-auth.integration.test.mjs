@@ -39,6 +39,11 @@ test('native registration creates a public profile, login reuses it and logout r
   const { accessToken, profile } = registration.json();
   assert.match(accessToken, /^cg_[A-Za-z0-9_-]{43}$/);
   assert.equal(profile.visibility, 'public');
+  assert.deepEqual((await request('GET', '/v1/auth/email', undefined, accessToken)).json(),
+    { emailVerified: false, deliveryConfigured: false });
+  assert.equal((await request('POST', '/v1/auth/email/request', {}, accessToken)).statusCode, 503);
+  for (const email of [credentials.email, 'unknown@example.test'])
+    assert.equal((await request('POST', '/v1/auth/password-reset/request', { email })).statusCode, 503);
   const publicUrl = `/v1/profiles/${profile.profileId}`;
   assert.deepEqual((await request('GET', publicUrl)).json(), { profileId: profile.profileId, displayName: 'Player' });
   assert.match(registration.body, /"expiresIn":/);

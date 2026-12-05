@@ -15,7 +15,7 @@ async function openSession(form: FormData, registration: boolean) {
   const response = await platform(registration ? '/v1/auth/register' : '/v1/auth/login', {
     method: 'POST',
     headers: await authenticationHeaders(),
-    body: JSON.stringify({ email, password, ...(registration && displayName ? { displayName } : {}) }),
+    body: JSON.stringify({ email, password, deviceName: 'Website', ...(registration && displayName ? { displayName } : {}) }),
   });
   if (!response.ok) {
     const errors: Record<number, string> = { 400: 'input', 401: 'credentials', 409: 'registration', 429: 'limit' };
@@ -71,4 +71,68 @@ export async function setActivityVisibility(form: FormData) {
   });
   if (response.status === 401) redirect('/login');
   redirect(response.ok ? '/account?saved=activity' : '/account?error=activity');
+}
+
+export async function requestPasswordRecovery(form: FormData) {
+  const email = String(form.get('email') ?? '').trim();
+  if (!email || email.length > 254) redirect('/recover?error=input');
+  const response = await platform('/v1/auth/password-reset/request', {
+    method: 'POST', headers: await authenticationHeaders(), body: JSON.stringify({ email }),
+  });
+  redirect(response.status === 202 ? '/recover?sent=1' : `/recover?error=${response.status === 429 ? 'limit' : 'service'}`);
+}
+
+export async function changeRecoveredPassword(form: FormData) {
+  const code = String(form.get('code') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  if (!/^ce_[A-Za-z0-9_-]{43}$/.test(code) || password.length < 12 || password.length > 128)
+    redirect('/recover?error=input');
+  const response = await platform('/v1/auth/password-reset', {
+    method: 'POST', headers: await authenticationHeaders(), body: JSON.stringify({ code, password }),
+  });
+  if (response.status !== 204)
+    redirect(`/recover?error=${response.status === 400 ? 'code' : response.status === 429 ? 'limit' : 'service'}`);
+  (await cookies()).delete(sessionCookie);
+  redirect('/login?passwordReset=1');
+}
+
+export async function requestEmailConfirmation() {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const headers = await authenticationHeaders();
+  headers.set('authorization', `Bearer ${token}`);
+  const response = await platform('/v1/auth/email/request', { method: 'POST', headers, body: '{}' });
+  if (response.status === 401) redirect('/login');
+  redirect(`/account?security=${response.status === 202 ? 'email-sent' : response.status === 429 ? 'limit' : 'service'}`);
+}
+
+export async function confirmAccountEmail(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const code = String(form.get('code') ?? '').trim();
+  if (!/^ce_[A-Za-z0-9_-]{43}$/.test(code)) redirect('/account?security=code');
+  const headers = await authenticationHeaders();
+  headers.set('authorization', `Bearer ${token}`);
+  const response = await platform('/v1/auth/email/confirm', { method: 'POST', headers, body: JSON.stringify({ code }) });
+  if (response.status === 401) redirect('/login');
+  redirect(`/account?security=${response.status === 204 ? 'verified' : response.status === 400 ? 'code' : response.status === 429 ? 'limit' : 'service'}`);
+}
+
+export async function revokeAccountDevice(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const id = String(form.get('sessionId') ?? '');
+  if (id && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) redirect('/account?security=input');
+  const response = await platform('/v1/auth/sessions' + (id ? '/' + id : ''), {
+    method: 'DELETE', headers: { authorization: `Bearer ${token}` },
+  });
+  if (response.status === 204) {
+    const current = await platform('/v1/me', { headers: { authorization: `Bearer ${token}` } });
+    if (current.status === 401) {
+      (await cookies()).delete(sessionCookie);
+      redirect('/login');
+    }
+  }
+  if (response.status === 401) redirect('/login');
+  redirect(`/account?security=${response.status === 204 ? 'devices-updated' : 'service'}`);
 }

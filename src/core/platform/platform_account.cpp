@@ -69,7 +69,7 @@ void PlatformAccount::registerAccount(const QString& email, const QString& passw
 
 void PlatformAccount::authenticate(const QString& route, const QJsonObject& input, bool registration)
 {
-    if (!configured() || busy() || signedIn())
+    if (!configured() || busy() || signedIn() || securityBusy())
         return;
     auto sessionInput = input;
     sessionInput.insert(QStringLiteral("deviceName"), QSysInfo::prettyProductName().left(80));
@@ -113,6 +113,10 @@ void PlatformAccount::startSession(const QByteArray& response)
         reset(tr("Could not load the CorpaGames profile"));
         return;
     }
+    m_emailVerified = session.value(QStringLiteral("emailVerified")).toBool();
+    m_securityNotice.clear();
+    m_securityError.clear();
+    emit securityChanged();
     m_accessToken = token.toLatin1();
     m_profileId = id.toString(QUuid::WithoutBraces);
     m_displayName = profile.value(QStringLiteral("displayName")).toString();
@@ -328,6 +332,82 @@ void PlatformAccount::signOut()
     reset();
 }
 
+void PlatformAccount::refreshEmailStatus() { emailRequest(EmailOperation::Status); }
+void PlatformAccount::requestEmailVerification() { emailRequest(EmailOperation::RequestVerify); }
+void PlatformAccount::confirmEmail(const QString& code)
+{
+    emailRequest(EmailOperation::ConfirmVerify, {{"code", code.trimmed()}});
+}
+void PlatformAccount::requestPasswordReset(const QString& email)
+{
+    emailRequest(EmailOperation::RequestReset, {{"email", email.trimmed()}});
+}
+void PlatformAccount::resetPassword(const QString& code, const QString& password)
+{
+    emailRequest(EmailOperation::ResetPassword, {{"code", code.trimmed()}, {"password", password}});
+}
+
+void PlatformAccount::emailRequest(EmailOperation operation, const QJsonObject& body)
+{
+    if (!configured() || busy() || securityBusy())
+        return;
+    const bool resetOperation = operation == EmailOperation::RequestReset || operation == EmailOperation::ResetPassword;
+    if (resetOperation == signedIn())
+        return;
+    QString path;
+    switch (operation) {
+    case EmailOperation::Status: path = QStringLiteral("/v1/auth/email"); break;
+    case EmailOperation::RequestVerify: path = QStringLiteral("/v1/auth/email/request"); break;
+    case EmailOperation::ConfirmVerify: path = QStringLiteral("/v1/auth/email/confirm"); break;
+    case EmailOperation::RequestReset: path = QStringLiteral("/v1/auth/password-reset/request"); break;
+    case EmailOperation::ResetPassword: path = QStringLiteral("/v1/auth/password-reset"); break;
+    }
+    m_securityError.clear();
+    m_securityNotice.clear();
+    auto* reply = operation == EmailOperation::Status ? m_network.get(apiRequest(path))
+        : m_network.post(apiRequest(path), QJsonDocument(body).toJson(QJsonDocument::Compact));
+    m_securityRequest = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, operation, resetOperation]() {
+        reply->deleteLater();
+        if (m_securityRequest != reply)
+            return;
+        m_securityRequest.clear();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401 && !resetOperation) {
+            reset(tr("The CorpaGames session expired. Sign in again."));
+            return;
+        }
+        if (reply->error() == QNetworkReply::NoError && status >= 200 && status < 300) {
+            if (operation == EmailOperation::Status) {
+                if (reply->bytesAvailable() <= 65536) {
+                    const auto response = QJsonDocument::fromJson(reply->readAll()).object();
+                    if (response.value("emailVerified").isBool())
+                        m_emailVerified = response.value("emailVerified").toBool();
+                    else m_securityError = tr("Could not load email status. Try again.");
+                } else m_securityError = tr("Could not load email status. Try again.");
+            } else if (operation == EmailOperation::ConfirmVerify) {
+                m_emailVerified = true;
+                m_securityNotice = tr("Email confirmed.");
+            } else if (operation == EmailOperation::ResetPassword) {
+                reset();
+                m_securityNotice = tr("Password changed. Sign in with your new password. All previous sessions were signed out.");
+            } else {
+                m_securityNotice = tr("If the email can receive this request, a code has been sent. Check your inbox and spam folder.");
+            }
+        } else if (status == 400) {
+            m_securityError = tr("Check the email, password and code. Codes can expire or be used only once.");
+        } else if (status == 429) {
+            m_securityError = tr("Too many requests. Wait before trying again.");
+        } else if (status == 503) {
+            m_securityError = tr("Email delivery is unavailable. Try again later.");
+        } else {
+            m_securityError = tr("Could not complete the account request. Try again.");
+        }
+        emit securityChanged();
+    });
+    emit securityChanged();
+}
+
 void PlatformAccount::refreshDevices()
 {
     requestDevices("GET", QStringLiteral("/v1/auth/sessions"));
@@ -409,6 +489,14 @@ void PlatformAccount::reset(const QString& failure)
     m_request.clear();
     if (reply)
         reply->abort();
+    auto securityRequest = m_securityRequest;
+    m_securityRequest.clear();
+    if (securityRequest)
+        securityRequest->abort();
+    m_emailVerified = false;
+    m_securityNotice.clear();
+    m_securityError.clear();
+    emit securityChanged();
     auto deviceRequest = m_deviceRequest;
     m_deviceRequest.clear();
     if (deviceRequest)

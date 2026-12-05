@@ -1,5 +1,6 @@
 import { buildApp } from './app.js';
 import { resolveCatalogGame, resolveCatalogGameById } from './catalog.js';
+import { configuredAccountEmail } from './account-email.js';
 import { checkDatabase, createPool } from './database.js';
 import { createDownloadAuthorizer } from './download-event-auth.js';
 import { configuredOidcAuthenticator } from './oidc.js';
@@ -32,6 +33,7 @@ const app = await buildApp({
   resolveGame: (reference) => resolveCatalogGame(pool, reference),
   resolveGameById: (gameId) => resolveCatalogGameById(pool, gameId),
   nativeAuthPool: pool,
+  sendAccountEmail: configuredAccountEmail(process.env),
   accounts: { pool, authenticate },
   steamAchievements: configuredSteamAchievementCatalog(process.env),
   steamRarity: createSteamRarityLookup(),

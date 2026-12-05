@@ -11,7 +11,8 @@ test('website and launcher API share an account, profile and visibility', { skip
     const page = await request(path, { headers });
     assert.equal(page.status, 200);
     const forms = [...(await page.text()).matchAll(/<form\b[\s\S]*?<\/form>/g)];
-    const action = forms[formIndex]?.[0].match(/name="(\$ACTION_ID_\w+)"/)?.[1];
+    const selected = typeof formIndex === 'string' ? forms.find(form => form[0].includes(formIndex)) : forms[formIndex];
+    const action = selected?.[0].match(/name="(\$ACTION_ID_\w+)"/)?.[1];
     assert.ok(action, 'Expected a server-rendered form action');
     const body = new FormData();
     body.set(action, '');
@@ -153,6 +154,27 @@ test('website and launcher API share an account, profile and visibility', { skip
   const reopened = await submit('/account', { visibility: 'public' }, loginCookie);
   assert.equal(reopened.status, 303);
   assert.equal((await request(profilePath)).status, 200);
+
+  const sessions = await (await request('/v1/auth/sessions', { headers: { authorization: 'Bearer ' + accessToken } })).json();
+  const desktop = sessions.sessions.find(device => device.current);
+  assert.ok(desktop && sessions.sessions.some(device => device.deviceName === 'Website'));
+  const revokedDevice = await submit('/account', { sessionId: desktop.id }, loginCookie, desktop.id);
+  assert.equal(revokedDevice.headers.get('location'), '/account?security=devices-updated');
+  assert.equal((await request('/v1/me', { headers: { authorization: 'Bearer ' + accessToken } })).status, 401);
+  assert.equal((await request('/account', { headers: { cookie: loginCookie } })).status, 200);
+  const another = await request('/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }) });
+  assert.equal(another.status, 200);
+  const anotherToken = (await another.json()).accessToken;
+  const allOthers = await submit('/account', {}, loginCookie, 'Выйти со всех остальных устройств');
+  assert.equal(allOthers.headers.get('location'), '/account?security=devices-updated');
+  assert.equal((await request('/v1/me', { headers: { authorization: 'Bearer ' + anotherToken } })).status, 401);
+  const currentList = await (await request('/v1/auth/sessions', { headers: { authorization: 'Bearer ' + loginCookie.split('=')[1] } })).json();
+  assert.equal(currentList.sessions.length, 1);
+  const currentId = currentList.sessions[0].id;
+  const closed = await submit('/account', { sessionId: currentId }, loginCookie, currentId);
+  assert.equal(closed.headers.get('location'), '/login');
+  assert.match(closed.headers.getSetCookie().join(';'), /Max-Age=0|Expires=Thu, 01 Jan 1970/i);
 });
 
 test('website exposes the four server metrics and the download and help pages', { skip: !origin }, async () => {

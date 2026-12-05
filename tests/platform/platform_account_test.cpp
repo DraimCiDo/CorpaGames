@@ -87,6 +87,7 @@ private slots:
     void clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog();
     void sharesAndRecoversLobbyOnLivePlatform();
     void managesDevicesOnLivePlatform();
+    void confirmsEmailAndRecoversPassword();
     void rejectsInsecureRemoteEndpoint();
 };
 
@@ -731,6 +732,90 @@ void PlatformAccountTest::managesDevicesOnLivePlatform()
     owner.revokeDevice(ownId);
     QTRY_VERIFY(!owner.signedIn());
     QVERIFY(owner.devices().isEmpty() && owner.devicesError().isEmpty());
+}
+
+void PlatformAccountTest::confirmsEmailAndRecoversPassword()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const QUrl origin(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const auto profile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto token = QStringLiteral("cg_") + QString(43, u'x');
+    const auto verificationCode = QStringLiteral("ce_") + QString(43, u'v');
+    const auto recoveryCode = QStringLiteral("ce_") + QString(43, u'r');
+    bool verified = false;
+    bool passwordChanged = false;
+    int requested = 0;
+    bool recoveryWasAnonymous = false;
+    const auto session = [&]() {
+        return QJsonDocument(QJsonObject{{"accessToken", token}, {"expiresIn", 120}, {"emailVerified", verified},
+            {"profile", QJsonObject{{"profileId", profile}, {"displayName", "Player"}, {"visibility", "public"}}}}).toJson();
+    };
+    respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray& body) -> Response {
+        const auto input = QJsonDocument::fromJson(body).object();
+        if (line.startsWith("POST /v1/auth/login ")) {
+            if (passwordChanged && input.value("password").toString() != QLatin1String("a-new-test-password"))
+                return {"401 Unauthorized", R"({"status":"invalid_credentials"})"};
+            return {"200 OK", session()};
+        }
+        if (line.startsWith("GET /v1/auth/email "))
+            return {"200 OK", QJsonDocument(QJsonObject{{"emailVerified", verified}, {"deliveryConfigured", true}}).toJson()};
+        if (line.startsWith("POST /v1/auth/email/request ")) {
+            ++requested;
+            return {"202 Accepted", R"({"status":"email_requested"})"};
+        }
+        if (line.startsWith("POST /v1/auth/email/confirm ")) {
+            if (input.value("code").toString() != verificationCode)
+                return {"400 Bad Request", R"({"status":"invalid_code"})"};
+            verified = true;
+            return {"204 No Content", {}};
+        }
+        if (line.startsWith("POST /v1/auth/password-reset/request ")) {
+            recoveryWasAnonymous = valueOfHeader(headers, "authorization").isEmpty();
+            ++requested;
+            return {"202 Accepted", R"({"status":"email_requested"})"};
+        }
+        if (line.startsWith("POST /v1/auth/password-reset ")) {
+            if (input.value("code").toString() != recoveryCode)
+                return {"400 Bad Request", R"({"status":"invalid_code"})"};
+            passwordChanged = true;
+            return {"204 No Content", {}};
+        }
+        return {"204 No Content", {}};
+    });
+    PlatformAccount account(origin);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    QVERIFY(!account.emailVerified());
+    account.requestEmailVerification();
+    QTRY_VERIFY(!account.securityBusy());
+    QCOMPARE(requested, 1);
+    QVERIFY(!account.securityNotice().isEmpty());
+    account.confirmEmail("invalid");
+    QTRY_VERIFY(!account.securityBusy());
+    QVERIFY(!account.securityError().isEmpty() && !account.emailVerified());
+    account.confirmEmail(verificationCode);
+    QTRY_VERIFY(account.emailVerified() && !account.securityBusy());
+    QVERIFY(account.securityError().isEmpty());
+    account.refreshEmailStatus();
+    QTRY_VERIFY(!account.securityBusy());
+    QVERIFY(account.emailVerified());
+    account.signOut();
+    QVERIFY(!account.emailVerified() && account.securityNotice().isEmpty());
+    account.requestPasswordReset("player@example.test");
+    QTRY_VERIFY(!account.securityBusy());
+    QCOMPARE(requested, 2);
+    QVERIFY(recoveryWasAnonymous);
+    account.resetPassword("invalid", "a-new-test-password");
+    QTRY_VERIFY(!account.securityBusy());
+    QVERIFY(!account.securityError().isEmpty());
+    account.resetPassword(recoveryCode, "a-new-test-password");
+    QTRY_VERIFY(!account.securityBusy());
+    QVERIFY(passwordChanged && account.securityError().isEmpty());
+    QVERIFY(account.securityNotice().contains("Password changed"));
+    account.signIn("player@example.test", "a-new-test-password");
+    QTRY_VERIFY(account.signedIn());
+    QVERIFY(account.emailVerified() && account.securityNotice().isEmpty());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

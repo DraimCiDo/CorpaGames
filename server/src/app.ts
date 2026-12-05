@@ -4,6 +4,7 @@ import websocket from '@fastify/websocket';
 import fastify from 'fastify';
 import type { FastifyReply, FastifyRequest, FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
+import type { SendAccountEmail } from './account-email.js';
 import { registerNativeAuth } from './native-auth-routes.js';
 import { registerChatNotifications } from './chat-notifications.js';
 import { registerPlatformMetrics } from './platform-metrics.js';
@@ -38,6 +39,7 @@ export async function buildApp({
   downloads,
   accounts,
   nativeAuthPool,
+  sendAccountEmail,
   steamAchievements,
   steamRarity,
   saveStorage,
@@ -51,6 +53,7 @@ export async function buildApp({
   downloads?: DownloadEvents;
   accounts?: { pool: Pool; authenticate: AccountAuthenticator };
   nativeAuthPool?: Pool;
+  sendAccountEmail?: SendAccountEmail;
   steamAchievements?: ReturnType<typeof createSteamAchievementCatalog>;
   steamRarity?: ReturnType<typeof createSteamRarityLookup>;
   saveStorage?: SaveStorage;
@@ -117,7 +120,7 @@ export async function buildApp({
   if (downloads) registerDownloadEvents(app, downloads);
   if (steamAchievements) registerSteamAchievements(app, steamAchievements, steamRarity);
   if (saveProfiles) registerSaveProfiles(app, saveProfiles);
-  if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool));
+  if (nativeAuthPool) await app.register((local) => registerNativeAuth(local, nativeAuthPool, sendAccountEmail));
   if (accounts) {
     const notify = registerChatNotifications(app, accounts.pool, accounts.authenticate);
     registerAccounts(app, accounts.pool, accounts.authenticate, notify.chat, notify.lobbies, notify.rooms, saveStorage);

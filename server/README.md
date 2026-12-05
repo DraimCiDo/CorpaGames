@@ -215,6 +215,11 @@ visibility through the authenticated profile API.
 | --- | --- |
 | `POST /v1/auth/register` | Creates an account and returns its profile and a session token |
 | `POST /v1/auth/login` | Verifies the password and returns a fresh session |
+| `GET /v1/auth/email` | Reads the native account’s confirmation state and whether email delivery is configured |
+| `POST /v1/auth/email/request` | Requests an email confirmation code for the signed-in account; returns 202 |
+| `POST /v1/auth/email/confirm` | Consumes `{ code }` for this signed-in account; returns 204 |
+| `POST /v1/auth/password-reset/request` | Takes `{ email }`; returns the same 202 response for known and unknown addresses |
+| `POST /v1/auth/password-reset` | Consumes `{ code, password }`, changes the password and revokes every prior session; returns 204 |
 | `GET /v1/auth/sessions` | Lists this account’s active sessions, opaque IDs, device names, timestamps and the current-session marker, without credentials |
 | `DELETE /v1/auth/sessions/{sessionId}` | Revokes one of this account’s sessions. Repeating the request or using an ID from another account returns 204 without affecting it |
 | `DELETE /v1/auth/sessions` | Revokes every other session and preserves the caller |
@@ -240,9 +245,36 @@ access. Anonymous visitors and pending requests cannot read a friends-only
 profile. Private profile pages return 404. Existing profiles keep their IDs
 and visibility. Previously configured `OIDC_*` or `DOWNLOADS_OIDC_*` verifiers can
 still serve existing integrations, including `PUT /v1/me` for a verified external
-identity. Native registration always creates a separate account. Email verification,
-password recovery and migration of an external profile to native credentials are
-planned separately.
+identity. Native registration always creates a separate account. Migration of an
+external profile to native credentials is planned separately.
+
+### Account email delivery
+
+Set both `ACCOUNT_EMAIL_API_KEY` (a Resend API key) and `ACCOUNT_EMAIL_FROM` (a
+sender approved for your domain). Deployment Compose forwards these variables to
+the API. With neither variable set, existing login continues to work, status
+reports `deliveryConfigured: false` and code requests return 503. Partial
+configuration is rejected at startup. The site exposes `/recover` and account
+security forms; the launcher exposes confirmation and recovery in account settings.
+Registration does not block existing functionality while email is unconfirmed.
+
+Messages contain a code to paste into the site or launcher. Verification codes
+expire after 30 minutes and require a session for the same account. Password
+reset codes expire after 15 minutes. A successful reset also confirms the mailbox,
+revokes all native sessions (including website sessions) and requires a new login.
+The server stores only SHA-256 code hashes. Codes are one-use, are replaced on a
+new request and never appear in an API response, redirect URL or application log.
+Password recovery returns its generic acknowledgement before looking up the address
+or contacting the provider, including when delivery fails. The in-process delivery
+queue is bounded to four operations, returns 429 when full and drains on graceful shutdown. A process
+crash may require another request. Do not add request-body logging to authentication endpoints.
+
+Requests are limited to six per IP per hour for each request endpoint and one new
+code per account and purpose per minute. Confirmation and reset attempts share the
+existing password-operation limits. Failed mail delivery removes only that failed
+code so a retry can request another. Production mail delivery requires a working
+sender; automated tests inject a private test mailbox and never contact Resend.
+
 
 ## Play time
 
