@@ -19,6 +19,7 @@
 #include <QUuid>
 #include <QtConcurrent>
 #include <memory>
+#include <utility>
 
 namespace arachnel::core {
 
@@ -359,6 +360,71 @@ bool CoreController::prepareCloudSaveLaunch(const QString& gameId)
     return true;
 }
 
+bool CoreController::checkCloudSaveBeforeLaunch(const QString& gameId, const QString& optionId)
+{
+    if (!m_cloudLaunchGame.isEmpty() || m_runtimeSetupInProgress || gameRunning())
+        return false;
+    const auto selection = configuredCloudSave(gameId);
+    if (selection.settingsKey.isEmpty()
+        || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
+        return true;
+    if (!prepareCloudSaveLaunch(gameId) || !m_cloudSaveBusyGame.isEmpty())
+        return false;
+    m_cloudLaunchGame = gameId;
+    m_cloudLaunchOption = optionId;
+    m_cloudLaunchScope = selection.settingsKey;
+    m_cloudSaveBusyGame = gameId;
+    const auto token = m_platformAccount->m_accessToken;
+    emit cloudSaveChanged(gameId, QStringLiteral("checking_before_launch"));
+    auto* reply = m_platformAccount->m_network.get(m_platformAccount->apiRequest(cloudSaveRoute(selection.profile), false));
+    consumeResponse(reply, maxSaveMetadataBytes, this,
+                    [this, gameId, token, key = selection.settingsKey](bool ok, int code, QByteArray bytes) {
+        m_cloudSaveBusyGame.clear();
+        if (m_platformAccount->m_accessToken != token || configuredCloudSave(gameId).settingsKey != key) {
+            resolveCloudSaveLaunch(false);
+            emit cloudSaveChanged(gameId, QStringLiteral("cancelled"));
+            return;
+        }
+        const auto history = QJsonDocument::fromJson(bytes).object();
+        const auto head = history.value(QStringLiteral("head"));
+        const auto generation = history.value(QStringLiteral("generation"));
+        const bool valid = history.value(QStringLiteral("versions")).isArray()
+            && (head.isNull() || !QUuid(head.toString()).isNull())
+            && (generation.isNull() || !QUuid(generation.toString()).isNull());
+        if (!ok || code != 200 || !valid) {
+            emit cloudSaveLaunchChoice(gameId, QStringLiteral("offline"));
+            return;
+        }
+        emit cloudSaveHistoryChanged(gameId, history.toVariantMap());
+        QSettings settings;
+        const bool sameGeneration = settings.value(key + QStringLiteral("/generation")).toString() == generation.toString();
+        const bool sameHead = settings.value(key + QStringLiteral("/baseRevision")).toString() == head.toString();
+        const bool paused = settings.value(key + QStringLiteral("/automaticPaused")).toBool();
+        if (sameGeneration && sameHead && !paused) {
+            resolveCloudSaveLaunch(true);
+            return;
+        }
+        emit cloudSaveLaunchChoice(gameId, QStringLiteral("cloud_changed"));
+    });
+    return false;
+}
+
+void CoreController::resolveCloudSaveLaunch(bool useLocal)
+{
+    const auto game = std::exchange(m_cloudLaunchGame, {});
+    const auto option = std::exchange(m_cloudLaunchOption, {});
+    const auto scope = std::exchange(m_cloudLaunchScope, {});
+    if (game.isEmpty())
+        return;
+    if (useLocal && configuredCloudSave(game).settingsKey == scope
+        && QSettings().value(scope + QStringLiteral("/enabled")).toBool()) {
+        emit cloudSaveChanged(game, {});
+        launchPreparedGame(game, option);
+    } else {
+        emit cloudSaveChanged(game, QStringLiteral("cancelled"));
+    }
+}
+
 void CoreController::rememberCloudSaveSession(const QString& gameId)
 {
     const auto selection = configuredCloudSave(gameId);
@@ -376,7 +442,7 @@ void CoreController::rememberCloudSaveSession(const QString& gameId)
 void CoreController::retryCloudSaveUploads()
 {
     if (!m_platformAccount || !m_platformAccount->signedIn() || gameRunning()
-        || m_runtimeSetupInProgress || !m_cloudSaveBusyGame.isEmpty())
+        || m_runtimeSetupInProgress || !m_cloudSaveBusyGame.isEmpty() || !m_cloudLaunchGame.isEmpty())
         return;
     QSettings settings;
     const auto now = QDateTime::currentMSecsSinceEpoch();

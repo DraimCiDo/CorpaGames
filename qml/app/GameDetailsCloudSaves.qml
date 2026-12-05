@@ -164,6 +164,7 @@ DetailsSection {
             case "capturing": return qsTr("Checking local saves…")
             case "uploading": return qsTr("Uploading saves…")
             case "loading_history": return qsTr("Loading cloud versions…")
+            case "checking_before_launch": return qsTr("Checking cloud saves before launch…")
             case "history_ready": return root.versions.length === 0 ? qsTr("There are no cloud versions yet.") : ""
             case "history_failed": return qsTr("Cloud versions could not be loaded.")
             case "downloading_save": return qsTr("Downloading the selected version…")

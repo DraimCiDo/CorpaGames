@@ -5,6 +5,8 @@
     void initializeServices();
     ConfiguredCloudSave configuredCloudSave(const QString& gameId) const;
     bool prepareCloudSaveLaunch(const QString& gameId);
+    bool checkCloudSaveBeforeLaunch(const QString& gameId, const QString& optionId);
+    void launchPreparedGame(const QString& gameId, const QString& optionId);
     void retryCloudSaveUploads();
     void rememberCloudSaveSession(const QString& gameId);
 
@@ -109,6 +111,9 @@
     LaunchController* m_launchController = nullptr;
     QString m_cloudSaveBusyGame;
     bool m_cloudSaveRestoring = false;
+    QString m_cloudLaunchGame;
+    QString m_cloudLaunchOption;
+    QString m_cloudLaunchScope;
     PlayTimeStore* m_playTimeStore = nullptr;
     RuntimeDependencyService* m_runtimeDependencyService = nullptr;
     ProtonManager* m_protonManager = nullptr;

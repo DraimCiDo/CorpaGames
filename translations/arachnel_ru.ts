@@ -112,6 +112,26 @@
         <source>Downloads</source>
         <translation>Загрузки</translation>
     </message>
+    <message>
+        <source>Check saves before playing</source>
+        <translation>Проверьте сохранения перед игрой</translation>
+    </message>
+    <message>
+        <source>Cloud saves could not be checked. You can play using the files on this device.</source>
+        <translation>Не удалось проверить облачные сохранения. Можно играть с файлами на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Cloud saves differ from this device's last synced version. Review the versions or continue with your local saves.</source>
+        <translation>Облачные сохранения отличаются от последней синхронизированной версии на устройстве. Проверьте версии или продолжите с локальными сохранениями.</translation>
+    </message>
+    <message>
+        <source>Play with local saves</source>
+        <translation>Играть с локальными сохранениями</translation>
+    </message>
+    <message>
+        <source>Review cloud versions</source>
+        <translation>Проверить облачные версии</translation>
+    </message>
 </context>
 <context>
     <name>BookmarksPage</name>
@@ -6892,6 +6912,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Saves upload automatically after the game closes.</source>
         <translation>Сохранения автоматически загружаются после закрытия игры.</translation>
+    </message>
+    <message>
+        <source>Checking cloud saves before launch…</source>
+        <translation>Проверяем облачные сохранения перед запуском…</translation>
     </message>
 </context>
 <context>

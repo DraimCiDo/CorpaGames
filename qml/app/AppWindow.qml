@@ -245,6 +245,12 @@ MD.ApplicationWindow {
         function onDeepLinkRequested(gameId) {
             root.handleDeepLink(gameId)
         }
+        function onCloudSaveLaunchChoice(gameId, reason) {
+            root.raiseMainWindow()
+            cloudLaunchDialog.gameId = gameId
+            cloudLaunchDialog.reason = reason
+            cloudLaunchDialog.open()
+        }
         function onActivationRequested() {
             root.raiseMainWindow()
         }
@@ -1033,4 +1039,50 @@ MD.ApplicationWindow {
         }
     }
 
+    MD.Dialog {
+        id: cloudLaunchDialog
+        property string gameId: ""
+        property string reason: ""
+        title: qsTr("Check saves before playing")
+        modal: true
+        width: Math.min(440, root.width - 32)
+        onAboutToHide: Core.resolveCloudSaveLaunch(false)
+        ColumnLayout {
+            width: cloudLaunchDialog.width - cloudLaunchDialog.horizontalPadding * 2
+            MD.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: cloudLaunchDialog.reason === "offline"
+                    ? qsTr("Cloud saves could not be checked. You can play using the files on this device.")
+                    : qsTr("Cloud saves differ from this device's last synced version. Review the versions or continue with your local saves.")
+            }
+            MD.Button {
+                text: qsTr("Play with local saves")
+                onClicked: {
+                    Core.resolveCloudSaveLaunch(true)
+                    cloudLaunchDialog.close()
+                }
+            }
+            MD.Button {
+                text: qsTr("Review cloud versions")
+                onClicked: {
+                    const gameId = cloudLaunchDialog.gameId
+                    Core.resolveCloudSaveLaunch(false)
+                    cloudLaunchDialog.close()
+                    root.openGameDetails(gameId, false)
+                }
+            }
+            MD.Button {
+                text: qsTr("Cancel")
+                onClicked: cloudLaunchDialog.close()
+            }
+        }
+        Connections {
+            target: Core.account
+            function onStateChanged() {
+                if (!Core.account.signedIn)
+                    cloudLaunchDialog.close()
+            }
+        }
+    }
 }

@@ -32,6 +32,12 @@ void CoreController::touchLastPlayed(const QString& gameId)
 
 void CoreController::launchGame(const QString& gameId, const QString& optionId)
 {
+    if (checkCloudSaveBeforeLaunch(gameId, optionId))
+        launchPreparedGame(gameId, optionId);
+}
+
+void CoreController::launchPreparedGame(const QString& gameId, const QString& optionId)
+{
     if (!m_launchController || m_runtimeSetupInProgress)
         return;
     for (const JobEntry& job : m_jobStore.jobs()) {
