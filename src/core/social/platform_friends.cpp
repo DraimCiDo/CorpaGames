@@ -22,10 +22,13 @@ PlatformFriends::PlatformFriends(PlatformAccount* account, QObject* parent)
         refresh();
     });
     connect(&m_notifications, &QWebSocket::connected, this, &PlatformFriends::syncChat);
+    connect(&m_notifications, &QWebSocket::connected, this, &PlatformFriends::lobbyInvitationsChanged);
     connect(&m_notifications, &QWebSocket::textMessageReceived, this, [this](const QString& message) {
         const auto data = QJsonDocument::fromJson(message.toUtf8()).object();
         if (data.value("type").toString() == QLatin1String("chat_changed"))
             syncChat();
+        else if (data.value("type").toString() == QLatin1String("lobby_invitations_changed"))
+            emit lobbyInvitationsChanged();
     });
     m_notifications.setMaxAllowedIncomingFrameSize(256);
     m_notifications.setMaxAllowedIncomingMessageSize(256);

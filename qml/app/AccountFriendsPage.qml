@@ -67,7 +67,9 @@ Flickable {
             }
             MD.Button {
                 visible: root.signedIn
-                text: qsTr("Game lobbies")
+                text: Core.platformLobbies.invitations.length
+                    ? qsTr("Game lobbies (%1)").arg(Core.platformLobbies.invitations.length)
+                    : qsTr("Game lobbies")
                 onClicked: Core.platformLobbies.openPersonal()
             }
         }

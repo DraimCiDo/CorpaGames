@@ -3,7 +3,8 @@ import type { Pool } from 'pg';
 import { readAccount } from './accounts.js';
 import type { AccountIdentity } from './oidc.js';
 import {
-  createLobby, issueLobbyInvite, joinLobby, leaveLobby, listLobbies, listLobbyModes,
+  acceptLobbyInvitation, createLobby, declineLobbyInvitation, inviteLobbyFriend, issueLobbyInvite,
+  joinLobby, leaveLobby, listLobbies, listLobbyInvitations, listLobbyModes,
   lobbyModes, readLobby, renewLobby, setLobbyReady,
 } from './lobbies.js';
 import type { LobbyDraft } from './lobbies.js';
@@ -17,13 +18,19 @@ const security = [{ platformBearer: [] }];
 const path = '/v1/lobbies';
 const room = `${path}/:lobbyId`;
 const membership = `${room}/members/me`;
+const inbox = '/v1/me/lobby-invitations';
+const itemSchema = { security, params: {
+  type: 'object', required: ['invitationId'], properties: { invitationId: uuid },
+} };
 const params = { type: 'object', required: ['lobbyId'], properties: { lobbyId: uuid } };
 const roomSchema = { security, params };
 const gameQuery = {
   type: 'object', required: ['gameId'], additionalProperties: false, properties: { gameId: uuid },
 };
 
-export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: OwnProfile) {
+export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: OwnProfile,
+  notifyLobbies: (...profiles: string[]) => void,
+) {
   const account = (request: FastifyRequest, reply: FastifyReply, operation: (profileId: string) => Promise<unknown>) =>
     ownProfile(request, reply, async (identity) => {
       const profile = await readAccount(pool, identity);
@@ -38,6 +45,32 @@ export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: Ow
     (request, reply) => account(request, reply, (owner) => listLobbies(pool, owner, request.query.gameId)));
   app.get('/v1/me/lobbies', { schema: { security } },
     (request, reply) => account(request, reply, (owner) => listLobbies(pool, owner)));
+
+  app.get(inbox, { schema: { security } },
+    (request, reply) => account(request, reply, (owner) => listLobbyInvitations(pool, owner)));
+  app.post<{ Params: LobbyParams; Body: { recipientId: string } }>(`${room}/friend-invitations`, {
+    schema: { ...roomSchema, body: {
+      type: 'object', additionalProperties: false, required: ['recipientId'], properties: { recipientId: uuid },
+    } },
+  }, (request, reply) => account(request, reply, async (owner) => {
+    const recipient = request.body.recipientId.toLowerCase();
+    if (!await inviteLobbyFriend(pool, owner, request.params.lobbyId, recipient)) return null;
+    notifyLobbies(recipient);
+    return reply.code(204).send();
+  }));
+  app.put<{ Params: { invitationId: string } }>(`${inbox}/:invitationId`, { schema: itemSchema },
+    (request, reply) => account(request, reply, async (owner) => {
+      const result = await acceptLobbyInvitation(pool, owner, request.params.invitationId);
+      if (result.status === 'lobby_full') return reply.code(409).send({ status: result.status });
+      if (result.status !== 'joined') return null;
+      notifyLobbies(owner);
+      return { lobbyId: result.lobbyId };
+    }));
+  app.delete<{ Params: { invitationId: string } }>(`${inbox}/:invitationId`, { schema: itemSchema },
+    (request, reply) => account(request, reply, async (owner) => {
+      if (await declineLobbyInvitation(pool, owner, request.params.invitationId)) notifyLobbies(owner);
+      return reply.code(204).send();
+    }));
 
   app.post<{ Body: LobbyDraft }>(path, {
     schema: { security, body: {

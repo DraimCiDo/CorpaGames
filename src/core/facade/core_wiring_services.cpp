@@ -636,6 +636,11 @@ void CoreController::initializeServices()
         [this]() { return m_platformAccount->m_accessToken; });
     m_platformFriends = new PlatformFriends(m_platformAccount, this);
     m_platformLobbies = new PlatformLobbies(m_platformAccount, this);
+    connect(m_platformFriends, &PlatformFriends::lobbyInvitationsChanged,
+            m_platformLobbies, &PlatformLobbies::refreshInvitations);
+    connect(m_platformLobbies, &PlatformLobbies::invitationReceived, this, [this]() {
+        showNotice(QCoreApplication::translate("Core", "New lobby invitation"));
+    });
     m_platformAccount->setPlayTimeStore(m_playTimeStore);
     connect(m_platformAccount, &PlatformAccount::stateChanged, m_launchController,
             [this]() { m_launchController->setPlayTimeProfile(m_platformAccount->profileId()); });

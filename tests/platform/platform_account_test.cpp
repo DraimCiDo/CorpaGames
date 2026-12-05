@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -583,6 +584,9 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     PlatformAccount bob(origin);
     PlatformLobbies aliceLobbies(&alice);
     PlatformLobbies bobLobbies(&bob);
+    PlatformFriends aliceFriends(&alice);
+    PlatformFriends bobFriends(&bob);
+    connect(&bobFriends, &PlatformFriends::lobbyInvitationsChanged, &bobLobbies, &PlatformLobbies::refreshInvitations);
     const auto email = []() {
         return QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
     };
@@ -592,6 +596,14 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     alice.registerAccount(aliceEmail, password, QStringLiteral("Alice"));
     bob.registerAccount(bobEmail, password, QStringLiteral("Bob"));
     QTRY_VERIFY(alice.signedIn() && bob.signedIn());
+
+    QTRY_VERIFY(aliceFriends.loaded() && !aliceFriends.busy() && bobFriends.loaded() && !bobFriends.busy());
+    aliceFriends.change(bob.profileId(), QStringLiteral("request"));
+    QTRY_VERIFY(!bobFriends.contacts().isEmpty() && !bobFriends.busy());
+    const auto relationship = bobFriends.contacts().first().toMap().value("relationshipId").toString();
+    bobFriends.change(alice.profileId(), QStringLiteral("accept"), relationship);
+    QTRY_VERIFY(!aliceFriends.contacts().isEmpty()
+                && aliceFriends.contacts().first().toMap().value("relation").toString() == QLatin1String("friend"));
 
     aliceLobbies.setActive(true);
     aliceLobbies.openForGame("test", "lobby fixture #1", "Lobby fixture");
@@ -615,8 +627,20 @@ void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()
     QVERIFY(bobLobbies.myRooms().isEmpty());
     bobLobbies.joinInvitation(QStringLiteral("not an invitation"));
     QVERIFY(!bobLobbies.error().isEmpty());
-    bobLobbies.joinInvitation(invitation);
+    bobLobbies.setActive(false);
+    QSignalSpy invited(&bobLobbies, &PlatformLobbies::invitationReceived);
+    aliceLobbies.inviteFriend(bob.profileId());
+    QTRY_COMPARE_WITH_TIMEOUT(bobLobbies.invitations().size(), 1, 3500);
+    QCOMPARE(invited.size(), 1);
+    const auto delivered = bobLobbies.invitations().first().toMap();
+    QCOMPARE(delivered.value("lobbyId").toString(), id);
+    QCOMPARE(delivered.value("senderName").toString(), "Alice");
+    QTRY_COMPARE(aliceLobbies.notice(), QStringLiteral("Lobby invitation sent."));
+    bobLobbies.setActive(true);
+    QTRY_VERIFY(!bobLobbies.busy());
+    bobLobbies.respondToInvitation(delivered.value("id").toString(), true);
     QTRY_COMPARE(bobLobbies.room().value("id").toString(), id);
+    QTRY_VERIFY(bobLobbies.invitations().isEmpty());
     QTRY_VERIFY(!bobLobbies.busy());
     bobLobbies.setReady(true);
     const auto isReady = [&](const PlatformLobbies& lobbies) {

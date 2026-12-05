@@ -4,9 +4,11 @@ import type { WebSocket } from 'ws';
 import { readAccount } from './accounts.js';
 import type { AccountAuthenticator } from './oidc.js';
 
+type Notification = 'chat_changed' | 'lobby_invitations_changed';
+
 export function registerChatNotifications(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator) {
   const profiles = new WeakMap<FastifyRequest, string>();
-  const listeners = new Map<string, Set<() => void>>();
+  const listeners = new Map<string, Set<(event: Notification) => void>>();
 
   app.route({
     method: 'GET',
@@ -35,8 +37,8 @@ export function registerChatNotifications(app: FastifyInstance, pool: Pool, auth
 
       let alive = true;
       let checking = false;
-      let changed = false;
-      const subscribers = listeners.get(owner) ?? new Set<() => void>();
+      const changed = new Set<Notification>();
+      const subscribers = listeners.get(owner) ?? new Set<(event: Notification) => void>();
       listeners.set(owner, subscribers);
       const verify = async (notify: boolean) => {
         if (checking || socket.readyState !== socket.OPEN) return;
@@ -45,10 +47,8 @@ export function registerChatNotifications(app: FastifyInstance, pool: Pool, auth
           const identity = await authenticate(request.headers.authorization);
           if (!identity?.scopes.includes('profile')) socket.close(1008);
           else if (socket.readyState === socket.OPEN) {
-            if (changed) {
-              changed = false;
-              socket.send('{"type":"chat_changed"}');
-            }
+            for (const type of changed) socket.send(JSON.stringify({ type }));
+            changed.clear();
             if (!notify) socket.ping();
           }
         } catch {
@@ -57,8 +57,8 @@ export function registerChatNotifications(app: FastifyInstance, pool: Pool, auth
           checking = false;
         }
       };
-      const notify = () => {
-        changed = true;
+      const notify = (event: Notification) => {
+        changed.add(event);
         void verify(true);
       };
       subscribers.add(notify);
@@ -81,8 +81,12 @@ export function registerChatNotifications(app: FastifyInstance, pool: Pool, auth
     },
   });
 
-  return (...owners: string[]) => {
+  const notify = (event: Notification, owners: string[]) => {
     for (const owner of owners)
-      for (const notify of listeners.get(owner) ?? []) notify();
+      for (const listener of listeners.get(owner) ?? []) listener(event);
+  };
+  return {
+    chat: (...owners: string[]) => notify('chat_changed', owners),
+    lobbies: (...owners: string[]) => notify('lobby_invitations_changed', owners),
   };
 }

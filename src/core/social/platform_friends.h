@@ -52,6 +52,7 @@ public:
 signals:
     void changed();
     void contactsChanged();
+    void lobbyInvitationsChanged();
 
 private:
     enum class Request { List, Lookup, Change, Report, IssueTransfer, RedeemTransfer };

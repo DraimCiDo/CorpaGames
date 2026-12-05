@@ -22,6 +22,11 @@ const fields = `lobby.id, lobby.game_id AS "gameId",
   lobby.expires_at AS "expiresAt"`;
 
 const inviteHash = (code: string) => createHash('sha256').update(code).digest();
+const ownerFriend = `EXISTS (
+  SELECT 1 FROM account_relationships AS friend WHERE friend.accepted
+    AND friend.low_profile_id = LEAST(lobby.owner_id, $1)
+    AND friend.high_profile_id = GREATEST(lobby.owner_id, $1)
+)`;
 
 async function transaction<T>(pool: Pool, operation: (client: PoolClient) => Promise<T>) {
   const client = await pool.connect();
@@ -111,7 +116,7 @@ export async function readLobby(pool: Pool, viewer: string, lobbyId: string) {
   return rows[0] ?? null;
 }
 
-export async function joinLobby(pool: Pool, viewer: string, lobbyId: string, code?: string) {
+export async function joinLobby(pool: Pool, viewer: string, lobbyId: string, code?: string, invitationId?: string) {
   return transaction(pool, async (client) => {
     const { rows: [lobby] } = await client.query<{ capacity: number }>(`
       SELECT capacity FROM game_lobbies AS lobby WHERE lobby.id = $1 AND ${active} FOR UPDATE
@@ -122,6 +127,17 @@ export async function joinLobby(pool: Pool, viewer: string, lobbyId: string, cod
       WHERE profile_id = $1 OR profile_id IN (SELECT profile_id FROM game_lobby_members WHERE lobby_id = $2)
       ORDER BY profile_id FOR UPDATE
     `, [viewer, lobbyId]);
+    let invitation: { accepted: boolean } | undefined;
+    if (invitationId) {
+      const { rows } = await client.query<{ accepted: boolean }>(`
+        SELECT invite.accepted FROM game_lobby_invitations AS invite JOIN game_lobbies AS lobby ON lobby.id = invite.lobby_id
+        WHERE invite.recipient_id = $1 AND invite.lobby_id = $2 AND invite.id = $3
+          AND invite.expires_at > clock_timestamp() AND ${ownerFriend}
+        FOR UPDATE OF invite
+      `, [viewer, lobbyId, invitationId]);
+      invitation = rows[0];
+      if (!invitation) return 'unavailable';
+    }
     const { rows: [access] } = await client.query<{ joined: boolean; member_count: number }>(`
       SELECT (SELECT count(*)::int FROM game_lobby_members WHERE lobby_id = lobby.id) AS member_count,
         member.joined
@@ -130,16 +146,65 @@ export async function joinLobby(pool: Pool, viewer: string, lobbyId: string, cod
       ) AS member
       WHERE lobby.id = $2 AND ${active} AND ${noBlockedMembers}
         AND (member.joined OR lobby.visibility = 'public'
-          OR (lobby.invite_expires_at > clock_timestamp() AND lobby.invite_hash = $3))
-    `, [viewer, lobbyId, code ? inviteHash(code) : null]);
+          OR (lobby.invite_expires_at > clock_timestamp() AND lobby.invite_hash = $3) OR $4::boolean)
+    `, [viewer, lobbyId, code ? inviteHash(code) : null, Boolean(invitation && !invitation.accepted)]);
     if (!access) return 'unavailable';
-    if (access.joined) return 'joined';
-    if (access.member_count >= lobby.capacity) return 'lobby_full';
-    await client.query('INSERT INTO game_lobby_members (lobby_id, profile_id) VALUES ($1, $2)', [lobbyId, viewer]);
+    if (!access.joined) {
+      if (invitation?.accepted) return 'unavailable';
+      if (access.member_count >= lobby.capacity) return 'lobby_full';
+      await client.query('INSERT INTO game_lobby_members (lobby_id, profile_id) VALUES ($1, $2)', [lobbyId, viewer]);
+    }
+    if (invitation && !invitation.accepted)
+      await client.query('UPDATE game_lobby_invitations SET accepted = true WHERE id = $1', [invitationId]);
     return 'joined';
   });
 }
 
+export async function inviteLobbyFriend(pool: Pool, owner: string, lobbyId: string, recipient: string) {
+  const result = await pool.query(`
+    INSERT INTO game_lobby_invitations (lobby_id, recipient_id)
+    SELECT lobby.id, $1 FROM game_lobbies AS lobby
+    WHERE lobby.owner_id = $2 AND lobby.id = $3 AND ${active} AND ${ownerFriend} AND ${noBlockedMembers}
+      AND NOT EXISTS (SELECT 1 FROM game_lobby_members WHERE lobby_id = lobby.id AND profile_id = $1)
+    ON CONFLICT (lobby_id, recipient_id) DO UPDATE SET
+      id = CASE WHEN game_lobby_invitations.accepted OR game_lobby_invitations.expires_at <= clock_timestamp()
+        THEN EXCLUDED.id ELSE game_lobby_invitations.id END,
+      expires_at = CASE WHEN game_lobby_invitations.accepted OR game_lobby_invitations.expires_at <= clock_timestamp()
+        THEN EXCLUDED.expires_at ELSE game_lobby_invitations.expires_at END,
+      accepted = false
+  `, [recipient, owner, lobbyId]);
+  return result.rowCount === 1;
+}
+
+export async function listLobbyInvitations(pool: Pool, viewer: string) {
+  const { rows } = await pool.query(`
+    SELECT invite.id, lobby.id AS "lobbyId", game.title AS "gameTitle", lobby.mode,
+      sender.display_name AS "senderName", LEAST(invite.expires_at, lobby.expires_at) AS "expiresAt"
+    FROM game_lobby_invitations AS invite
+    JOIN game_lobbies AS lobby ON lobby.id = invite.lobby_id
+    JOIN catalog_games AS game ON game.id = lobby.game_id
+    JOIN accounts AS sender ON sender.profile_id = lobby.owner_id
+    WHERE invite.recipient_id = $1 AND NOT invite.accepted AND invite.expires_at > clock_timestamp()
+      AND ${active} AND ${ownerFriend} AND ${noBlockedMembers}
+      AND NOT EXISTS (SELECT 1 FROM game_lobby_members WHERE lobby_id = lobby.id AND profile_id = $1)
+    ORDER BY invite.expires_at DESC, invite.id LIMIT 50
+  `, [viewer]);
+  return { invitations: rows };
+}
+
+export async function acceptLobbyInvitation(pool: Pool, viewer: string, invitationId: string) {
+  const { rows: [invitation] } = await pool.query<{ lobby_id: string }>(
+    'SELECT lobby_id FROM game_lobby_invitations WHERE recipient_id = $1 AND id = $2', [viewer, invitationId]);
+  if (!invitation) return { status: 'unavailable' };
+  const status = await joinLobby(pool, viewer, invitation.lobby_id, undefined, invitationId);
+  return { status, lobbyId: invitation.lobby_id };
+}
+
+export async function declineLobbyInvitation(pool: Pool, viewer: string, invitationId: string) {
+  const { rowCount } = await pool.query(
+    'DELETE FROM game_lobby_invitations WHERE recipient_id = $1 AND id = $2 AND NOT accepted', [viewer, invitationId]);
+  return rowCount === 1;
+}
 export async function leaveLobby(pool: Pool, viewer: string, lobbyId: string) {
   await transaction(pool, async (client) => {
     const { rows: [lobby] } = await client.query<{ owner_id: string }>(

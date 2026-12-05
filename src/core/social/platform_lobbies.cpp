@@ -10,6 +10,7 @@
 #include <QUuid>
 #include <QUrlQuery>
 
+#include <algorithm>
 #include <utility>
 
 namespace arachnel::core {
@@ -26,6 +27,8 @@ QString roomPath(const QString& id)
     return QStringLiteral("/v1/lobbies/") + id;
 }
 
+const QString inboxPath = QStringLiteral("/v1/me/lobby-invitations");
+
 }
 
 PlatformLobbies::PlatformLobbies(PlatformAccount* account, QObject* parent)
@@ -35,6 +38,7 @@ PlatformLobbies::PlatformLobbies(PlatformAccount* account, QObject* parent)
     m_heartbeatTimer.setInterval(25000);
     connect(&m_refreshTimer, &QTimer::timeout, this, &PlatformLobbies::refresh);
     connect(&m_heartbeatTimer, &QTimer::timeout, this, &PlatformLobbies::heartbeat);
+    connect(&m_heartbeatTimer, &QTimer::timeout, this, &PlatformLobbies::refreshInvitations);
     connect(account, &PlatformAccount::stateChanged, this, &PlatformLobbies::accountChanged);
     accountChanged();
 }
@@ -54,6 +58,11 @@ void PlatformLobbies::accountChanged()
         return;
     m_owner = owner;
     cancelRequest(m_heartbeatRequest);
+    cancelRequest(m_inboxRequest);
+    m_inboxPending = false;
+    m_inboxLoaded = false;
+    m_invitations.clear();
+    emit invitationsChanged();
     m_heartbeatTimer.stop();
     m_ownedRoom.clear();
     m_myRooms.clear();
@@ -61,6 +70,7 @@ void PlatformLobbies::accountChanged()
     if (!m_owner.isEmpty()) {
         m_heartbeatTimer.start();
         refresh();
+        refreshInvitations();
     }
 }
 
@@ -79,6 +89,7 @@ void PlatformLobbies::resetView(const QString& reference, const QString& title)
     m_room.clear();
     m_invite.clear();
     m_error.clear();
+    m_notice.clear();
     m_referenceMissing = false;
     m_modesLoaded = false;
     m_networkError = false;
@@ -111,6 +122,7 @@ void PlatformLobbies::setActive(bool active)
     if (active) {
         m_refreshTimer.start();
         refresh();
+        refreshInvitations();
     } else {
         m_refreshTimer.stop();
         m_invite.clear();
@@ -118,13 +130,23 @@ void PlatformLobbies::setActive(bool active)
     }
 }
 
-void PlatformLobbies::send(const QByteArray& method, const QString& path, const QJsonObject& body,
-                            Completion done, const QString& gameQuery, bool lease)
+QPointer<QNetworkReply>& PlatformLobbies::pendingRequest(RequestLane lane)
 {
-    auto& pending = lease ? m_heartbeatRequest : m_request;
+    switch (lane) {
+    case RequestLane::Inbox: return m_inboxRequest;
+    case RequestLane::Lease: return m_heartbeatRequest;
+    case RequestLane::View: return m_request;
+    }
+    Q_UNREACHABLE();
+}
+
+void PlatformLobbies::send(const QByteArray& method, const QString& path, const QJsonObject& body,
+                            Completion done, const QString& gameQuery, RequestLane lane)
+{
+    auto& pending = pendingRequest(lane);
     if (m_owner.isEmpty() || pending)
         return;
-    const bool withBody = method == "POST" || method == "PATCH" || (method == "PUT" && !lease);
+    const bool withBody = method == "POST" || method == "PATCH" || (method == "PUT" && lane == RequestLane::View);
     auto request = m_account->apiRequest({}, withBody);
     auto endpoint = request.url();
     endpoint.setPath(endpoint.path(QUrl::FullyEncoded) + path, QUrl::StrictMode);
@@ -137,9 +159,9 @@ void PlatformLobbies::send(const QByteArray& method, const QString& path, const 
     const auto payload = withBody ? QJsonDocument(body).toJson(QJsonDocument::Compact) : QByteArray();
     auto* reply = m_network.sendCustomRequest(request, method, payload);
     pending = reply;
-    connect(reply, &QNetworkReply::finished, this, [this, lease, reply, done = std::move(done)]() {
+    connect(reply, &QNetworkReply::finished, this, [this, lane, reply, done = std::move(done)]() {
         reply->deleteLater();
-        auto& current = lease ? m_heartbeatRequest : m_request;
+        auto& current = pendingRequest(lane);
         if (current != reply)
             return;
         current.clear();
@@ -148,14 +170,15 @@ void PlatformLobbies::send(const QByteArray& method, const QString& path, const 
         if ((status >= 200 && status < 300 && reply->error() != QNetworkReply::NoError)
             || (status == 200 && data.isEmpty()))
             status = 0;
-        if (!lease && status >= 200 && status < 300 && m_networkError) {
+        if (lane == RequestLane::View && status >= 200 && status < 300 && m_networkError) {
             m_networkError = false;
             m_error.clear();
         }
         done(status, QJsonDocument::fromJson(data).object());
-        emit changed();
+        if (lane == RequestLane::View)
+            emit changed();
     });
-    if (!lease)
+    if (lane == RequestLane::View)
         emit changed();
 }
 
@@ -253,7 +276,7 @@ void PlatformLobbies::heartbeat()
             m_ownedRoom.clear();
             refresh();
         }
-    }, {}, true);
+    }, {}, RequestLane::Lease);
 }
 
 void PlatformLobbies::showRoom(const QString& id)
@@ -264,6 +287,7 @@ void PlatformLobbies::showRoom(const QString& id)
     m_room.clear();
     m_invite.clear();
     m_error.clear();
+    m_notice.clear();
     readRoom();
 }
 
@@ -291,6 +315,7 @@ void PlatformLobbies::backToRooms()
     m_room.clear();
     m_invite.clear();
     m_error.clear();
+    m_notice.clear();
     refresh();
     emit changed();
 }
@@ -392,6 +417,68 @@ void PlatformLobbies::issueInvitation()
             m_invite = m_roomId + u' ' + code;
         else if (status != 201 || code.isEmpty())
             reportError(status, result);
+    });
+}
+
+void PlatformLobbies::refreshInvitations()
+{
+    if (m_owner.isEmpty())
+        return;
+    if (m_inboxRequest) {
+        m_inboxPending = true;
+        return;
+    }
+    send("GET", inboxPath, {}, [this](int status, const QJsonObject& result) {
+        if (status == 200) {
+            const auto next = result.value("invitations").toArray().toVariantList();
+            if (next != m_invitations) {
+                const bool received = m_inboxLoaded && std::any_of(next.cbegin(), next.cend(), [this](const QVariant& entry) {
+                    return std::none_of(m_invitations.cbegin(), m_invitations.cend(), [&entry](const QVariant& known) {
+                        return entry.toMap().value("id") == known.toMap().value("id");
+                    });
+                });
+                m_invitations = next;
+                emit invitationsChanged();
+                if (received)
+                    emit invitationReceived();
+            }
+            m_inboxLoaded = true;
+        }
+        if (std::exchange(m_inboxPending, false))
+            refreshInvitations();
+    }, {}, RequestLane::Inbox);
+}
+
+void PlatformLobbies::inviteFriend(const QString& profileId)
+{
+    const auto recipient = uuid(profileId);
+    if (busy() || recipient.isEmpty() || m_room.value("ownerId").toString() != m_owner
+        || m_roomId.isEmpty() || recipient == m_owner)
+        return;
+    m_error.clear();
+    m_notice.clear();
+    send("POST", roomPath(m_roomId) + QStringLiteral("/friend-invitations"), {{"recipientId", recipient}},
+         [this](int status, const QJsonObject& result) {
+        if (status == 204)
+            m_notice = tr("Lobby invitation sent.");
+        else
+            reportError(status, result);
+    });
+}
+
+void PlatformLobbies::respondToInvitation(const QString& invitationId, bool accept)
+{
+    const auto id = uuid(invitationId);
+    if (busy() || id.isEmpty())
+        return;
+    m_error.clear();
+    send(accept ? "PUT" : "DELETE", inboxPath + u'/' + id, {}, [this, accept](int status, const QJsonObject& result) {
+        const auto room = uuid(result.value("lobbyId").toString());
+        if (accept && status == 200 && !room.isEmpty())
+            showRoom(room);
+        else if (accept || status != 204)
+            reportError(status, result);
+        refreshInvitations();
     });
 }
 

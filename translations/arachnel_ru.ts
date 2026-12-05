@@ -779,6 +779,10 @@
 <context>
     <name>Core</name>
     <message>
+        <source>New lobby invitation</source>
+        <translation>Новое приглашение в лобби</translation>
+    </message>
+    <message>
         <location filename="../src/core/catalog/catalog_types.cpp" line="+210"/>
         <source>Game</source>
         <translation>Игра</translation>
@@ -6556,6 +6560,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>AccountFriendsPage</name>
     <message>
+        <source>Game lobbies (%1)</source>
+        <translation>Игровые лобби (%1)</translation>
+    </message>
+    <message>
         <source>Game lobbies</source>
         <translation>Игровые лобби</translation>
     </message>
@@ -6873,6 +6881,34 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <source>Lobby invitations</source>
+        <translation>Приглашения в лобби</translation>
+    </message>
+    <message>
+        <source>%1 invited you to %2</source>
+        <translation>%1 приглашает вас в лобби игры «%2»</translation>
+    </message>
+    <message>
+        <source>A friend</source>
+        <translation>Друг</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <source>Friend to invite</source>
+        <translation>Друг для приглашения</translation>
+    </message>
+    <message>
+        <source>Invite friend</source>
+        <translation>Пригласить друга</translation>
+    </message>
+    <message>
         <source>%1 · %2 · %3/%4</source>
         <translation>%1 · %2 · %3/%4</translation>
     </message>
@@ -7019,6 +7055,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 </context>
 <context>
     <name>arachnel::core::PlatformLobbies</name>
+    <message>
+        <source>Lobby invitation sent.</source>
+        <translation>Приглашение в лобби отправлено.</translation>
+    </message>
     <message>
         <source>Close your current lobby before creating another.</source>
         <translation>Закройте текущее лобби перед созданием нового.</translation>

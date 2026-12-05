@@ -18,6 +18,13 @@ MD.Dialog {
         member => member.profileId === Core.account.profileId)
     readonly property var publicRooms: lobbies.publicRooms.filter(
         lobby => !lobbies.myRooms.some(joined => joined.id === lobby.id))
+    readonly property var invitableFriends: Core.platformFriends.contacts
+        .filter(contact => contact.relation === "friend"
+            && !(room.members ?? []).some(member => member.profileId === contact.profileId))
+        .map(contact => ({
+            id: contact.profileId,
+            name: contact.displayName || qsTr("Player %1").arg(contact.profileId.slice(0, 8))
+        }))
 
     modal: true
     title: inRoom ? (room.gameTitle || qsTr("Game lobby"))
@@ -78,10 +85,50 @@ MD.Dialog {
                 color: MD.Token.color.error
             }
 
+            MD.Label {
+                Layout.fillWidth: true
+                visible: root.signedIn && text.length > 0
+                text: root.lobbies.notice
+                wrapMode: Text.WordWrap
+            }
+
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: root.signedIn && !root.inRoom
                 spacing: MD.Token.spacing.medium
+
+                MD.Label {
+                    visible: root.lobbies.invitations.length > 0
+                    text: qsTr("Lobby invitations")
+                    typescale: MD.Token.typescale.title_medium
+                }
+
+                Repeater {
+                    model: root.lobbies.invitations
+                    RowLayout {
+                        id: incoming
+                        required property var modelData
+                        Layout.fillWidth: true
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            text: qsTr("%1 invited you to %2")
+                                .arg(incoming.modelData.senderName || qsTr("A friend")).arg(incoming.modelData.gameTitle)
+                        }
+                        MD.Button {
+                            enabled: !root.lobbies.busy
+                            text: qsTr("Accept")
+                            onClicked: root.lobbies.respondToInvitation(incoming.modelData.id, true)
+                        }
+                        MD.Button {
+                            enabled: !root.lobbies.busy
+                            text: qsTr("Decline")
+                            mdState.type: MD.Enum.BtText
+                            onClicked: root.lobbies.respondToInvitation(incoming.modelData.id, false)
+                        }
+                    }
+                }
 
                 MD.Label {
                     Layout.fillWidth: true
@@ -200,6 +247,24 @@ MD.Dialog {
                         text: root.ownsRoom ? qsTr("Close lobby") : qsTr("Leave lobby")
                         mdState.type: MD.Enum.BtText
                         onClicked: root.lobbies.leaveRoom()
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.ownsRoom && root.invitableFriends.length > 0
+                    QQC.ComboBox {
+                        id: friendPicker
+                        Layout.fillWidth: true
+                        model: root.invitableFriends
+                        textRole: "name"
+                        valueRole: "id"
+                        Accessible.name: qsTr("Friend to invite")
+                    }
+                    MD.Button {
+                        text: qsTr("Invite friend")
+                        enabled: !root.lobbies.busy && friendPicker.currentIndex >= 0
+                        onClicked: root.lobbies.inviteFriend(friendPicker.currentValue)
                     }
                 }
 

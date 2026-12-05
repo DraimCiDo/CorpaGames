@@ -80,7 +80,7 @@ async function sendProfile(request: FastifyRequest, reply: FastifyReply, lookup:
 }
 
 export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate: AccountAuthenticator,
-  notifyChat: (...owners: string[]) => void, saveStorage?: SaveStorage,
+  notifyChat: (...owners: string[]) => void, notifyLobbies: (...owners: string[]) => void, saveStorage?: SaveStorage,
 ) {
   async function ownProfile(
     request: FastifyRequest, reply: FastifyReply, operation: (identity: AccountIdentity) => Promise<unknown>,
@@ -93,7 +93,7 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
   }
 
   if (saveStorage) registerCloudSaves(app, pool, saveStorage, ownProfile);
-  registerLobbies(app, pool, ownProfile);
+  registerLobbies(app, pool, ownProfile, notifyLobbies);
 
   app.put('/v1/me', { schema: ownProfileResponse }, (request, reply) =>
     ownProfile(request, reply, (identity) => provisionAccount(pool, identity)));
@@ -289,7 +289,10 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
         return reply.code(400).send({ status: 'relationship_id_required' });
       const result = await changeFriend(pool, owner.profileId, request.params.profileId.toLowerCase(), action,
         relationshipId?.toLowerCase());
-      if (result === 'changed') notifyChat(owner.profileId, request.params.profileId.toLowerCase());
+      if (result === 'changed') {
+        notifyChat(owner.profileId, request.params.profileId.toLowerCase());
+        notifyLobbies(owner.profileId, request.params.profileId.toLowerCase());
+      }
       if (result === 'ok' || result === 'changed') return reply.code(204).send();
       if (result === 'unavailable') return null;
       return reply.code(result === 'self' ? 400 : 409).send({ status: result });
