@@ -1,3 +1,4 @@
+import { readLobbyCompatibility } from './lobby-compatibility.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { readAccount } from './accounts.js';
@@ -43,6 +44,9 @@ export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: Ow
 
   app.get<{ Querystring: { gameId: string } }>(path, { schema: { security, querystring: gameQuery } },
     (request, reply) => account(request, reply, (owner) => listLobbies(pool, owner, request.query.gameId)));
+  app.get<{ Querystring: { gameId: string } }>(`${path}/compatibility`, { schema: { security, querystring: gameQuery } },
+    (request, reply) => account(request, reply, () => readLobbyCompatibility(pool, request.query.gameId)));
+
   app.get('/v1/me/lobbies', { schema: { security } },
     (request, reply) => account(request, reply, (owner) => listLobbies(pool, owner)));
 

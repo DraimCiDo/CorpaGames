@@ -49,6 +49,8 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   const discovery = `${path}?gameId=${gameId}`;
   const draft = { gameId, mode: 'online_coop', visibility: 'public', capacity: 2 };
   assert.equal((await request('GET', discovery)).statusCode, 401);
+  assert.equal((await request('GET', `${path}/compatibility?gameId=${gameId}`)).statusCode, 401);
+  assert.deepEqual((await request('GET', `${path}/compatibility?gameId=${gameId}`, bob)).json(), { entries: [] });
   assert.deepEqual((await request('GET', `${path}/modes?gameId=${gameId}`, bob)).json(), { modes: ['online_coop'] });
   assert.equal((await request('POST', path, owner, { ...draft, mode: 'lan' })).statusCode, 422);
   assert.equal((await request('POST', `/v1/me/friends/${bob.profile.profileId}`, owner, { action: 'block' })).statusCode, 404);

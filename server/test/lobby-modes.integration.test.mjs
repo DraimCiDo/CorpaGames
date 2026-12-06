@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import pg from 'pg';
 import { migrateDatabase } from '../dist/database.js';
+import { importLobbyCompatibility, readLobbyCompatibility } from '../dist/lobby-compatibility.js';
 import { importLobbyModes } from '../dist/import-lobby-modes.js';
 
 const connectionString = process.env.TEST_DATABASE_URL;
@@ -33,7 +34,23 @@ test('lobby mode imports validate, replace and roll back atomically', {
     await assert.rejects(importLobbyModes(pool, input));
   await assert.rejects(importLobbyModes(pool, [{ gameId, modes: [] }, { gameId: mergedId, modes: ['lan'] }]));
   assert.deepEqual(await modes(), ['lan', 'online_coop']);
+  const record = { gameId, mode: 'online_coop', edition: 'Standard', store: 'steam', platform: 'linux',
+    build: '1.0', runtime: 'Proton 9', status: 'manual', instructions: 'Use the game invitation menu.',
+    evidenceUrl: 'https://example.test/publisher/multiplayer', testedAt: '2026-01-01T00:00:00Z' };
+  await importLobbyCompatibility(pool, [record]);
+  await importLobbyCompatibility(pool, [record]);
+  assert.equal((await readLobbyCompatibility(pool, gameId)).entries.length, 1);
+  for (const patch of [{ status: 'automatic' }, { evidenceUrl: 'http://example.test' }, { instructions: '' },
+    { testedAt: undefined }, { platform: 'unknown' }])
+    await assert.rejects(importLobbyCompatibility(pool, [{ ...record, ...patch }]));
+  await assert.rejects(importLobbyCompatibility(pool, [record, record]));
+  await assert.rejects(importLobbyCompatibility(pool, [{ ...record, instructions: 'Changed' },
+    { ...record, mode: 'local_coop' }]));
+  assert.equal((await readLobbyCompatibility(pool, gameId)).entries[0].instructions, record.instructions);
+  await importLobbyCompatibility(pool, [{ ...record, status: 'incompatible', instructions: 'Offline build.' }]);
+  assert.equal((await readLobbyCompatibility(pool, gameId)).entries[0].status, 'incompatible');
   await importLobbyModes(pool, [{ gameId, modes: ['local_coop'] }]);
+  assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries, []);
   assert.deepEqual(await modes(), ['local_coop']);
   await importLobbyModes(pool, [{ gameId, modes: [] }]);
   assert.deepEqual(await modes(), []);

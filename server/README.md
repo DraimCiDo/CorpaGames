@@ -556,6 +556,27 @@ new account friend request by profile ID or profile link.
 
 ## Game lobbies
 
+The compatibility registry is available to signed-in clients at `GET /v1/lobbies/compatibility?gameId=<id>`. Import checked records with `npm run lobbies:compatibility -- records.json` after configuring the game's modes. Records are upserted by game, mode, edition, store, platform, build and runtime. A failed record rolls back the batch. Removing a mode also removes its compatibility records.
+
+```json
+[
+  {
+    "gameId": "2b368c00-5153-4f71-8a21-c8a59029ca30",
+    "mode": "online_coop",
+    "edition": "Standard",
+    "store": "steam",
+    "platform": "windows",
+    "build": "1.0",
+    "runtime": "native",
+    "status": "pending",
+    "instructions": "",
+    "evidenceUrl": "https://example.test/publisher/multiplayer"
+  }
+]
+```
+
+Replace the example with the publisher's reference and actual installation details. Platforms are `windows`, `linux` and `steamdeck`. Stores are `steam`, `epic`, `xbox` and `standalone`. Status is `pending`, `manual` or `incompatible`. A `manual` record requires instructions and a past UTC `testedAt` timestamp. Optional `crossplayGroup` identifies editions whose crossplay was checked together. The registry describes a tested setup and does not execute launch commands.
+
 After verifying the publisher's supported modes, save a JSON file with canonical game IDs and run `npm run lobbies:import -- modes.json` from the server directory with `DATABASE_URL` configured.
 
 ```json

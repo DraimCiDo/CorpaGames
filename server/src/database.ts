@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import type { Pool } from 'pg';
 
-const migrationFiles = ['001-catalog.sql', '002-catalog-redirects.sql', '003-download-completions.sql', '004-accounts.sql', '005-native-auth.sql', '006-play-time.sql', '007-profile-activity.sql', '008-friends.sql', '009-direct-messages.sql', '010-chat-moderation.sql', '011-profile-reports.sql', '012-contact-transfer.sql', '013-platform-metrics.sql', '014-local-achievements.sql', '015-achievement-wallet.sql', '016-cloud-saves.sql', '017-lobbies.sql', '018-lobby-invitations.sql', '019-lobby-messages.sql', '020-account-devices.sql', '021-account-recovery.sql', '022-account-retention.sql'];
+const migrationFiles = ['001-catalog.sql', '002-catalog-redirects.sql', '003-download-completions.sql', '004-accounts.sql', '005-native-auth.sql', '006-play-time.sql', '007-profile-activity.sql', '008-friends.sql', '009-direct-messages.sql', '010-chat-moderation.sql', '011-profile-reports.sql', '012-contact-transfer.sql', '013-platform-metrics.sql', '014-local-achievements.sql', '015-achievement-wallet.sql', '016-cloud-saves.sql', '017-lobbies.sql', '018-lobby-invitations.sql', '019-lobby-messages.sql', '020-account-devices.sql', '021-account-recovery.sql', '022-account-retention.sql', '023-lobby-compatibility.sql'];
 const migrationLock = 319240013;
 
 export function createPool(connectionString: string | undefined) {
