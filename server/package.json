@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "lobbies:import": "node --enable-source-maps dist/import-lobby-modes.js",
     "catalog:import": "node --enable-source-maps dist/import-catalog.js",
     "catalog:merge": "node --enable-source-maps dist/merge-catalog.js",
     "migrate": "node --enable-source-maps dist/migrate.js",

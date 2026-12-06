@@ -556,6 +556,19 @@ new account friend request by profile ID or profile link.
 
 ## Game lobbies
 
+After verifying the publisher's supported modes, save a JSON file with canonical game IDs and run `npm run lobbies:import -- modes.json` from the server directory with `DATABASE_URL` configured.
+
+```json
+[
+  {
+    "gameId": "2b368c00-5153-4f71-8a21-c8a59029ca30",
+    "modes": ["online_coop", "lan"]
+  }
+]
+```
+
+The command replaces the modes for each listed game in one transaction. Games omitted from the file retain their configuration. An empty `modes` array disables rooms for that game. Removing a mode closes its existing rooms and removes their invitations and messages through database foreign keys. Duplicate game IDs, unsupported modes, missing games and merged IDs reject the entire batch. Use the canonical IDs from your imported catalog. The UUID above is an example.
+
 Migration `017-lobbies.sql` adds a catalog allowlist in `catalog_lobby_modes` and stores lobby membership in PostgreSQL. Record a mode for the canonical game ID only after checking the publisher's supported modes. The allowed values are `online_multiplayer`, `online_coop`, `lan`, and `local_coop`. A catalog entry without a configured mode cannot host a lobby.
 
 All routes require an account token with the `profile` scope.
