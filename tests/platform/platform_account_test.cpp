@@ -565,6 +565,10 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
         }
         if (line.startsWith("GET /v1/me/lobby-invitations "))
             return {"200 OK", "{\"invitations\":[{\"id\":\"1f607fc0-ac02-4ee3-a81f-50bb5b922a74\"}]}"};
+        if (line.startsWith("GET /v1/lobbies/" + id + " "))
+            return {"200 OK", "{\"id\":\"" + id + "\",\"gameId\":\"" + id + "\"}"};
+        if (line.startsWith("GET /v1/lobbies/compatibility?gameId=" + id + " "))
+            return {"200 OK", "{\"entries\":[{\"status\":\"manual\",\"instructions\":\"Join through the game menu.\"}]}"};
         if (line.startsWith("PUT /v1/lobbies/" + id + "/heartbeat ")) {
             ++renewed;
             return {"200 OK", "{\"expiresAt\":\"2026-01-02T03:04:05Z\"}"};
@@ -580,9 +584,13 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     QVERIFY(authenticated);
     QCOMPARE(lobbies.myRooms().first().toMap().value("id").toByteArray(), id);
     QVERIFY(lobbies.room().isEmpty());
+    lobbies.showRoom(QString::fromLatin1(id));
+    QTRY_VERIFY(lobbies.compatibilityLoaded());
+    QCOMPARE(lobbies.compatibility().first().toMap().value("instructions").toString(), "Join through the game menu.");
     account.signOut();
     QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()
             && lobbies.invitations().isEmpty());
+    QVERIFY(lobbies.compatibility().isEmpty() && !lobbies.compatibilityLoaded());
 }
 
 void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()

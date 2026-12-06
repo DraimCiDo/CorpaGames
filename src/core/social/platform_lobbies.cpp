@@ -76,6 +76,7 @@ void PlatformLobbies::accountChanged()
 
 void PlatformLobbies::resetView(const QString& reference, const QString& title)
 {
+    clearCompatibility();
     cancelRequest(m_request);
     m_refreshPending = false;
     m_reference = reference;
@@ -138,6 +139,7 @@ QPointer<QNetworkReply>& PlatformLobbies::pendingRequest(RequestLane lane)
 {
     switch (lane) {
     case RequestLane::Inbox: return m_inboxRequest;
+    case RequestLane::Compatibility: return m_compatibilityRequest;
     case RequestLane::Lease: return m_heartbeatRequest;
     case RequestLane::View: return m_request;
     }
@@ -261,6 +263,7 @@ void PlatformLobbies::refreshSelectedGame()
         });
         return;
     }
+    loadCompatibility(m_gameId);
     if (m_modesLoaded) {
         send("GET", QStringLiteral("/v1/lobbies"), {}, [this](int status, const QJsonObject& result) {
             if (status == 200)
@@ -301,6 +304,7 @@ void PlatformLobbies::showRoom(const QString& id)
     if (busy() || uuid(id).isEmpty())
         return;
     m_roomId = uuid(id);
+    clearCompatibility();
     m_room.clear();
     m_invite.clear();
     m_error.clear();
@@ -313,21 +317,53 @@ void PlatformLobbies::readRoom()
     send("GET", roomPath(m_roomId), {}, [this](int status, const QJsonObject& result) {
         if (status == 200 && result.value("id").toString() == m_roomId) {
             m_room = result.toVariantMap();
+            loadCompatibility(uuid(result.value("gameId").toString()));
         } else {
             if (status == 404) {
                 m_roomId.clear();
                 m_room.clear();
                 m_invite.clear();
+                clearCompatibility();
             }
             reportError(status, result);
         }
     });
 }
 
+void PlatformLobbies::clearCompatibility()
+{
+    cancelRequest(m_compatibilityRequest);
+    m_compatibility.clear();
+    m_compatibilityGame.clear();
+    m_compatibilityLoaded = false;
+    emit compatibilityChanged();
+}
+
+void PlatformLobbies::loadCompatibility(const QString& gameId)
+{
+    if (gameId.isEmpty() || m_owner.isEmpty())
+        return;
+    if (m_compatibilityGame != gameId) {
+        clearCompatibility();
+        m_compatibilityGame = gameId;
+    }
+    if (m_compatibilityLoaded || m_compatibilityRequest)
+        return;
+    send("GET", QStringLiteral("/v1/lobbies/compatibility"), {},
+         [this](int status, const QJsonObject& result) {
+        if (status == 200 && result.value("entries").isArray()) {
+            m_compatibility = result.value("entries").toArray().toVariantList();
+            m_compatibilityLoaded = true;
+            emit compatibilityChanged();
+        }
+    }, gameId, RequestLane::Compatibility);
+}
+
 void PlatformLobbies::backToRooms()
 {
     if (busy())
         return;
+    clearCompatibility();
     m_roomId.clear();
     m_room.clear();
     m_invite.clear();

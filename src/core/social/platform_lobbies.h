@@ -26,6 +26,8 @@ class PlatformLobbies final : public QObject
     Q_PROPERTY(QVariantList invitations READ invitations NOTIFY invitationsChanged)
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
+    Q_PROPERTY(QVariantList compatibility READ compatibility NOTIFY compatibilityChanged)
+    Q_PROPERTY(bool compatibilityLoaded READ compatibilityLoaded NOTIFY compatibilityChanged)
 
 public:
     explicit PlatformLobbies(PlatformAccount* account, QObject* parent = nullptr);
@@ -40,6 +42,8 @@ public:
     QVariantList invitations() const { return m_invitations; }
     QString notice() const { return m_notice; }
     QString error() const { return m_error; }
+    QVariantList compatibility() const { return m_compatibility; }
+    bool compatibilityLoaded() const { return m_compatibilityLoaded; }
 
     Q_INVOKABLE void openPersonal();
     Q_INVOKABLE void openForGame(const QString& sourceId, const QString& entryId, const QString& title);
@@ -65,10 +69,13 @@ signals:
     void showRequested();
     void invitationsChanged();
     void invitationReceived();
+    void compatibilityChanged();
 
 private:
     using Completion = std::function<void(int, const QJsonObject&)>;
-    enum class RequestLane { View, Lease, Inbox };
+    enum class RequestLane { View, Lease, Inbox, Compatibility };
+    void loadCompatibility(const QString& gameId);
+    void clearCompatibility();
 
     void accountChanged();
     void resetView(const QString& reference, const QString& title);
@@ -97,6 +104,9 @@ private:
     QVariantList m_myRooms;
     QVariantMap m_room;
     QVariantList m_invitations;
+    QVariantList m_compatibility;
+    QString m_compatibilityGame;
+    bool m_compatibilityLoaded = false;
     QString m_invite;
     QString m_error;
     QString m_notice;
@@ -112,6 +122,7 @@ private:
     QPointer<QNetworkReply> m_request;
     QPointer<QNetworkReply> m_heartbeatRequest;
     QPointer<QNetworkReply> m_inboxRequest;
+    QPointer<QNetworkReply> m_compatibilityRequest;
     QNetworkAccessManager m_network;
 };
 

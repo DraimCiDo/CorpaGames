@@ -20,6 +20,8 @@ MD.Dialog {
         member => member.profileId === Core.account.profileId)
     readonly property var publicRooms: lobbies.publicRooms.filter(
         lobby => !lobbies.myRooms.some(joined => joined.id === lobby.id))
+    readonly property var compatibleSetups: lobbies.compatibility.filter(
+        entry => !inRoom || entry.mode === room.mode)
     readonly property var invitableFriends: Core.platformFriends.contacts
         .filter(contact => contact.relation === "friend"
             && !(room.members ?? []).some(member => member.profileId === contact.profileId))
@@ -39,6 +41,14 @@ MD.Dialog {
         case "local_coop": return qsTr("Local co-op")
         case "lan": return qsTr("LAN")
         default: return qsTr("Game lobby")
+        }
+    }
+
+    function compatibilityStatus(status) {
+        switch (status) {
+        case "manual": return qsTr("Manual connection verified")
+        case "incompatible": return qsTr("This setup is incompatible")
+        default: return qsTr("Verification pending")
         }
     }
 
@@ -98,6 +108,61 @@ MD.Dialog {
                 visible: root.signedIn && text.length > 0
                 text: root.lobbies.notice
                 wrapMode: Text.WordWrap
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.signedIn && root.lobbies.compatibilityLoaded
+                MD.Label {
+                    text: qsTr("Connection compatibility")
+                    typescale: MD.Token.typescale.title_medium
+                }
+                MD.Label {
+                    visible: root.compatibleSetups.length === 0
+                    Layout.fillWidth: true
+                    text: qsTr("No tested connection setups have been published for this game.")
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    model: root.compatibleSetups
+                    ColumnLayout {
+                        id: setup
+                        required property var modelData
+                        Layout.fillWidth: true
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            text: [root.modeLabel(setup.modelData.mode), setup.modelData.edition,
+                                   setup.modelData.store, setup.modelData.platform,
+                                   setup.modelData.build, setup.modelData.runtime].join(" · ")
+                        }
+                        MD.Label {
+                            text: root.compatibilityStatus(setup.modelData.status)
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: text.length > 0
+                            textFormat: Text.PlainText
+                            text: setup.modelData.instructions ?? ""
+                            wrapMode: Text.WrapAnywhere
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: !!setup.modelData.testedAt
+                            text: qsTr("Tested %1").arg(setup.modelData.testedAt
+                                ? Qt.formatDateTime(new Date(setup.modelData.testedAt), Qt.locale(), Locale.ShortFormat) : "")
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: setup.modelData.evidenceUrl ?? ""
+                            wrapMode: Text.WrapAnywhere
+                        }
+                    }
+                }
             }
 
             ColumnLayout {

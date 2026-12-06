@@ -6993,6 +6993,30 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>Manual connection verified</source>
+        <translation>Ручное подключение проверено</translation>
+    </message>
+    <message>
+        <source>This setup is incompatible</source>
+        <translation>Эта конфигурация несовместима</translation>
+    </message>
+    <message>
+        <source>Verification pending</source>
+        <translation>Ожидает проверки</translation>
+    </message>
+    <message>
+        <source>Connection compatibility</source>
+        <translation>Совместимость подключения</translation>
+    </message>
+    <message>
+        <source>No tested connection setups have been published for this game.</source>
+        <translation>Для этой игры пока нет опубликованных проверок подключения.</translation>
+    </message>
+    <message>
+        <source>Tested %1</source>
+        <translation>Проверено %1</translation>
+    </message>
+    <message>
         <source>Accept</source>
         <translation>Принять</translation>
     </message>
