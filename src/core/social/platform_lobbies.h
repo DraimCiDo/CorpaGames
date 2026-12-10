@@ -43,7 +43,7 @@ public:
     QVariantList invitations() const { return m_invitations; }
     QString notice() const { return m_notice; }
     QString error() const { return m_error; }
-    QVariantList compatibility() const { return m_installationSetups.isEmpty() ? m_compatibility : m_installationSetups; }
+    QVariantList compatibility() const;
     bool compatibilityLoaded() const { return m_compatibilityLoaded; }
 
     bool checkingInstallations() const { return m_checkingInstallations; }

@@ -335,6 +335,17 @@ void PlatformLobbies::readRoom()
     });
 }
 
+QVariantList PlatformLobbies::compatibility() const
+{
+    auto result = m_installationSetups.isEmpty() ? m_compatibility : m_installationSetups;
+    for (qsizetype index = 0; index < result.size(); ++index) {
+        auto record = result.at(index).toMap();
+        record.insert(QStringLiteral("setupIndex"), index);
+        result[index] = record;
+    }
+    return result;
+}
+
 bool PlatformLobbies::setupCompatible(int setupIndex) const
 {
     return setupIndex >= 0 && setupIndex < m_compatibility.size()
@@ -380,12 +391,13 @@ void PlatformLobbies::setInstalledGamesProvider(std::function<QVariantList()> pr
 
 void PlatformLobbies::refreshInstallations()
 {
-    checkInstallations();
+    if (!m_checkingInstallations)
+        checkInstallations();
 }
 
 void PlatformLobbies::launchInstallation(int setupIndex, const QString& installationId)
 {
-    if (busy() || !setupCompatible(setupIndex) || m_checkingInstallations || installationId.isEmpty() || m_owner.isEmpty() || m_room.isEmpty())
+    if (busy() || m_compatibilityRequest || !setupCompatible(setupIndex) || m_checkingInstallations || installationId.isEmpty() || m_owner.isEmpty() || m_room.isEmpty())
         return;
     const auto members = m_room.value("members").toList();
     if (std::none_of(members.begin(), members.end(), [this](const QVariant& member) {
@@ -397,7 +409,35 @@ void PlatformLobbies::launchInstallation(int setupIndex, const QString& installa
     const auto record = m_compatibility.at(setupIndex).toMap();
     if (record.value("status") != QStringLiteral("manual") || record.value("mode") != m_room.value("mode"))
         return;
-    checkInstallations(setupIndex, installationId);
+    m_checkingInstallations = true;
+    emit compatibilityChanged();
+    const auto room = m_roomId;
+    send("GET", QStringLiteral("/v1/lobbies/compatibility"), {},
+         [this, room, record, installationId](int status, const QJsonObject& response) {
+        m_checkingInstallations = false;
+        if (room != m_roomId)
+            return;
+        if (status != 200 || !response.value("entries").isArray()) {
+            emit compatibilityChanged();
+            reportError(status, response);
+            return;
+        }
+        m_compatibility = response.value("entries").toArray().toVariantList();
+        m_installationSetups.clear();
+        for (qsizetype index = 0; index < m_compatibility.size(); ++index) {
+            const auto candidate = m_compatibility.at(index).toMap();
+            bool same = true;
+            for (const auto* key : {"edition", "store", "platform", "build", "runtime", "mode"})
+                same = same && candidate.value(key) == record.value(key);
+            if (same && candidate.value("status") == QStringLiteral("manual") && setupCompatible(index)) {
+                checkInstallations(index, installationId);
+                return;
+            }
+        }
+        m_error = tr("The lobby setup has changed. Check compatibility before launching.");
+        emit compatibilityChanged();
+        emit changed();
+    }, m_compatibilityGame, RequestLane::Compatibility);
 }
 
 void PlatformLobbies::checkInstallations(int setupIndex, const QString& installationId)

@@ -731,6 +731,11 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     QTRY_VERIFY(!lobbies.checkingInstallations() && !lobbies.busy());
     QCOMPARE(steamJoined.size(), 1);
     QVERIFY(!lobbies.error().isEmpty());
+    record.insert("status", "pending");
+    lobbies.launchInstallation(0, "steam-import-730");
+    QTRY_VERIFY(!lobbies.checkingInstallations() && !lobbies.busy());
+    QCOMPARE(lobbies.compatibility().first().toMap().value("status").toString(), "pending");
+    QCOMPARE(steamJoined.size(), 1);
     account.signOut();
     QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()
             && lobbies.invitations().isEmpty());

@@ -623,8 +623,9 @@ game and mode and accepts only a current `manual` record. Selection resets membe
 readiness and removes the previous Steam invitation. The members-only room response
 includes the current selected `setup`; it becomes null if the operator removes or
 revokes its test record. Clients accept the same keys or an explicitly shared,
-non-empty `crossplayGroup` in the same game mode. Installed files are checked again,
-then the room is re-read before dispatch. Steam joins use the normal launch path,
+non-empty `crossplayGroup` in the same game mode. The compatibility registry is fetched again before each launch, so a cached peer
+record cannot bypass revocation. Installed files are checked again, then the room
+is re-read before dispatch. Steam joins use the normal launch path,
 including any configured CorpaGames cloud-save check and the original join target
 after the user resolves a save conflict.
 
