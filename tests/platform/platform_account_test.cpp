@@ -568,6 +568,12 @@ void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
         return rows.first().toMap().value("localInstallations").toList().value(0).toMap().value("status").toString();
     };
     QCOMPARE(status(), "matched");
+    const QString invitation = "steam://joinlobby/730/109775241012345678/76561198012345678";
+    QVERIFY(!arachnel::core::steamLobbyJoinUrl(invitation, "730").isEmpty());
+    QVERIFY(arachnel::core::steamLobbyJoinUrl(invitation, "440").isEmpty());
+    QVERIFY(arachnel::core::steamLobbyJoinUrl(invitation + "\n", "730").isEmpty());
+    QVERIFY(arachnel::core::steamLobbyJoinUrl(invitation + "?run=evil", "730").isEmpty());
+    QVERIFY(arachnel::core::steamLobbyJoinUrl("steam://joinlobby/730/18446744073709551616/1", "730").isEmpty());
     game.insert("gameId", "other");
     QVERIFY(status().isEmpty());
     game.insert("gameId", "");
@@ -594,6 +600,19 @@ void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
     mapping.insert("entryId", "different");
     record.insert("installations", QVariantList{mapping});
     QVERIFY(status().isEmpty());
+    const auto steamRoot = directory.filePath("steamapps/common/Test");
+    QVERIFY(QDir().mkpath(steamRoot));
+    QVERIFY(QFile::copy(file.fileName(), QDir(steamRoot).filePath("game.bin")));
+    QFile manifest(directory.filePath("steamapps/appmanifest_730.acf"));
+    QVERIFY(manifest.open(QIODevice::WriteOnly));
+    manifest.write("\"AppState\" { \"appid\" \"730\" \"buildid\" \"1234\" }");
+    manifest.close();
+    mapping = {{"sourceId", "steam-import"}, {"entryId", "steam-import-730"}, {"version", "1234"},
+               {"file", "game.bin"}, {"sha256", QString::fromLatin1(QCryptographicHash::hash("modified game", QCryptographicHash::Sha256).toHex())}};
+    game = {{"id", "steam-import-730"}, {"sourceId", "steam-import"}, {"installPath", steamRoot}};
+    record.insert("installations", QVariantList{mapping});
+    record.insert("runtime", "steam");
+    QCOMPARE(status(), "matched");
 }
 
 void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog()

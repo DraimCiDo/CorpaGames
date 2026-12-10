@@ -48,6 +48,7 @@ public:
 
     bool checkingInstallations() const { return m_checkingInstallations; }
     void setInstalledGamesProvider(std::function<QVariantList()> provider);
+    Q_INVOKABLE void setSteamInvitation(const QString& invitation);
     Q_INVOKABLE void refreshInstallations();
     Q_INVOKABLE void launchInstallation(int setupIndex, const QString& installationId);
     Q_INVOKABLE void openPersonal();
@@ -76,6 +77,7 @@ signals:
     void invitationReceived();
     void compatibilityChanged();
     void launchRequested(const QString& installationId);
+    void steamJoinRequested(const QUrl& invitation);
 
 private:
     using Completion = std::function<void(int, const QJsonObject&)>;

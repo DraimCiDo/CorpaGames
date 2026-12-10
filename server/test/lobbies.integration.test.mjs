@@ -45,6 +45,7 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
     assert.equal((await request('PATCH', '/v1/me/profile', user, { visibility: 'private' })).statusCode, 200);
   const { rows: [{ id: gameId }] } = await pool.query("INSERT INTO catalog_games (title) VALUES ('Fixture') RETURNING id");
   await pool.query("INSERT INTO catalog_lobby_modes (game_id, mode) VALUES ($1, 'online_coop')", [gameId]);
+  await pool.query("INSERT INTO catalog_game_references (namespace, external_id, game_id) VALUES ('steam', '730', $1)", [gameId]);
   const path = '/v1/lobbies';
   const discovery = `${path}?gameId=${gameId}`;
   const draft = { gameId, mode: 'online_coop', visibility: 'public', capacity: 2 };
@@ -61,6 +62,16 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   assert.deepEqual(opened[1].json(), { id });
   const room = `${path}/${id}`;
   const membership = `${room}/members/me`;
+  const connection = `${room}/connection`;
+  const invitation = 'steam://joinlobby/730/109775241012345678/76561198012345678';
+  assert.equal((await request('PUT', connection, null, { invitation })).statusCode, 401);
+  assert.equal((await request('PUT', connection, bob, { invitation })).statusCode, 404);
+  assert.equal((await request('PUT', connection, owner, { invitation: invitation.replace('/730/', '/440/') })).statusCode, 404);
+  assert.equal((await request('PUT', connection, owner, { invitation: invitation + '?run=evil' })).statusCode, 400);
+  assert.equal((await request('PUT', connection, owner, { invitation })).statusCode, 204);
+  assert.equal((await request('GET', room, owner)).json().steamInvitation, invitation);
+  assert.equal((await request('GET', discovery, bob)).json().lobbies[0].steamInvitation, undefined);
+
   assert.equal((await request('POST', path, owner, { ...draft, capacity: 3 })).statusCode, 409);
   const publicList = await request('GET', discovery, bob);
   assert.equal(publicList.headers['cache-control'], 'no-store');
@@ -75,6 +86,11 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   assert.deepEqual(attempts.map(result => result.statusCode).sort(), [204, 409]);
   const joined = participants[attempts.findIndex(result => result.statusCode === 204)];
   assert.equal((await request('PUT', membership, joined, {})).statusCode, 204);
+  assert.equal((await request('GET', room, joined)).json().steamInvitation, invitation);
+  assert.equal((await request('PUT', connection, joined, { invitation: '' })).statusCode, 404);
+  assert.equal((await request('PUT', connection, owner, { invitation: '' })).statusCode, 204);
+  assert.equal((await request('GET', room, joined)).json().steamInvitation, null);
+
   const messages = `${room}/messages`;
   const send = (user, body, clientId = randomUUID()) => request('POST', messages, user, { clientId, body });
   const outsider = participants.find(user => user !== joined);

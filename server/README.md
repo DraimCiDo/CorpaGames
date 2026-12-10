@@ -598,6 +598,24 @@ selected Proton display name for Windows executables on Linux. A missing mapping
 never counts as verified. This verifies a build against the operator's test record;
 it does not establish that a remote multiplayer server is reachable.
 
+For a tested Steam Lobby invitation flow, set `adapter: "steam_lobby"`, `steamAppId`
+to the real Steam AppID, `store: "steam"` and `runtime: "steam"`. Each installation
+must use `sourceId: "steam-import"` and `entryId: "steam-import-<AppID>"`. Only
+online multiplayer/co-op modes support this adapter. Keep the setup pending until
+a two-device game test establishes the flow; publishing a manual record still
+requires its test date and instructions.
+
+The room owner can `PUT /v1/lobbies/<id>/connection` with
+`{"invitation":"steam://joinlobby/<AppID>/<LobbyID>/<SteamID>"}`. An empty string
+removes it. The API accepts only bounded numeric IDs and requires the AppID to be
+registered as the canonical game's `steam` reference. Only room members receive
+`steamInvitation` in the room response; discovery never contains it. Participants
+cannot replace it. The client also checks the AppID and verified imported build
+before handing the join URI to Steam. Steam handles login, ownership and the actual
+session admission. CorpaGames does not create a Steam Lobby or verify that the
+owner-supplied lobby still exists. Other Steam protocols and arbitrary launch
+commands are not accepted by this endpoint.
+
 After verifying the publisher's supported modes, save a JSON file with canonical game IDs and run `npm run lobbies:import -- modes.json` from the server directory with `DATABASE_URL` configured.
 
 ```json

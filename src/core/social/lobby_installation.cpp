@@ -66,6 +66,22 @@ QString installationStatus(const QVariantMap& record, const QVariantMap& mapping
 
 }
 
+QUrl steamLobbyJoinUrl(const QString& invitation, const QString& expectedAppId)
+{
+    static const QRegularExpression pattern(QStringLiteral(
+        "\\Asteam://joinlobby/([1-9][0-9]{0,9})/([1-9][0-9]{0,19})/([1-9][0-9]{0,19})\\z"));
+    const auto match = pattern.match(invitation);
+    if (!match.hasMatch() || match.captured(1) != expectedAppId)
+        return {};
+    bool appOk = false, lobbyOk = false, ownerOk = false;
+    const auto app = match.captured(1).toUInt(&appOk);
+    const auto lobby = match.captured(2).toULongLong(&lobbyOk);
+    const auto owner = match.captured(3).toULongLong(&ownerOk);
+    if (!appOk || !lobbyOk || !ownerOk || !app || !lobby || !owner)
+        return {};
+    return QUrl(invitation, QUrl::StrictMode);
+}
+
 QVariantList matchLobbyInstallations(const QString& gameId, const QVariantList& records,
                                     const QVariantList& games, const QString& platform)
 {

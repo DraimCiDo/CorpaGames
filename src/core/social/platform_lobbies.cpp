@@ -335,6 +335,21 @@ void PlatformLobbies::readRoom()
     });
 }
 
+void PlatformLobbies::setSteamInvitation(const QString& invitation)
+{
+    if (busy() || m_room.isEmpty() || m_room.value("ownerId").toString() != m_owner)
+        return;
+    send("PUT", roomPath(m_roomId) + QStringLiteral("/connection"),
+         {{"invitation", invitation.trimmed()}}, [this](int status, const QJsonObject&) {
+        if (status == 204) {
+            m_error.clear();
+            readRoom();
+        } else {
+            m_error = tr("Could not share the invitation. Use a Steam lobby link for this game while you own the room.");
+        }
+    });
+}
+
 void PlatformLobbies::setInstalledGamesProvider(std::function<QVariantList()> provider)
 {
     m_installedGames = std::move(provider);
@@ -388,6 +403,18 @@ void PlatformLobbies::checkInstallations(int setupIndex, const QString& installa
         for (const auto& candidate : candidates) {
             const auto map = candidate.toMap();
             if (map.value("id").toString() == installationId && map.value("status") == QStringLiteral("matched")) {
+                const auto record = m_compatibility.at(setupIndex).toMap();
+                if (record.value("adapter") == QStringLiteral("steam_lobby")) {
+                    const auto appId = record.value("steamAppId").toString();
+                    const auto url = steamLobbyJoinUrl(m_room.value("steamInvitation").toString(), appId);
+                    if (url.isEmpty() || installationId != QStringLiteral("steam-import-") + appId) {
+                        m_error = tr("Ask the host to share a Steam lobby invitation for this game.");
+                        emit changed();
+                        return;
+                    }
+                    emit steamJoinRequested(url);
+                    return;
+                }
                 m_notice = tr("Game launch requested. Follow the verified connection instructions in this lobby.");
                 emit changed();
                 emit launchRequested(installationId);

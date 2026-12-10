@@ -6993,6 +6993,26 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>Join through Steam</source>
+        <translation>Подключиться через Steam</translation>
+    </message>
+    <message>
+        <source>For supported Steam games, paste the invitation from the game's Steam lobby.</source>
+        <translation>Для поддерживаемых игр Steam вставьте приглашение из игрового лобби Steam.</translation>
+    </message>
+    <message>
+        <source>Steam lobby invitation</source>
+        <translation>Приглашение в лобби Steam</translation>
+    </message>
+    <message>
+        <source>Share Steam invitation</source>
+        <translation>Поделиться приглашением Steam</translation>
+    </message>
+    <message>
+        <source>Remove Steam invitation</source>
+        <translation>Удалить приглашение Steam</translation>
+    </message>
+    <message>
         <source>Installed build verified</source>
         <translation>Установленная сборка проверена</translation>
     </message>
@@ -7231,6 +7251,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 </context>
 <context>
     <name>arachnel::core::PlatformLobbies</name>
+    <message>
+        <source>Could not share the invitation. Use a Steam lobby link for this game while you own the room.</source>
+        <translation>Не удалось сохранить приглашение. Используйте ссылку лобби Steam для этой игры, будучи владельцем комнаты.</translation>
+    </message>
+    <message>
+        <source>Ask the host to share a Steam lobby invitation for this game.</source>
+        <translation>Попросите владельца поделиться приглашением в лобби Steam этой игры.</translation>
+    </message>
     <message>
         <source>Game launch requested. Follow the verified connection instructions in this lobby.</source>
         <translation>Запуск игры запрошен. Следуйте проверенной инструкции подключения в этом лобби.</translation>

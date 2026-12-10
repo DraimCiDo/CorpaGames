@@ -65,7 +65,7 @@ MD.Dialog {
     }
 
     readonly property string chatRoomId: room.id || ""
-    onChatRoomIdChanged: chatInput.clear()
+    onChatRoomIdChanged: { chatInput.clear(); steamInvitation.clear() }
 
     onInRoomChanged: if (scroll.contentItem) scroll.contentItem.contentY = 0
     onOpened: {
@@ -76,6 +76,7 @@ MD.Dialog {
     onClosed: {
         lobbies.setActive(false)
         invitation.clear()
+        steamInvitation.clear()
     }
 
     Connections {
@@ -190,7 +191,8 @@ MD.Dialog {
                                     visible: root.inRoom && setup.modelData.status === "manual"
                                     enabled: !root.lobbies.checkingInstallations
                                         && installation.modelData.status === "matched"
-                                    text: qsTr("Launch and connect manually")
+                                    text: setup.modelData.adapter === "steam_lobby"
+                                        ? qsTr("Join through Steam") : qsTr("Launch and connect manually")
                                     onClicked: root.lobbies.launchInstallation(setup.modelData.setupIndex,
                                         installation.modelData.id)
                                 }
@@ -340,6 +342,43 @@ MD.Dialog {
                     text: qsTr("%1 · %2/%3 players").arg(root.modeLabel(root.room.mode))
                         .arg(root.room.memberCount ?? (root.room.members ?? []).length).arg(root.room.capacity ?? 0)
                     wrapMode: Text.WordWrap
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.ownsRoom && ["online_coop", "online_multiplayer"].includes(root.room.mode)
+                    MD.Label {
+                        Layout.fillWidth: true
+                        text: qsTr("For supported Steam games, paste the invitation from the game's Steam lobby.")
+                        wrapMode: Text.WordWrap
+                    }
+                    AppTextField {
+                        id: steamInvitation
+                        Layout.fillWidth: true
+                        placeholderText: "steam://joinlobby/…"
+                        Accessible.name: qsTr("Steam lobby invitation")
+                        maximumLength: 120
+                        selectByMouse: true
+                    }
+                    MD.Button {
+                        enabled: !root.lobbies.busy && steamInvitation.text.trim().length > 0
+                        text: qsTr("Share Steam invitation")
+                        onClicked: root.lobbies.setSteamInvitation(steamInvitation.text)
+                    }
+                    MD.Button {
+                        visible: !!root.room.steamInvitation
+                        enabled: !root.lobbies.busy
+                        text: qsTr("Remove Steam invitation")
+                        onClicked: root.lobbies.setSteamInvitation("")
+                    }
+                }
+
+                MD.Label {
+                    Layout.fillWidth: true
+                    visible: !!root.room.steamInvitation
+                    textFormat: Text.PlainText
+                    text: root.room.steamInvitation ?? ""
+                    wrapMode: Text.WrapAnywhere
                 }
 
                 Flow {

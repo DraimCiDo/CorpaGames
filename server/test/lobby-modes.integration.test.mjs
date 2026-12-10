@@ -54,6 +54,13 @@ test('lobby mode imports validate, replace and roll back atomically', {
   assert.equal((await readLobbyCompatibility(pool, gameId)).entries[0].instructions, record.instructions);
   await importLobbyCompatibility(pool, [{ ...record, status: 'incompatible', instructions: 'Offline build.' }]);
   assert.equal((await readLobbyCompatibility(pool, gameId)).entries[0].status, 'incompatible');
+  const steam = { ...record, runtime: 'steam', adapter: 'steam_lobby', steamAppId: '730',
+    installations: [{ ...record.installations[0], sourceId: 'steam-import', entryId: 'steam-import-730' }] };
+  await importLobbyCompatibility(pool, [steam]);
+  assert.equal((await readLobbyCompatibility(pool, gameId)).entries.find(entry => entry.adapter === 'steam_lobby').steamAppId, '730');
+  for (const patch of [{ steamAppId: '4294967296' }, { runtime: 'native' }, { store: 'standalone' },
+    { installations: [] }, { installations: 'invalid' }, { mode: 'lan' }])
+    await assert.rejects(importLobbyCompatibility(pool, [{ ...steam, ...patch }]));
   await importLobbyModes(pool, [{ gameId, modes: ['local_coop'] }]);
   assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries, []);
   assert.deepEqual(await modes(), ['local_coop']);

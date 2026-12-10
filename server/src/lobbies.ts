@@ -1,3 +1,4 @@
+import { steamLobbyInvitation } from './steam-lobby.js';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 
@@ -93,7 +94,7 @@ export async function createLobby(pool: Pool, owner: string, draft: LobbyDraft) 
 
 export async function readLobby(pool: Pool, viewer: string, lobbyId: string) {
   const { rows } = await pool.query(`
-    SELECT ${fields}, lobby.owner_id AS "ownerId", (
+    SELECT ${fields}, lobby.owner_id AS "ownerId", lobby.steam_invitation AS "steamInvitation", (
       SELECT jsonb_agg(jsonb_build_object(
         'profileId', account.profile_id, 'ready', member.ready,
         'displayName', CASE WHEN account.profile_id = $1 OR account.visibility = 'public'
@@ -292,4 +293,16 @@ export async function lobbyMembers(pool: Pool, lobbyId: string) {
   const { rows } = await pool.query<{ profile_id: string }>(
     'SELECT profile_id FROM game_lobby_members WHERE lobby_id = $1', [lobbyId]);
   return rows.map(row => row.profile_id);
+}
+
+export async function setSteamLobbyInvitation(pool: Pool, owner: string, lobbyId: string, invitation: string) {
+  const parsed = invitation ? steamLobbyInvitation(invitation) : null;
+  if (invitation && !parsed) return 'invalid';
+  const { rowCount } = await pool.query(`UPDATE game_lobbies AS lobby SET steam_invitation = $3
+    WHERE lobby.id = $2 AND lobby.owner_id = $1 AND ${active}
+      AND lobby.mode IN ('online_coop', 'online_multiplayer')
+      AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM catalog_game_references
+        WHERE game_id = lobby.game_id AND namespace = 'steam' AND external_id = $4))`,
+  [owner, lobbyId, parsed?.url ?? null, parsed?.appId ?? null]);
+  return rowCount ? 'saved' : 'unavailable';
 }
