@@ -57,7 +57,7 @@
       "CORPA_CLIENT_READY CorpaQA_A",
       "CORPA_BUILD_REQUEST 85,26",
       "CORPA_STATE CorpaQA_A players=2 names=CorpaQA_A,CorpaQA_B tile=copper-wall",
-      "CORPA_STATE CorpaQA_A players=1 names=CorpaQA_A tile=air"
+      "CORPA_STATE CorpaQA_A players=2 names=CorpaQA_A,CorpaQA_B tile=air"
     ],
     "B": [
       "CORPA_CLIENT_READY CorpaQA_B",
