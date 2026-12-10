@@ -7438,5 +7438,13 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
+    <message>
+        <source>Less than a minute</source>
+        <translation>Менее минуты</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 мин</translation>
+    </message>
 </context>
 </TS>

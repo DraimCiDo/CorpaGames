@@ -18,6 +18,8 @@ MD.Dialog {
     onClosed: profiles.closeProfile()
 
     function duration(milliseconds) {
+        if (milliseconds < 60000) return qsTr("Less than a minute")
+        if (milliseconds < 3600000) return qsTr("%1 min").arg(Math.floor(milliseconds / 60000))
         return qsTr("%1 h").arg((Math.max(0, milliseconds) / 3600000).toLocaleString(Qt.locale(), 'f', 1))
     }
 
