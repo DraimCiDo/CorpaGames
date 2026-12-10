@@ -10,7 +10,7 @@
   "mode": "Glacier sandbox; dedicated server; TCP/UDP loopback port 16567",
   "automation": "Isolated client/server QA mod uses normal join, chat and player build queues; game binaries unchanged",
   "scope": "Official native JVM build; not the FreeTP/Igruha distribution, not Windows/Proton, not separate physical devices",
-  "launcherLaunch": "Pending full native launcher build and end-to-end lobby test",
+  "launcherLaunch": "PASS: two native CorpaGames clients signed in, checked installed SHA-256 and launched both real game processes from the shared private lobby",
   "players": {
     "A": {
       "sawTwoPlayers": true,
@@ -31,5 +31,40 @@
         "CORPA_REMOVE_REQUEST 85,26"
       ]
     }
-  }
+  },
+  "launcherRevision": "091402b",
+  "launcherWorkflow": {
+    "apiSeeded": [
+      "disposable accounts",
+      "friendship",
+      "private room",
+      "compatibility registry",
+      "local library entries"
+    ],
+    "nativeUiVerified": [
+      "sign in on both accounts",
+      "owner selects setup",
+      "owner sends friend invitation",
+      "guest receives notification and accepts",
+      "both installation checks complete",
+      "both launch buttons start the real game"
+    ],
+    "gameInput": "QA mod supplies normal in-game join and build queue actions; launcher uses the manual connection adapter",
+    "automaticGameJoinAdapter": false
+  },
+  "launcherProbe": {
+    "A": [
+      "CORPA_CLIENT_READY CorpaQA_A",
+      "CORPA_BUILD_REQUEST 85,26",
+      "CORPA_STATE CorpaQA_A players=2 names=CorpaQA_A,CorpaQA_B tile=copper-wall",
+      "CORPA_STATE CorpaQA_A players=1 names=CorpaQA_A tile=air"
+    ],
+    "B": [
+      "CORPA_CLIENT_READY CorpaQA_B",
+      "CORPA_REMOVE_REQUEST 85,26",
+      "CORPA_STATE CorpaQA_B players=2 names=CorpaQA_B,CorpaQA_A tile=copper-wall",
+      "CORPA_STATE CorpaQA_B players=2 names=CorpaQA_B,CorpaQA_A tile=air"
+    ]
+  },
+  "launcherScreenshot": "mindustry-launcher-cloud-game.png"
 }
