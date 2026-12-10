@@ -26,6 +26,7 @@ set(ARACHNEL_APP_SOURCES
     src/core/jobs/download_completion_outbox.cpp
     src/core/platform/platform_account.cpp
     src/core/platform/platform_account_data.cpp
+    src/core/platform/platform_account_profile.cpp
     src/core/platform/steam_achievement_catalog.cpp
     src/core/platform/local_achievements.cpp
     src/core/platform/cloud_save_profile.cpp

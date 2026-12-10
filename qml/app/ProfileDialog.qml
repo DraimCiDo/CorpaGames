@@ -10,8 +10,20 @@ MD.Dialog {
 
     required property real scrollHeight
     signal openGameRequested(string gameId)
+    signal editRequested()
+    signal viewProfileRequested(string profileId)
+    signal chatRequested(string profileId)
     readonly property var profiles: Core.platformFriends
     readonly property var profile: profiles.profile
+
+    readonly property var style: profile.customization || ({})
+    readonly property var theme: ProfileAppearance.theme(style.theme)
+    readonly property var relationship: profile.relationship || ({relation: "none"})
+
+    Connections {
+        target: root.profiles
+        function onChanged() { if (root.opened && !root.profiles.busy) root.profiles.refreshProfile() }
+    }
 
     title: profile.displayName || qsTr("Profile")
     modal: true
@@ -49,6 +61,114 @@ MD.Dialog {
                 visible: !!root.profile.profileId
                 spacing: MD.Token.spacing.medium
 
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 220
+                    radius: 12
+                    color: root.theme.background
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: root.style.cover || ""
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize.width: 1280; sourceSize.height: 320
+                    }
+                    Rectangle { anchors.fill: parent; color: "#770b111b" }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 24
+                        spacing: 20
+                        Rectangle {
+                            Layout.preferredWidth: 112; Layout.preferredHeight: 112
+                            color: root.theme.background
+                            radius: 12
+                            border.color: root.theme.color
+                            border.width: 3
+                            Image {
+                                anchors.fill: parent; anchors.margins: 4
+                                source: root.style.avatar || ""
+                                fillMode: Image.PreserveAspectCrop
+                                sourceSize.width: 256; sourceSize.height: 256
+                            }
+                            MD.Label {
+                                anchors.centerIn: parent
+                                visible: !root.style.avatar
+                                text: (root.profile.displayName || "?").slice(0, 1)
+                                typescale: MD.Token.typescale.headline_large
+                                color: root.theme.color
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            MD.Label { text: "CORPAGAMES COMMUNITY"; color: root.theme.color }
+                            MD.Label {
+                                Layout.fillWidth: true
+                                text: root.profile.displayName || qsTr("Profile")
+                                textFormat: Text.PlainText
+                                typescale: MD.Token.typescale.headline_small
+                                wrapMode: Text.WordWrap
+                            }
+                            MD.Label {
+                                Layout.fillWidth: true
+                                visible: !!root.profile.memberSince
+                                text: qsTr("Member since %1").arg(Qt.formatDate(new Date(root.profile.memberSince || 0), Qt.locale(), Locale.ShortFormat))
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+                }
+                MD.Label {
+                    Layout.fillWidth: true
+                    visible: !!root.profiles.error || !!root.profiles.notice
+                    text: root.profiles.error || root.profiles.notice
+                    wrapMode: Text.WordWrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+                    MD.Button {
+                        visible: root.relationship.relation === "none" && root.profile.profileId !== Core.account.profileId
+                        text: qsTr("Add friend")
+                        enabled: !root.profiles.busy
+                        onClicked: root.profiles.change(root.profile.profileId, "request", "")
+                    }
+                    MD.Button {
+                        visible: root.relationship.relation === "incoming"
+                        text: qsTr("Accept request")
+                        enabled: !root.profiles.busy
+                        onClicked: root.profiles.change(root.profile.profileId, "accept", root.relationship.relationshipId)
+                    }
+                    MD.Button {
+                        visible: ["outgoing", "friend"].includes(root.relationship.relation)
+                        text: root.relationship.relation === "friend" ? qsTr("Remove friend") : qsTr("Cancel request")
+                        enabled: !root.profiles.busy
+                        onClicked: root.profiles.change(root.profile.profileId, "remove", root.relationship.relationshipId)
+                    }
+                    MD.Button {
+                        visible: root.relationship.relation === "friend"
+                        text: qsTr("Message")
+                        onClicked: root.chatRequested(root.profile.profileId)
+                    }
+                }
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: root.style.summary || qsTr("This player has not written a summary yet.")
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: MD.Token.spacing.small
+                    Repeater {
+                        model: root.style.favoriteGenres || []
+                        MD.Label {
+                            required property string modelData
+                            text: ProfileAppearance.genreName(modelData)
+                            color: root.theme.color
+                            padding: 6
+                        }
+                    }
+                }
                 AppTextField {
                     Layout.fillWidth: true
                     text: root.profile.profileId || ""
@@ -90,6 +210,23 @@ MD.Dialog {
                         text: qsTr("Open on website")
                         mdState.type: MD.Enum.BtText
                         onClicked: Qt.openUrlExternally(root.profiles.profileUrl(root.profile.profileId))
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: !!root.profile.social
+                    MD.Label { text: qsTr("Friends · %1").arg(root.profile.social?.friendCount || 0); typescale: MD.Token.typescale.title_medium }
+                    Flow {
+                        Layout.fillWidth: true
+                        Repeater {
+                            model: root.profile.social?.friends || []
+                            MD.Button {
+                                required property var modelData
+                                text: modelData.displayName || modelData.profileId
+                                mdState.type: MD.Enum.BtText
+                                onClicked: root.viewProfileRequested(modelData.profileId)
+                            }
+                        }
                     }
                 }
                 MD.Label {
@@ -135,6 +272,11 @@ MD.Dialog {
         }
     }
     footer: MD.DialogButtonBox {
+        MD.Button {
+            visible: root.profile.profileId === Core.account.profileId
+            text: qsTr("Edit profile")
+            onClicked: root.editRequested()
+        }
         MD.Button {
             text: qsTr("Refresh")
             enabled: !root.profiles.profileBusy

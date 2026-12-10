@@ -28,6 +28,7 @@ Flickable {
             reportDialog.close()
             chatDialog.close()
             profileDialog.close()
+            profileEditor.close()
         }
     }
 
@@ -299,9 +300,28 @@ Flickable {
 
     ProfileDialog {
         id: profileDialog
-        width: Math.min(620, root.width - 32)
+        width: Math.min(900, root.width - 32)
         scrollHeight: root.height - 32
         onOpenGameRequested: gameId => root.openGame(gameId)
+        onEditRequested: { profileDialog.close(); profileEditor.open() }
+        onViewProfileRequested: profileId => root.friends.openProfile(profileId)
+        onChatRequested: profileId => {
+            root.friends.openChat(profileId)
+            if (root.friends.chat.peer === profileId) {
+                chatDialog.peerName = root.friends.profile.displayName || profileId
+                profileDialog.close()
+                chatDialog.open()
+            } else {
+                root.friends.refresh()
+            }
+        }
+    }
+
+    ProfileEditorDialog {
+        id: profileEditor
+        width: Math.min(700, root.width - 32)
+        scrollHeight: root.height - 32
+        onSaved: root.openProfile(Core.account.profileId)
     }
 
     DirectChatDialog {

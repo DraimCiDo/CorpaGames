@@ -57,6 +57,7 @@ qt_add_executable(platform_account_test
     platform_account_test.cpp
     "${core}/platform/platform_account.cpp"
     "${core}/platform/platform_account_data.cpp"
+    "${core}/platform/platform_account_profile.cpp"
     "${core}/social/platform_friends.cpp"
     "${core}/social/platform_lobbies.cpp"
     "${core}/social/lobby_installation.cpp"

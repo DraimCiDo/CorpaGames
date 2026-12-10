@@ -1,3 +1,4 @@
+import type { Customization } from './profile-options';
 import { isIP } from 'node:net';
 import { cookies, headers } from 'next/headers';
 
@@ -8,7 +9,9 @@ const tokenPattern = /^cg_[A-Za-z0-9_-]{43}$/;
 
 type Profile = { profileId: string; displayName: string | null };
 export type PublicActivity = { online: boolean; game: { id: string; title: string } | null };
-export type PublicProfile = Profile & { playTimeMilliseconds?: number; activity?: PublicActivity;
+export type PublicProfile = Profile & { playTimeMilliseconds?: number; activity?: PublicActivity; memberSince: string; customization?: Customization;
+  social?: { friendCount: number; friends: Profile[] };
+  relationship?: { relation: 'self' | 'friend' | 'incoming' | 'outgoing' | 'none'; relationshipId: string | null };
   games?: { gameId: string; title: string; milliseconds: number; lastPlayedAtMs: number }[] };
 export type AccountProfile = Profile & { visibility: 'public' | 'friends' | 'private' };
 

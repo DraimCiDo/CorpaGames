@@ -16,7 +16,9 @@ test('website and launcher API share an account, profile and visibility', { skip
     assert.ok(action, 'Expected a server-rendered form action');
     const body = new FormData();
     body.set(action, '');
-    for (const [name, value] of Object.entries(values)) body.set(name, value);
+    for (const [name, value] of Object.entries(values)) {
+      for (const item of Array.isArray(value) ? value : [value]) body.append(name, item);
+    }
     return request(path, { method: 'POST', headers: { ...headers, origin }, body });
   }
 
@@ -51,6 +53,17 @@ test('website and launcher API share an account, profile and visibility', { skip
   const invalidNickname = await submit('/account', { displayName: '  ' }, cookie, 'name="displayName"');
   assert.equal(invalidNickname.headers.get('location'), '/account?error=nickname');
 
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVR4nGMwCasAAAHEAQNb/aiKAAAAAElFTkSuQmCC', 'base64');
+  const appearance = await submit('/account', { summary: 'Люблю кооператив и стратегии', theme: 'violet',
+    favoriteGenres: ['rpg', 'strategy'], showFriends: 'on', avatarUpload: new File([png], 'avatar.png', { type: 'image/png' }),
+    coverUpload: new File([png], 'cover.png', { type: 'image/png' }) }, cookie, 'name="summary"');
+  assert.equal(appearance.headers.get('location'), '/account?saved=appearance');
+  const decorated = await (await request(profilePath)).text();
+  assert.ok(decorated.includes('Люблю кооператив и стратегии'));
+  assert.ok(decorated.includes('data:image/webp;base64,'));
+  assert.ok(decorated.includes('theme-violet'));
+  assert.ok(decorated.includes('Стратегии'));
+
   const gameId = process.env.TEST_PLAY_TIME_GAME_ID;
   if (gameId) {
     const startedAtMs = Date.now() - 60_000;
@@ -83,7 +96,8 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.ok(publicPage.includes(renamed));
   assert.ok(!publicPage.includes(email));
   assert.ok(!publicPage.includes(accessToken));
-  assert.ok(!publicPage.includes('Игровое время'));
+  assert.ok(publicPage.includes('Скрыто'));
+  assert.ok(!publicPage.includes('1 мин'));
   assert.ok(!publicPage.includes('Сейчас играет'));
 
   const presence = (currentGame) => request('/v1/me/launcher-presence', {

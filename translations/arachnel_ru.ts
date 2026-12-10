@@ -6625,6 +6625,18 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Enter a nickname of 1–64 characters without control characters.</source>
         <translation>Введите ник длиной 1–64 символа без управляющих знаков.</translation>
     </message>
+    <message>
+        <source>Choose a PNG, JPEG or WebP image up to 2 MiB.</source>
+        <translation>Выберите изображение PNG, JPEG или WebP размером до 2 МиБ.</translation>
+    </message>
+    <message>
+        <source>Too many profile updates. Try again later.</source>
+        <translation>Слишком много обновлений профиля. Повторите попытку позже.</translation>
+    </message>
+    <message>
+        <source>Could not save or load profile appearance. Check the fields and images.</source>
+        <translation>Не удалось сохранить или загрузить оформление профиля. Проверьте поля и изображения.</translation>
+    </message>
 </context>
 <context>
     <name>FriendsPage</name>
@@ -7445,6 +7457,192 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>%1 min</source>
         <translation>%1 мин</translation>
+    </message>
+    <message>
+        <source>Member since %1</source>
+        <translation>В сообществе с %1</translation>
+    </message>
+    <message>
+        <source>Add friend</source>
+        <translation>Добавить друга</translation>
+    </message>
+    <message>
+        <source>Accept request</source>
+        <translation>Принять заявку</translation>
+    </message>
+    <message>
+        <source>Remove friend</source>
+        <translation>Удалить из друзей</translation>
+    </message>
+    <message>
+        <source>Cancel request</source>
+        <translation>Отменить заявку</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Написать</translation>
+    </message>
+    <message>
+        <source>This player has not written a summary yet.</source>
+        <translation>Игрок пока не рассказал о себе.</translation>
+    </message>
+    <message>
+        <source>Friends · %1</source>
+        <translation>Друзья · %1</translation>
+    </message>
+    <message>
+        <source>Edit profile</source>
+        <translation>Редактировать профиль</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileAppearance</name>
+    <message>
+        <source>Action</source>
+        <translation>Экшен</translation>
+    </message>
+    <message>
+        <source>Adventure</source>
+        <translation>Приключения</translation>
+    </message>
+    <message>
+        <source>Role-playing</source>
+        <translation>Ролевые игры</translation>
+    </message>
+    <message>
+        <source>Strategy</source>
+        <translation>Стратегии</translation>
+    </message>
+    <message>
+        <source>Simulation</source>
+        <translation>Симуляторы</translation>
+    </message>
+    <message>
+        <source>Sports</source>
+        <translation>Спорт</translation>
+    </message>
+    <message>
+        <source>Racing</source>
+        <translation>Гонки</translation>
+    </message>
+    <message>
+        <source>Puzzle</source>
+        <translation>Головоломки</translation>
+    </message>
+    <message>
+        <source>Survival</source>
+        <translation>Выживание</translation>
+    </message>
+    <message>
+        <source>Horror</source>
+        <translation>Ужасы</translation>
+    </message>
+    <message>
+        <source>Platformer</source>
+        <translation>Платформеры</translation>
+    </message>
+    <message>
+        <source>Sandbox</source>
+        <translation>Песочницы</translation>
+    </message>
+    <message>
+        <source>Midnight</source>
+        <translation>Полночь</translation>
+    </message>
+    <message>
+        <source>Emerald</source>
+        <translation>Изумруд</translation>
+    </message>
+    <message>
+        <source>Amethyst</source>
+        <translation>Аметист</translation>
+    </message>
+    <message>
+        <source>Sunset</source>
+        <translation>Закат</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileEditorDialog</name>
+    <message>
+        <source>Edit profile</source>
+        <translation>Редактировать профиль</translation>
+    </message>
+    <message>
+        <source>Loading profile…</source>
+        <translation>Загрузка профиля…</translation>
+    </message>
+    <message>
+        <source>Nickname</source>
+        <translation>Ник</translation>
+    </message>
+    <message>
+        <source>Save nickname</source>
+        <translation>Сохранить ник</translation>
+    </message>
+    <message>
+        <source>About me</source>
+        <translation>О себе</translation>
+    </message>
+    <message>
+        <source>%1 / 500 characters</source>
+        <translation>%1 / 500 символов</translation>
+    </message>
+    <message>
+        <source>Profile theme</source>
+        <translation>Тема профиля</translation>
+    </message>
+    <message>
+        <source>Favorite genres · up to six</source>
+        <translation>Любимые жанры · до шести</translation>
+    </message>
+    <message>
+        <source>Avatar</source>
+        <translation>Аватар</translation>
+    </message>
+    <message>
+        <source>Choose avatar</source>
+        <translation>Выбрать аватар</translation>
+    </message>
+    <message>
+        <source>Remove avatar</source>
+        <translation>Удалить аватар</translation>
+    </message>
+    <message>
+        <source>Profile cover</source>
+        <translation>Обложка профиля</translation>
+    </message>
+    <message>
+        <source>Choose cover</source>
+        <translation>Выбрать обложку</translation>
+    </message>
+    <message>
+        <source>Remove cover</source>
+        <translation>Удалить обложку</translation>
+    </message>
+    <message>
+        <source>PNG, JPEG or WebP, up to 2 MiB each. Images are cropped to fit.</source>
+        <translation>PNG, JPEG или WebP, до 2 МиБ каждый. Изображения обрезаются по размеру.</translation>
+    </message>
+    <message>
+        <source>Show friend count and public friend profiles</source>
+        <translation>Показывать число друзей и открытые профили друзей</translation>
+    </message>
+    <message>
+        <source>Appearance and favorite genres follow profile visibility. Time and activity use their separate privacy settings.</source>
+        <translation>Оформление и любимые жанры доступны тем, кто может видеть профиль. Для часов и активности действуют отдельные настройки приватности.</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.webp)</translation>
+    </message>
+    <message>
+        <source>Save profile</source>
+        <translation>Сохранить профиль</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
     </message>
 </context>
 </TS>

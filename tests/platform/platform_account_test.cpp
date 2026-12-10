@@ -90,6 +90,7 @@ class PlatformAccountTest : public QObject
 private slots:
     void registersAndRetriesUnacknowledgedEvents();
     void publishesOnlyTheCurrentPresenceWhileSignedIn();
+    void editsAppearanceAndClearsItOnSignOut();
     void refreshesFriendsAndClearsThemWhenTheAccountChanges();
     void synchronizesDirectMessagesAndRetriesWithTheSameId();
     void exchangesMessagesOnLivePlatform();
@@ -218,6 +219,60 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
     account.signIn("player@example.test", "a-test-password");
     QTRY_VERIFY(account.signedIn());
     QCOMPARE(account.profileId(), profileId);
+}
+
+void PlatformAccountTest::editsAppearanceAndClearsItOnSignOut()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));
+    const auto profileId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const QByteArray token = "cg_" + QByteArray(43, 'p');
+    QJsonObject style{{"summary", ""}, {"theme", "midnight"}, {"favoriteGenres", QJsonArray{}},
+                      {"showFriends", false}, {"avatar", QJsonValue::Null}, {"cover", QJsonValue::Null}};
+    QList<QJsonObject> saves;
+    respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
+        if (line.startsWith("POST /v1/auth/login ")) {
+            return {"200 OK", QJsonDocument(QJsonObject{{"accessToken", QString::fromLatin1(token)}, {"expiresIn", 120},
+                {"profile", QJsonObject{{"profileId", profileId}, {"visibility", "public"}, {"displayName", "Player"}}}}).toJson()};
+        }
+        if (valueOfHeader(header, "authorization") != "Bearer " + token) return {"401 Unauthorized", {}};
+        if (line.startsWith("GET /v1/me/profile-customization ")) return {"200 OK", QJsonDocument(style).toJson()};
+        if (line.startsWith("PUT /v1/me/profile-customization ")) {
+            saves.append(QJsonDocument::fromJson(body).object());
+            style.insert("summary", saves.last().value("summary"));
+            return {"200 OK", QJsonDocument(style).toJson()};
+        }
+        return {"204 No Content", {}};
+    });
+    PlatformAccount account(origin);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    account.loadCustomization();
+    QTRY_COMPARE(account.customization().value("theme").toString(), QStringLiteral("midnight"));
+    QVariantMap draft{{"summary", "New summary"}, {"theme", "midnight"},
+                      {"favoriteGenres", QVariantList{}}, {"showFriends", false}};
+    account.saveCustomization(draft, QUrl(QStringLiteral("https://example.test/avatar.png")), {}, false, false);
+    QVERIFY(!account.customizationError().isEmpty());
+    QVERIFY(saves.isEmpty());
+    QTemporaryDir directory;
+    QFile image(directory.filePath(QStringLiteral("avatar.png")));
+    QVERIFY(image.open(QIODevice::WriteOnly));
+    const auto bytes = QByteArray::fromBase64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVR4nGMwCasAAAHEAQNb/aiKAAAAAElFTkSuQmCC");
+    QCOMPARE(image.write(bytes), bytes.size());
+    image.close();
+    QSignalSpy saved(&account, &PlatformAccount::customizationSaved);
+    account.saveCustomization(draft, QUrl::fromLocalFile(image.fileName()), {}, false, true);
+    QTRY_COMPARE(saved.count(), 1);
+    QCOMPARE(saves.first().value("avatarUpload").toString().toLatin1(), bytes.toBase64());
+    QVERIFY(saves.first().value("coverUpload").isNull());
+    QCOMPARE(account.customization().value("summary").toString(), QStringLiteral("New summary"));
+    QVERIFY(account.customizationError().isEmpty());
+    account.loadCustomization();
+    account.signOut();
+    QTest::qWait(50);
+    QVERIFY(account.customization().isEmpty());
+    QVERIFY(!account.customizationBusy());
 }
 
 void PlatformAccountTest::publishesOnlyTheCurrentPresenceWhileSignedIn()

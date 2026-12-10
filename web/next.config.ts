@@ -1,4 +1,4 @@
 import type { NextConfig } from 'next';
 
-const config: NextConfig = { output: 'standalone', poweredByHeader: false };
+const config: NextConfig = { experimental: { serverActions: { bodySizeLimit: '6mb' } }, output: 'standalone', poweredByHeader: false };
 export default config;

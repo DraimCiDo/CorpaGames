@@ -517,6 +517,12 @@ void PlatformAccount::reset(const QString& failure)
     m_securityRequest.clear();
     if (securityRequest)
         securityRequest->abort();
+    auto customizationRequest = m_customizationRequest;
+    m_customizationRequest.clear();
+    if (customizationRequest) customizationRequest->abort();
+    m_customization.clear();
+    m_customizationError.clear();
+    emit customizationChanged();
     m_emailVerified = false;
     m_securityNotice.clear();
     m_securityError.clear();

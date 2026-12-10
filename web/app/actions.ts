@@ -59,6 +59,44 @@ export async function setVisibility(form: FormData) {
   redirect(response.ok ? '/account?saved=1' : '/account?error=visibility');
 }
 
+export async function saveProfileAppearance(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const upload = async (name: string, remove: string) => {
+    const value = form.get(name);
+    if (form.get(remove) === 'on') return null;
+    if (!(value instanceof File) || value.size === 0) return undefined;
+    if (value.size > 2 * 1024 * 1024) redirect('/account?error=appearance');
+    return Buffer.from(await value.arrayBuffer()).toString('base64');
+  };
+  const favoriteGenres = form.getAll('favoriteGenres').map(String);
+  if (favoriteGenres.length > 6) redirect('/account?error=appearance');
+  const response = await platform('/v1/me/profile-customization', {
+    method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ summary: String(form.get('summary') ?? ''), theme: String(form.get('theme') ?? 'midnight'),
+      favoriteGenres, showFriends: form.get('showFriends') === 'on',
+      avatarUpload: await upload('avatarUpload', 'removeAvatar'), coverUpload: await upload('coverUpload', 'removeCover'),
+    }),
+  });
+  if (response.status === 401) redirect('/login');
+  redirect(response.ok ? '/account?saved=appearance' : '/account?error=appearance');
+}
+
+export async function changeProfileFriend(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const profileId = String(form.get('profileId') ?? '');
+  const action = String(form.get('action') ?? '');
+  const relationshipId = String(form.get('relationshipId') ?? '');
+  if (!profileIdPattern.test(profileId) || !['request', 'accept', 'remove'].includes(action)) redirect('/account');
+  const response = await platform('/v1/me/friends/' + profileId, {
+    method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ action, ...(relationshipId ? { relationshipId } : {}) }),
+  });
+  if (response.status === 401) redirect('/login');
+  redirect('/u/' + profileId + (response.status === 204 ? '' : '?error=friend'));
+}
+
 export async function setDisplayName(form: FormData) {
   const token = await sessionToken();
   if (!token) redirect('/login');

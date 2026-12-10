@@ -7,6 +7,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QVariantList>
+#include <QVariantMap>
 
 namespace arachnel::core {
 
@@ -20,6 +21,9 @@ class CoreController;
 class PlatformAccount final : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QVariantMap customization READ customization NOTIFY customizationChanged)
+    Q_PROPERTY(bool customizationBusy READ customizationBusy NOTIFY customizationChanged)
+    Q_PROPERTY(QString customizationError READ customizationError NOTIFY customizationChanged)
     Q_PROPERTY(bool configured READ configured CONSTANT)
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
     Q_PROPERTY(bool signedIn READ signedIn NOTIFY stateChanged)
@@ -45,6 +49,12 @@ public:
     void setPlayTimeStore(PlayTimeStore* store) { m_playTime = store; }
     void setPresenceGame(const QString& gameId);
 
+    QVariantMap customization() const { return m_customization; }
+    bool customizationBusy() const { return !m_customizationRequest.isNull(); }
+    QString customizationError() const { return m_customizationError; }
+    Q_INVOKABLE void loadCustomization();
+    Q_INVOKABLE void saveCustomization(const QVariantMap& draft, const QUrl& avatar, const QUrl& cover,
+                                      bool removeAvatar, bool removeCover);
     bool configured() const { return m_configured; }
     bool busy() const { return m_busy; }
     bool signedIn() const { return !m_profileId.isEmpty(); }
@@ -85,6 +95,8 @@ public:
 
 signals:
     void stateChanged();
+    void customizationChanged();
+    void customizationSaved();
     void devicesChanged();
     void securityChanged();
     void providersChanged();
@@ -99,6 +111,7 @@ private:
     friend class CoreController;
 
     void authenticate(const QString& route, const QJsonObject& input, bool registration);
+    void observeCustomization(QNetworkReply* reply, bool saving);
     void startSession(const QByteArray& response);
     void updateProfile(const QJsonObject& patch);
     QNetworkRequest apiRequest(const QString& path, bool json = true) const;
@@ -112,6 +125,9 @@ private:
     void emailRequest(EmailOperation operation, const QJsonObject& body = {});
     void requestDevices(const QByteArray& method, const QString& path, const QString& revokeId = {});
 
+    QVariantMap m_customization;
+    QString m_customizationError;
+    QPointer<QNetworkReply> m_customizationRequest;
     QUrl m_apiUrl;
     DownloadCompletionOutbox* m_outbox;
     PlayTimeStore* m_playTime = nullptr;

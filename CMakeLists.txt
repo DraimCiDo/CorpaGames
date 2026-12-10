@@ -171,6 +171,7 @@ file(GLOB_RECURSE ARACHNEL_QML_FILES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml")
 
 set_source_files_properties(
+    qml/app/ProfileAppearance.qml
     qml/theme/Appearance.qml
     qml/theme/AppMotion.qml
     qml/theme/AccentColors.qml

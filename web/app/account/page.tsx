@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { logout, setDisplayName, setVisibility } from '../actions';
 import { publicProfilePath, publicProfileUrl, readAccount } from '../platform';
 import ShareLink from '../share-link';
+import ProfileAppearance from './profile-appearance';
 import AccountPlayTime from './play-time';
 import ActivityVisibility from './activity-visibility';
 import AchievementWallet from './achievement-wallet';
@@ -53,6 +54,7 @@ export default async function AccountPage({ searchParams }: {
     </form>
     {error === 'nickname' && <p className="feedback error" role="alert">Не удалось изменить ник. Введите от 1 до 64 символов без управляющих знаков.</p>}
     {saved === 'nickname' && <p className="feedback" role="status">Ник обновлён. ID и ссылка профиля сохранены.</p>}
+    <ProfileAppearance saved={saved === 'appearance'} failed={error === 'appearance'} />
     <AccountPlayTime />
     <AchievementWallet before={walletBefore} />
     <ActivityVisibility saved={saved === 'activity'} failed={error === 'activity'} />
