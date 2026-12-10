@@ -61,6 +61,24 @@ export async function findFriendProfile(pool: Pool, owner: string, peer: string)
   return rows[0] ?? null;
 }
 
+export async function searchFriendProfiles(pool: Pool, owner: string, name: string) {
+  const prefix = name.replace(/[\\%_]/g, '\\$&') + '%';
+  const { rows } = await pool.query<Contact>(`
+    SELECT profile_id AS "profileId", display_name AS "displayName"
+    FROM accounts
+    WHERE profile_id <> $1 AND visibility = 'public'
+      AND lower(display_name) LIKE lower($2)
+      AND NOT EXISTS (
+        SELECT 1 FROM account_blocks
+        WHERE (blocker_id = $1 AND blocked_id = accounts.profile_id)
+          OR (blocker_id = accounts.profile_id AND blocked_id = $1)
+      )
+    ORDER BY (lower(display_name) = lower($3)) DESC, lower(display_name), profile_id
+    LIMIT 21
+  `, [owner, prefix, name]);
+  return { profiles: rows.slice(0, 20), truncated: rows.length > 20 };
+}
+
 export async function changeFriend(pool: Pool, owner: string, peer: string, action: FriendAction, relationshipId?: string) {
   if (owner === peer) return 'self';
 

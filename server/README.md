@@ -430,6 +430,16 @@ available through the authenticated account endpoint.
 The launcher uses the authenticated `GET /v1/me/friends` list for accepted
 friends, incoming and outgoing requests, and profiles blocked by the owner.
 `GET /v1/me/friends/:profileId` finds a public profile by exact UUID.
+`GET /v1/me/friends/search?q=<nickname>` searches public display names by prefix,
+without case sensitivity. The query is trimmed and NFC-normalized and must contain
+2–64 characters. `%`, `_` and backslash are literal characters. The response is
+`{ profiles: [{ profileId, displayName }], truncated }`, with at most 20 profiles;
+exact names come first, followed by name and stable profile ID order. Names are
+not unique: select the intended profile by its ID before sending a request.
+The owner, private/friends-only profiles and either direction of blocking are
+excluded. Results use `Cache-Control: no-store`; this route allows 30 requests per
+minute per IP. Enter a longer prefix when `truncated` is true. Migration 027 adds
+a partial name index; run the normal `npm run migrate` step during deployment.
 
 `POST /v1/me/friends/:profileId` accepts `request`, `accept`, `remove`,
 `block`, or `unblock` in the `action` field. Acceptance and removal require

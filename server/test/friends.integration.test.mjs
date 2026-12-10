@@ -162,3 +162,77 @@ test('account friend requests are directional, safe to retry and revoked by bloc
   assert.equal((await get(secondSession.json()))[0].relation, 'incoming');
   assert.deepEqual(await get(chris), []);
 });
+
+test('nickname search returns bounded public matches without exposing blocked or private accounts', {
+  skip: !connectionString && 'Set TEST_DATABASE_URL for PostgreSQL integration checks',
+}, async (context) => {
+  const schema = 'test_' + randomUUID().replaceAll('-', '');
+  const admin = new pg.Pool({ connectionString });
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const pool = new pg.Pool({ connectionString, options: '-c search_path=' + schema });
+  const app = await buildApp({
+    checkDatabase: async () => {}, resolveGame: async () => null, resolveGameById: async () => null,
+    nativeAuthPool: pool, accounts: { pool, authenticate: createNativeAuthenticator(pool) },
+  });
+  context.after(async () => {
+    await app.close();
+    await pool.end();
+    await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  });
+  await migrateDatabase(pool);
+  const registration = await app.inject({ method: 'POST', url: '/v1/auth/register', payload: {
+    email: 'search@example.test', password: 'a-test-password', displayName: 'Al Owner',
+  } });
+  assert.equal(registration.statusCode, 201);
+  const { accessToken, profile } = registration.json();
+  const add = async (displayName, visibility = 'public') => {
+    const { rows: [row] } = await pool.query(`INSERT INTO accounts (issuer, subject, display_name, visibility)
+      VALUES ('search-test', $1, $2, $3) RETURNING profile_id AS "profileId", display_name AS "displayName"`,
+    [randomUUID(), displayName, visibility]);
+    return row;
+  };
+  const exact = [await add('Al'), await add('al')];
+  const alpha = await add('Alpha');
+  const percent = await add('Al%One');
+  const underscore = await add('Al_One');
+  const backslash = await add('Al\\One');
+  await add('Al Private', 'private');
+  await add('Al Friends', 'friends');
+  const blockedByMe = await add('Al Blocked');
+  const blockedMe = await add('Al Blocking');
+  await pool.query('INSERT INTO account_blocks (blocker_id, blocked_id) VALUES ($1, $2), ($3, $1)',
+    [profile.profileId, blockedByMe.profileId, blockedMe.profileId]);
+  const search = (name, authenticated = true) => app.inject({ method: 'GET',
+    url: '/v1/me/friends/search?q=' + encodeURIComponent(name),
+    headers: authenticated ? { authorization: `Bearer ${accessToken}` } : {},
+  });
+  assert.equal((await search('Al', false)).statusCode, 401);
+  for (const invalid of ['', 'a', '  ', 'a'.repeat(65), 'Al\nX', 'Al\u202e'])
+    assert.equal((await search(invalid)).statusCode, 400);
+  const found = await search('  AL  ');
+  assert.equal(found.statusCode, 200);
+  assert.equal(found.headers['cache-control'], 'no-store');
+  const { profiles, truncated } = found.json();
+  assert.equal(truncated, false);
+  assert.deepEqual(profiles.slice(0, 2), exact.sort((a, b) => a.profileId.localeCompare(b.profileId)));
+  assert.deepEqual(new Set(profiles.map(({ profileId }) => profileId)),
+    new Set([...exact, alpha, percent, underscore, backslash].map(({ profileId }) => profileId)));
+  assert.deepEqual((await search('Al%')).json().profiles, [percent]);
+  assert.deepEqual((await search('Al_')).json().profiles, [underscore]);
+  assert.deepEqual((await search('Al\\')).json().profiles, [backslash]);
+  assert.deepEqual((await search("Al' OR 1=1 --")).json(), { profiles: [], truncated: false });
+  const cyrillic = await add('Игрок');
+  assert.deepEqual((await search('игР')).json().profiles, [cyrillic]);
+  const accented = await add('Café');
+  assert.deepEqual((await search('Cafe\u0301')).json().profiles, [accented]);
+  await pool.query(`INSERT INTO accounts (issuer, subject, display_name, visibility)
+    SELECT 'many-search-test', n::text, 'Many ' || lpad(n::text, 2, '0'), 'public' FROM generate_series(1, 25) n`);
+  const many = (await search('Many')).json();
+  assert.equal(many.profiles.length, 20);
+  assert.equal(many.truncated, true);
+  assert.equal(many.profiles[0].displayName, 'Many 01');
+  assert.equal(many.profiles[19].displayName, 'Many 20');
+  const limited = await Promise.all(Array.from({ length: 31 }, () => search('Many')));
+  assert.ok(limited.some(({ statusCode }) => statusCode === 429));
+});

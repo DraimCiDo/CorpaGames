@@ -9,7 +9,7 @@ import { deleteNativeAccount, exportAccountData, listAccountProviders, unlinkNat
 import { nativeSessionHash } from './native-auth.js';
 import { readActivityVisibility, refreshLauncherPresence, updateActivityVisibility } from './profile-activity.js';
 import type { ActivityVisibility } from './profile-activity.js';
-import { changeFriend, findFriendProfile, friendActions, listFriends } from './friends.js';
+import { changeFriend, findFriendProfile, friendActions, listFriends, searchFriendProfiles } from './friends.js';
 import { compareLocalProgress, publishLocalProgress, unpublishLocalProgress } from './local-achievements.js';
 import { readAchievementWallet } from './achievement-wallet.js';
 import { registerCloudSaves } from './cloud-save-routes.js';
@@ -327,6 +327,31 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
   }, (request, reply) => ownProfile(request, reply, async (identity) => {
     const owner = await readAccount(pool, identity);
     return owner && listFriends(pool, owner.profileId);
+  }));
+
+  app.get<{ Querystring: { q: string } }>('/v1/me/friends/search', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+    schema: {
+      security: ownProfileResponse.security,
+      querystring: {
+        type: 'object', required: ['q'], additionalProperties: false,
+        properties: { q: { type: 'string', minLength: 2, maxLength: 64 } },
+      },
+      response: { 200: {
+        type: 'object', required: ['profiles', 'truncated'], properties: {
+          profiles: { type: 'array', maxItems: 20, items: {
+            type: 'object', required: ['profileId', 'displayName'], properties: publicProfileFields,
+          } },
+          truncated: { type: 'boolean' },
+        },
+      } },
+    },
+  }, (request, reply) => ownProfile(request, reply, async (identity) => {
+    const name = request.query.q.normalize('NFC').trim();
+    if ([...name].length < 2 || [...name].length > 64 || /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(name))
+      return reply.code(400).send({ status: 'invalid_search' });
+    const owner = await readAccount(pool, identity);
+    return owner && searchFriendProfiles(pool, owner.profileId, name);
   }));
 
   app.get<{ Params: { profileId: string } }>('/v1/me/friends/:profileId', {
