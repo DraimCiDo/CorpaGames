@@ -1,6 +1,11 @@
 #include "platform_lobbies.h"
 
 #include "catalog_reference_path.h"
+#include "lobby_installation.h"
+
+#include <QtConcurrent>
+#include <QFutureWatcher>
+#include <QSysInfo>
 #include "platform_account.h"
 
 #include <QJsonArray>
@@ -330,9 +335,88 @@ void PlatformLobbies::readRoom()
     });
 }
 
+void PlatformLobbies::setInstalledGamesProvider(std::function<QVariantList()> provider)
+{
+    m_installedGames = std::move(provider);
+    refreshInstallations();
+}
+
+void PlatformLobbies::refreshInstallations()
+{
+    checkInstallations();
+}
+
+void PlatformLobbies::launchInstallation(int setupIndex, const QString& installationId)
+{
+    if (m_checkingInstallations || installationId.isEmpty() || m_owner.isEmpty() || m_room.isEmpty())
+        return;
+    const auto members = m_room.value("members").toList();
+    if (std::none_of(members.begin(), members.end(), [this](const QVariant& member) {
+        return member.toMap().value("profileId").toString() == m_owner;
+    }))
+        return;
+    if (setupIndex < 0 || setupIndex >= m_compatibility.size())
+        return;
+    const auto record = m_compatibility.at(setupIndex).toMap();
+    if (record.value("status") != QStringLiteral("manual") || record.value("mode") != m_room.value("mode"))
+        return;
+    checkInstallations(setupIndex, installationId);
+}
+
+void PlatformLobbies::checkInstallations(int setupIndex, const QString& installationId)
+{
+    if (!m_installedGames || !m_compatibilityLoaded)
+        return;
+    const auto revision = ++m_matchRevision;
+    const auto room = m_roomId;
+    const auto owner = m_owner;
+    m_checkingInstallations = true;
+    emit compatibilityChanged();
+    auto* watcher = new QFutureWatcher<QVariantList>(this);
+    connect(watcher, &QFutureWatcher<QVariantList>::finished, this,
+            [this, watcher, revision, room, owner, setupIndex, installationId]() {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        if (revision != m_matchRevision)
+            return;
+        m_checkingInstallations = false;
+        m_installationSetups = result;
+        emit compatibilityChanged();
+        if (setupIndex < 0 || setupIndex >= result.size() || owner != m_owner || room != m_roomId)
+            return;
+        const auto candidates = result.at(setupIndex).toMap().value("localInstallations").toList();
+        for (const auto& candidate : candidates) {
+            const auto map = candidate.toMap();
+            if (map.value("id").toString() == installationId && map.value("status") == QStringLiteral("matched")) {
+                m_notice = tr("Game launch requested. Follow the verified connection instructions in this lobby.");
+                emit changed();
+                emit launchRequested(installationId);
+                return;
+            }
+        }
+        m_error = tr("The installed game does not match the verified setup. Refresh compatibility and check the build.");
+        emit changed();
+    });
+#if defined(Q_OS_WIN)
+    const auto platform = QStringLiteral("windows");
+#else
+    const auto platform = QSysInfo::productType() == QLatin1String("steamos")
+        ? QStringLiteral("steamdeck") : QStringLiteral("linux");
+#endif
+    const auto gameId = m_compatibilityGame;
+    const auto records = m_compatibility;
+    const auto games = m_installedGames();
+    watcher->setFuture(QtConcurrent::run([gameId, records, games, platform]() {
+        return matchLobbyInstallations(gameId, records, games, platform);
+    }));
+}
+
 void PlatformLobbies::clearCompatibility()
 {
     cancelRequest(m_compatibilityRequest);
+    ++m_matchRevision;
+    m_checkingInstallations = false;
+    m_installationSetups.clear();
     m_compatibility.clear();
     m_compatibilityGame.clear();
     m_compatibilityLoaded = false;
@@ -354,6 +438,7 @@ void PlatformLobbies::loadCompatibility(const QString& gameId)
         if (status == 200 && result.value("entries").isArray()) {
             m_compatibility = result.value("entries").toArray().toVariantList();
             m_compatibilityLoaded = true;
+            refreshInstallations();
             emit compatibilityChanged();
         }
     }, gameId, RequestLane::Compatibility);

@@ -654,6 +654,20 @@ void CoreController::initializeServices()
         [this]() { return m_platformAccount->m_accessToken; });
     m_platformFriends = new PlatformFriends(m_platformAccount, this);
     m_platformLobbies = new PlatformLobbies(m_platformAccount, this);
+    m_platformLobbies->setInstalledGamesProvider([this]() {
+        QVariantList games;
+        for (const auto& game : m_libraryStore.games()) {
+            games.append(QVariantMap{{"id", game.id}, {"gameId", game.platformGameId},
+                {"sourceId", game.sourceId}, {"title", game.title}, {"version", game.version},
+                {"installPath", game.installPath}, {"protonRuntime", m_protonManager->activeVersionName(
+                    m_settings.resolvedProtonId(game.protonId, *m_protonManager))}});
+        }
+        return games;
+    });
+    connect(&m_libraryStore, &LibraryStore::gamesChanged,
+            m_platformLobbies, &PlatformLobbies::refreshInstallations);
+    connect(m_platformLobbies, &PlatformLobbies::launchRequested, this,
+            [this](const QString& id) { launchGame(id); });
     connect(m_platformFriends, &PlatformFriends::lobbiesChanged,
             m_platformLobbies, &PlatformLobbies::refresh);
     connect(m_platformFriends, &PlatformFriends::lobbyInvitationsChanged,

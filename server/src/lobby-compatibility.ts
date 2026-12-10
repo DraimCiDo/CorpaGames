@@ -5,16 +5,26 @@ type Entry = {
   gameId: string; mode: string; edition: string; store: string; platform: string; build: string;
   runtime: string; status: string; instructions: string; evidenceUrl: string;
   testedAt?: string; crossplayGroup?: string;
+  installations?: { sourceId: string; entryId: string; version: string; file: string; sha256: string }[];
 };
 
 const text = (value: unknown, max: number, empty = false): value is string =>
   typeof value === 'string' && value === value.trim() && (empty || value.length > 0)
   && value.length <= max && !/[\x00-\x1f\x7f]/.test(value);
 
+function validInstallations(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length <= 20 && value.every(item =>
+    item && typeof item === 'object' && text(item.sourceId, 100) && text(item.entryId, 1000)
+    && text(item.version, 100) && text(item.file, 1000)
+    && !item.file.includes('\\') && !item.file.includes(':') && !item.file.startsWith('/')
+    && item.file.split('/').every((part: string) => part.length > 0 && part !== '.' && part !== '..')
+    && typeof item.sha256 === 'string' && /^[a-f0-9]{64}$/.test(item.sha256)));
+}
+
 function validEntry(value: unknown): value is Entry {
   if (!value || typeof value !== 'object') return false;
   const entry = value as Entry;
-  if (!text(entry.gameId, 36) || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entry.gameId)
+  if (!validInstallations(entry.installations) || !text(entry.gameId, 36) || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entry.gameId)
     || !lobbyModes.includes(entry.mode as typeof lobbyModes[number])
     || !text(entry.edition, 100) || !text(entry.build, 100) || !text(entry.runtime, 100)
     || !['steam', 'epic', 'xbox', 'standalone'].includes(entry.store)
@@ -48,13 +58,13 @@ export async function importLobbyCompatibility(pool: Pool, input: unknown) {
     }
     for (const entry of entries) {
       await client.query(`INSERT INTO catalog_lobby_compatibility
-        (game_id, mode, edition, store, platform, build, runtime, status, instructions, evidence_url, tested_at, crossplay_group)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        (game_id, mode, edition, store, platform, build, runtime, status, instructions, evidence_url, tested_at, crossplay_group, installations)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         ON CONFLICT (game_id, mode, edition, store, platform, build, runtime) DO UPDATE SET
           status = EXCLUDED.status, instructions = EXCLUDED.instructions, evidence_url = EXCLUDED.evidence_url,
-          tested_at = EXCLUDED.tested_at, crossplay_group = EXCLUDED.crossplay_group`,
+          tested_at = EXCLUDED.tested_at, crossplay_group = EXCLUDED.crossplay_group, installations = EXCLUDED.installations`,
       [entry.gameId, entry.mode, entry.edition, entry.store, entry.platform, entry.build, entry.runtime,
-        entry.status, entry.instructions, entry.evidenceUrl, entry.testedAt ?? null, entry.crossplayGroup ?? '']);
+        entry.status, entry.instructions, entry.evidenceUrl, entry.testedAt ?? null, entry.crossplayGroup ?? '', JSON.stringify(entry.installations ?? [])]);
     }
     await client.query('COMMIT');
   } catch (error) {
@@ -65,7 +75,7 @@ export async function importLobbyCompatibility(pool: Pool, input: unknown) {
 
 export async function readLobbyCompatibility(pool: Pool, gameId: string) {
   const { rows } = await pool.query(`SELECT mode, edition, store, platform, build, runtime, status, instructions,
-    evidence_url AS "evidenceUrl", tested_at AS "testedAt", crossplay_group AS "crossplayGroup"
+    evidence_url AS "evidenceUrl", tested_at AS "testedAt", crossplay_group AS "crossplayGroup", installations
     FROM catalog_lobby_compatibility JOIN catalog_games ON id = game_id
     WHERE game_id = $1 AND merged_into IS NULL
     ORDER BY mode, edition, store, platform, build, runtime LIMIT 200`, [gameId]);

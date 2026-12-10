@@ -577,6 +577,27 @@ The compatibility registry is available to signed-in clients at `GET /v1/lobbies
 
 Replace the example with the publisher's reference and actual installation details. Platforms are `windows`, `linux` and `steamdeck`. Stores are `steam`, `epic`, `xbox` and `standalone`. Status is `pending`, `manual` or `incompatible`. A `manual` record requires instructions and a past UTC `testedAt` timestamp. Optional `crossplayGroup` identifies editions whose crossplay was checked together. The registry describes a tested setup and does not execute launch commands.
 
+A record may include up to 20 `installations`, each containing `sourceId`, `entryId`,
+`version`, `file` and lowercase `sha256`. These identify a tested source offer and a
+file relative to its installation root. Absolute paths, traversal and Windows drive
+paths are rejected. Publish the exact installed version; imported Steam games use
+the `buildid` in their current app manifest. For example:
+
+```json
+"installations": [
+  { "sourceId": "igruha", "entryId": "source-entry-id", "version": "1.0",
+    "file": "bin/game.exe", "sha256": "replace-with-64-lowercase-hex-digits" }
+]
+```
+
+The launcher checks the installed source, version, OS, runtime and SHA-256 on a worker.
+It repeats this check before launching a `manual` setup from an active lobby. The
+normal launch workflow retains cloud-save checks and runtime preparation. Use
+`native` for native executables, `steam` for imported Steam games, or the exact
+selected Proton display name for Windows executables on Linux. A missing mapping
+never counts as verified. This verifies a build against the operator's test record;
+it does not establish that a remote multiplayer server is reachable.
+
 After verifying the publisher's supported modes, save a JSON file with canonical game IDs and run `npm run lobbies:import -- modes.json` from the server directory with `DATABASE_URL` configured.
 
 ```json

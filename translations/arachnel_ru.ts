@@ -6993,6 +6993,46 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>Installed build verified</source>
+        <translation>Установленная сборка проверена</translation>
+    </message>
+    <message>
+        <source>Installed version differs</source>
+        <translation>Установленная версия отличается</translation>
+    </message>
+    <message>
+        <source>Selected runtime differs</source>
+        <translation>Выбранный рантайм отличается</translation>
+    </message>
+    <message>
+        <source>Different operating system</source>
+        <translation>Другая операционная система</translation>
+    </message>
+    <message>
+        <source>Required game file is missing</source>
+        <translation>Нужный файл игры отсутствует</translation>
+    </message>
+    <message>
+        <source>Game files differ from the tested build</source>
+        <translation>Файлы игры отличаются от проверенной сборки</translation>
+    </message>
+    <message>
+        <source>This installation has not been verified</source>
+        <translation>Эта установка не проверена</translation>
+    </message>
+    <message>
+        <source>Launch and connect manually</source>
+        <translation>Запустить и подключиться вручную</translation>
+    </message>
+    <message>
+        <source>Checking installed files…</source>
+        <translation>Проверка установленных файлов…</translation>
+    </message>
+    <message>
+        <source>Check installed builds</source>
+        <translation>Проверить установленные сборки</translation>
+    </message>
+    <message>
         <source>Manual connection verified</source>
         <translation>Ручное подключение проверено</translation>
     </message>
@@ -7191,6 +7231,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 </context>
 <context>
     <name>arachnel::core::PlatformLobbies</name>
+    <message>
+        <source>Game launch requested. Follow the verified connection instructions in this lobby.</source>
+        <translation>Запуск игры запрошен. Следуйте проверенной инструкции подключения в этом лобби.</translation>
+    </message>
+    <message>
+        <source>The installed game does not match the verified setup. Refresh compatibility and check the build.</source>
+        <translation>Установленная игра не соответствует проверенной конфигурации. Обновите совместимость и проверьте сборку.</translation>
+    </message>
     <message>
         <source>Lobby invitation sent.</source>
         <translation>Приглашение в лобби отправлено.</translation>

@@ -3,6 +3,9 @@
 #include "platform_account.h"
 #include "platform_friends.h"
 #include "platform_lobbies.h"
+#include "lobby_installation.h"
+#include <QCryptographicHash>
+#include <QDir>
 #include "platform_chat.h"
 #include "play_time_store.h"
 
@@ -13,6 +16,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QSignalSpy>
+#include <QSysInfo>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -86,6 +90,7 @@ private slots:
     void refreshesFriendsAndClearsThemWhenTheAccountChanges();
     void synchronizesDirectMessagesAndRetriesWithTheSameId();
     void exchangesMessagesOnLivePlatform();
+    void matchesOnlyVerifiedLobbyInstallations();
     void clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog();
     void sharesAndRecoversLobbyOnLivePlatform();
     void managesDevicesOnLivePlatform();
@@ -544,6 +549,53 @@ void PlatformAccountTest::exchangesMessagesOnLivePlatform()
     QVERIFY(aliceFriends.transferCode().isEmpty());
 }
 
+void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile file(directory.filePath("game.bin"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("verified game");
+    file.close();
+    const auto hash = QString::fromLatin1(QCryptographicHash::hash("verified game", QCryptographicHash::Sha256).toHex());
+    QVariantMap mapping{{"sourceId", "fixture"}, {"entryId", "game"}, {"version", "1.0"},
+                        {"file", "game.bin"}, {"sha256", hash}};
+    QVariantMap record{{"platform", "linux"}, {"runtime", "native"}, {"installations", QVariantList{mapping}}};
+    QVariantMap game{{"id", "game"}, {"gameId", "canonical"}, {"sourceId", "fixture"},
+                     {"version", "1.0"}, {"installPath", directory.path()}};
+    auto status = [&]() {
+        const auto rows = arachnel::core::matchLobbyInstallations("canonical", {record}, {game}, "linux");
+        return rows.first().toMap().value("localInstallations").toList().value(0).toMap().value("status").toString();
+    };
+    QCOMPARE(status(), "matched");
+    game.insert("gameId", "other");
+    QVERIFY(status().isEmpty());
+    game.insert("gameId", "");
+    QCOMPARE(status(), "matched");
+    game.insert("version", "2.0");
+    QCOMPARE(status(), "version");
+    game.insert("version", "1.0");
+    record.insert("runtime", "Proton 9");
+    QCOMPARE(status(), "runtime");
+    record.insert("runtime", "native");
+    record.insert("platform", "windows");
+    QCOMPARE(status(), "platform");
+    record.insert("platform", "linux");
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("modified game");
+    file.close();
+    QCOMPARE(status(), "fingerprint");
+    mapping.insert("file", "../escape");
+    record.insert("installations", QVariantList{mapping});
+    QCOMPARE(status(), "fingerprint");
+    mapping.insert("file", "missing.bin");
+    record.insert("installations", QVariantList{mapping});
+    QCOMPARE(status(), "missing");
+    mapping.insert("entryId", "different");
+    record.insert("installations", QVariantList{mapping});
+    QVERIFY(status().isEmpty());
+}
+
 void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog()
 {
     QTcpServer server;
@@ -552,6 +604,21 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     const QByteArray id = "2b368c00-5153-4f71-8a21-c8a59029ca30";
     const QByteArray owner = "a4e56fd2-3f12-49c5-b26e-a4d65099ce40";
     const QByteArray token = "cg_" + QByteArray(43, 'x');
+    QTemporaryDir directory;
+    QFile gameFile(directory.filePath("game.bin"));
+    QVERIFY(gameFile.open(QIODevice::WriteOnly));
+    gameFile.write("game");
+    gameFile.close();
+    const auto hash = QString::fromLatin1(QCryptographicHash::hash("game", QCryptographicHash::Sha256).toHex());
+#if defined(Q_OS_WIN)
+    const QString platform = "windows";
+#else
+    const QString platform = QSysInfo::productType() == "steamos" ? "steamdeck" : "linux";
+#endif
+    const QVariantMap mapping{{"sourceId", "fixture"}, {"entryId", "installed"}, {"version", "1.0"},
+                              {"file", "game.bin"}, {"sha256", hash}};
+    const QVariantMap record{{"status", "manual"}, {"instructions", "Join through the game menu."},
+        {"mode", "online_coop"}, {"platform", platform}, {"runtime", "native"}, {"installations", QVariantList{mapping}}};
     bool authenticated = false;
     int renewed = 0;
     respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray&) -> Response {
@@ -566,9 +633,11 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
         if (line.startsWith("GET /v1/me/lobby-invitations "))
             return {"200 OK", "{\"invitations\":[{\"id\":\"1f607fc0-ac02-4ee3-a81f-50bb5b922a74\"}]}"};
         if (line.startsWith("GET /v1/lobbies/" + id + " "))
-            return {"200 OK", "{\"id\":\"" + id + "\",\"gameId\":\"" + id + "\"}"};
+            return {"200 OK", QJsonDocument(QJsonObject{{"id", QString::fromLatin1(id)},
+                {"gameId", QString::fromLatin1(id)}, {"mode", "online_coop"},
+                {"members", QJsonArray{QJsonObject{{"profileId", QString::fromLatin1(owner)}}}}}).toJson()};
         if (line.startsWith("GET /v1/lobbies/compatibility?gameId=" + id + " "))
-            return {"200 OK", "{\"entries\":[{\"status\":\"manual\",\"instructions\":\"Join through the game menu.\"}]}"};
+            return {"200 OK", QJsonDocument(QJsonObject{{"entries", QJsonArray{QJsonObject::fromVariantMap(record)}}}).toJson()};
         if (line.startsWith("PUT /v1/lobbies/" + id + "/heartbeat ")) {
             ++renewed;
             return {"200 OK", "{\"expiresAt\":\"2026-01-02T03:04:05Z\"}"};
@@ -578,6 +647,11 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
 
     PlatformAccount account(origin);
     PlatformLobbies lobbies(&account);
+    lobbies.setInstalledGamesProvider([&]() {
+        return QVariantList{QVariantMap{{"id", "installed"}, {"gameId", QString::fromLatin1(id)},
+            {"sourceId", "fixture"}, {"version", "1.0"}, {"installPath", directory.path()}}};
+    });
+    QSignalSpy launched(&lobbies, &PlatformLobbies::launchRequested);
     account.signIn("host@example.test", "a-test-password");
     QTRY_COMPARE(renewed, 1);
     QTRY_COMPARE(lobbies.invitations().size(), 1);
@@ -587,6 +661,17 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     lobbies.showRoom(QString::fromLatin1(id));
     QTRY_VERIFY(lobbies.compatibilityLoaded());
     QCOMPARE(lobbies.compatibility().first().toMap().value("instructions").toString(), "Join through the game menu.");
+    QTRY_VERIFY(!lobbies.checkingInstallations());
+    lobbies.launchInstallation(0, "installed");
+    QTRY_COMPARE(launched.size(), 1);
+    QCOMPARE(launched.first().first().toString(), "installed");
+    QVERIFY(gameFile.open(QIODevice::WriteOnly));
+    gameFile.write("changed");
+    gameFile.close();
+    lobbies.launchInstallation(0, "installed");
+    QTRY_VERIFY(!lobbies.checkingInstallations());
+    QCOMPARE(launched.size(), 1);
+    QVERIFY(!lobbies.error().isEmpty());
     account.signOut();
     QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()
             && lobbies.invitations().isEmpty());

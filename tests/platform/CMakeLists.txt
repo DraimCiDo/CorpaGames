@@ -59,13 +59,14 @@ qt_add_executable(platform_account_test
     "${core}/platform/platform_account_data.cpp"
     "${core}/social/platform_friends.cpp"
     "${core}/social/platform_lobbies.cpp"
+    "${core}/social/lobby_installation.cpp"
     "${core}/social/platform_chat.cpp"
     "${core}/library/play_time_store.cpp"
     "${core}/jobs/download_completion_outbox.cpp"
 )
 target_compile_features(platform_account_test PRIVATE cxx_std_20)
 target_include_directories(platform_account_test PRIVATE "${core}/jobs" "${core}/platform" "${core}/library" "${core}/launch" "${core}/social")
-target_link_libraries(platform_account_test PRIVATE Qt6::Core Qt6::Network Qt6::Sql Qt6::Test Qt6::WebSockets)
+target_link_libraries(platform_account_test PRIVATE Qt6::Core Qt6::Network Qt6::Sql Qt6::Test Qt6::WebSockets Qt6::Concurrent)
 add_test(NAME platform_account COMMAND platform_account_test)
 
 qt_add_executable(play_time_test

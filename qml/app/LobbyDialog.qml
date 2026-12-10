@@ -52,6 +52,18 @@ MD.Dialog {
         }
     }
 
+    function installationStatus(status) {
+        switch (status) {
+        case "matched": return qsTr("Installed build verified")
+        case "version": return qsTr("Installed version differs")
+        case "runtime": return qsTr("Selected runtime differs")
+        case "platform": return qsTr("Different operating system")
+        case "missing": return qsTr("Required game file is missing")
+        case "fingerprint": return qsTr("Game files differ from the tested build")
+        default: return qsTr("This installation has not been verified")
+        }
+    }
+
     readonly property string chatRoomId: room.id || ""
     onChatRoomIdChanged: chatInput.clear()
 
@@ -161,7 +173,36 @@ MD.Dialog {
                             text: setup.modelData.evidenceUrl ?? ""
                             wrapMode: Text.WrapAnywhere
                         }
+                        Repeater {
+                            model: setup.modelData.localInstallations ?? []
+                            ColumnLayout {
+                                id: installation
+                                required property var modelData
+                                Layout.fillWidth: true
+                                MD.Label {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    text: installation.modelData.title + " · "
+                                        + root.installationStatus(installation.modelData.status)
+                                    wrapMode: Text.WordWrap
+                                }
+                                MD.Button {
+                                    visible: root.inRoom && setup.modelData.status === "manual"
+                                    enabled: !root.lobbies.checkingInstallations
+                                        && installation.modelData.status === "matched"
+                                    text: qsTr("Launch and connect manually")
+                                    onClicked: root.lobbies.launchInstallation(setup.modelData.setupIndex,
+                                        installation.modelData.id)
+                                }
+                            }
+                        }
                     }
+                }
+                MD.Button {
+                    enabled: !root.lobbies.checkingInstallations
+                    text: root.lobbies.checkingInstallations ? qsTr("Checking installed files…")
+                          : qsTr("Check installed builds")
+                    onClicked: root.lobbies.refreshInstallations()
                 }
             }
 

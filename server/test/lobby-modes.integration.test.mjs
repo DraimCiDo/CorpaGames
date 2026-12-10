@@ -36,10 +36,15 @@ test('lobby mode imports validate, replace and roll back atomically', {
   assert.deepEqual(await modes(), ['lan', 'online_coop']);
   const record = { gameId, mode: 'online_coop', edition: 'Standard', store: 'steam', platform: 'linux',
     build: '1.0', runtime: 'Proton 9', status: 'manual', instructions: 'Use the game invitation menu.',
-    evidenceUrl: 'https://example.test/publisher/multiplayer', testedAt: '2026-01-01T00:00:00Z' };
+    evidenceUrl: 'https://example.test/publisher/multiplayer', testedAt: '2026-01-01T00:00:00Z',
+    installations: [{ sourceId: 'fixture', entryId: 'game', version: '1.0', file: 'bin/game.exe', sha256: 'a'.repeat(64) }] };
   await importLobbyCompatibility(pool, [record]);
   await importLobbyCompatibility(pool, [record]);
   assert.equal((await readLobbyCompatibility(pool, gameId)).entries.length, 1);
+  assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries[0].installations, record.installations);
+  for (const patch of [{ file: '../escape' }, { file: '/absolute' }, { file: 'C:/game.exe' },
+    { file: 'bin\\game.exe' }, { sha256: 'invalid' }, { version: '' }])
+    await assert.rejects(importLobbyCompatibility(pool, [{ ...record, installations: [{ ...record.installations[0], ...patch }] }]));
   for (const patch of [{ status: 'automatic' }, { evidenceUrl: 'http://example.test' }, { instructions: '' },
     { testedAt: undefined }, { platform: 'unknown' }])
     await assert.rejects(importLobbyCompatibility(pool, [{ ...record, ...patch }]));

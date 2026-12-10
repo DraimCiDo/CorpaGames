@@ -28,6 +28,7 @@ class PlatformLobbies final : public QObject
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(QVariantList compatibility READ compatibility NOTIFY compatibilityChanged)
     Q_PROPERTY(bool compatibilityLoaded READ compatibilityLoaded NOTIFY compatibilityChanged)
+    Q_PROPERTY(bool checkingInstallations READ checkingInstallations NOTIFY compatibilityChanged)
 
 public:
     explicit PlatformLobbies(PlatformAccount* account, QObject* parent = nullptr);
@@ -42,9 +43,13 @@ public:
     QVariantList invitations() const { return m_invitations; }
     QString notice() const { return m_notice; }
     QString error() const { return m_error; }
-    QVariantList compatibility() const { return m_compatibility; }
+    QVariantList compatibility() const { return m_installationSetups.isEmpty() ? m_compatibility : m_installationSetups; }
     bool compatibilityLoaded() const { return m_compatibilityLoaded; }
 
+    bool checkingInstallations() const { return m_checkingInstallations; }
+    void setInstalledGamesProvider(std::function<QVariantList()> provider);
+    Q_INVOKABLE void refreshInstallations();
+    Q_INVOKABLE void launchInstallation(int setupIndex, const QString& installationId);
     Q_INVOKABLE void openPersonal();
     Q_INVOKABLE void openForGame(const QString& sourceId, const QString& entryId, const QString& title);
     Q_INVOKABLE void setActive(bool active);
@@ -70,12 +75,14 @@ signals:
     void invitationsChanged();
     void invitationReceived();
     void compatibilityChanged();
+    void launchRequested(const QString& installationId);
 
 private:
     using Completion = std::function<void(int, const QJsonObject&)>;
     enum class RequestLane { View, Lease, Inbox, Compatibility };
     void loadCompatibility(const QString& gameId);
     void clearCompatibility();
+    void checkInstallations(int setupIndex = -1, const QString& installationId = {});
 
     void accountChanged();
     void resetView(const QString& reference, const QString& title);
@@ -106,6 +113,10 @@ private:
     QVariantList m_invitations;
     QVariantList m_compatibility;
     QString m_compatibilityGame;
+    std::function<QVariantList()> m_installedGames;
+    QVariantList m_installationSetups;
+    int m_matchRevision = 0;
+    bool m_checkingInstallations = false;
     bool m_compatibilityLoaded = false;
     QString m_invite;
     QString m_error;
