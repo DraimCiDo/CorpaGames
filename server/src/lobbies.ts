@@ -95,6 +95,14 @@ export async function createLobby(pool: Pool, owner: string, draft: LobbyDraft) 
 export async function readLobby(pool: Pool, viewer: string, lobbyId: string) {
   const { rows } = await pool.query(`
     SELECT ${fields}, lobby.owner_id AS "ownerId", lobby.steam_invitation AS "steamInvitation", (
+      SELECT jsonb_build_object('edition', setup.edition, 'store', setup.store, 'platform', setup.platform,
+        'build', setup.build, 'runtime', setup.runtime, 'mode', setup.mode, 'crossplayGroup', setup.crossplay_group)
+      FROM catalog_lobby_compatibility AS setup
+      WHERE setup.game_id = lobby.game_id AND setup.mode = lobby.mode AND setup.status = 'manual'
+        AND setup.edition = lobby.connection_setup->>'edition' AND setup.store = lobby.connection_setup->>'store'
+        AND setup.platform = lobby.connection_setup->>'platform' AND setup.build = lobby.connection_setup->>'build'
+        AND setup.runtime = lobby.connection_setup->>'runtime'
+    ) AS setup, (
       SELECT jsonb_agg(jsonb_build_object(
         'profileId', account.profile_id, 'ready', member.ready,
         'displayName', CASE WHEN account.profile_id = $1 OR account.visibility = 'public'
@@ -305,4 +313,19 @@ export async function setSteamLobbyInvitation(pool: Pool, owner: string, lobbyId
         WHERE game_id = lobby.game_id AND namespace = 'steam' AND external_id = $4))`,
   [owner, lobbyId, parsed?.url ?? null, parsed?.appId ?? null]);
   return rowCount ? 'saved' : 'unavailable';
+}
+
+export async function setLobbySetup(pool: Pool, owner: string, lobbyId: string, setup: Record<string, string>) {
+  return transaction(pool, async client => {
+    const { rowCount } = await client.query(`UPDATE game_lobbies AS lobby
+      SET connection_setup = $3::jsonb, steam_invitation = NULL
+      FROM catalog_lobby_compatibility AS entry
+      WHERE lobby.id = $2 AND lobby.owner_id = $1 AND ${active}
+        AND entry.game_id = lobby.game_id AND entry.mode = lobby.mode AND entry.status = 'manual'
+        AND entry.edition = $3::jsonb->>'edition' AND entry.store = $3::jsonb->>'store'
+        AND entry.platform = $3::jsonb->>'platform' AND entry.build = $3::jsonb->>'build'
+        AND entry.runtime = $3::jsonb->>'runtime'`, [owner, lobbyId, JSON.stringify(setup)]);
+    if (rowCount) await client.query('UPDATE game_lobby_members SET ready = false WHERE lobby_id = $1', [lobbyId]);
+    return Boolean(rowCount);
+  });
 }

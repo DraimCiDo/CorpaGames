@@ -48,6 +48,8 @@ public:
 
     bool checkingInstallations() const { return m_checkingInstallations; }
     void setInstalledGamesProvider(std::function<QVariantList()> provider);
+    Q_INVOKABLE bool setupCompatible(int setupIndex) const;
+    Q_INVOKABLE void selectSetup(int setupIndex);
     Q_INVOKABLE void setSteamInvitation(const QString& invitation);
     Q_INVOKABLE void refreshInstallations();
     Q_INVOKABLE void launchInstallation(int setupIndex, const QString& installationId);
@@ -77,13 +79,14 @@ signals:
     void invitationReceived();
     void compatibilityChanged();
     void launchRequested(const QString& installationId);
-    void steamJoinRequested(const QUrl& invitation);
+    void steamJoinRequested(const QString& installationId, const QUrl& invitation);
 
 private:
     using Completion = std::function<void(int, const QJsonObject&)>;
     enum class RequestLane { View, Lease, Inbox, Compatibility };
     void loadCompatibility(const QString& gameId);
     void clearCompatibility();
+    void activateVerifiedInstallation(int setupIndex, const QString& installationId);
     void checkInstallations(int setupIndex = -1, const QString& installationId = {});
 
     void accountChanged();

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { once } from 'node:events';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
+import { importLobbyCompatibility } from '../dist/lobby-compatibility.js';
 import { migrateDatabase } from '../dist/database.js';
 import { createNativeAuthenticator } from '../dist/native-auth.js';
 
@@ -62,6 +63,17 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   assert.deepEqual(opened[1].json(), { id });
   const room = `${path}/${id}`;
   const membership = `${room}/members/me`;
+  const selectedSetup = { edition: 'Standard', store: 'standalone', platform: 'linux', build: '1.0', runtime: 'native' };
+  const compatibility = { ...selectedSetup, gameId, mode: 'online_coop', status: 'manual', instructions: 'Join manually.',
+    evidenceUrl: 'https://example.test/coop', testedAt: '2026-01-01T00:00:00Z' };
+  await importLobbyCompatibility(pool, [compatibility]);
+  assert.equal((await request('PUT', `${room}/setup`, bob, selectedSetup)).statusCode, 404);
+  assert.equal((await request('PUT', `${room}/setup`, owner, { ...selectedSetup, build: 'unknown' })).statusCode, 404);
+  assert.equal((await request('PUT', `${room}/setup`, owner, selectedSetup)).statusCode, 204);
+  assert.equal((await request('GET', room, owner)).json().setup.build, '1.0');
+  await importLobbyCompatibility(pool, [{ ...compatibility, status: 'pending' }]);
+  assert.equal((await request('GET', room, owner)).json().setup, null);
+  await importLobbyCompatibility(pool, [compatibility]);
   const connection = `${room}/connection`;
   const invitation = 'steam://joinlobby/730/109775241012345678/76561198012345678';
   assert.equal((await request('PUT', connection, null, { invitation })).statusCode, 401);
@@ -131,6 +143,8 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
     { profileId: owner.profile.profileId, displayName: 'Owner', ready: false },
     { profileId: joined.profile.profileId, displayName: null, ready: true },
   ]);
+  assert.equal((await request('PUT', `${room}/setup`, owner, selectedSetup)).statusCode, 204);
+  assert.ok((await request('GET', room, owner)).json().members.every(member => !member.ready));
   assert.equal((await request('POST', `/v1/me/friends/${joined.profile.profileId}`, owner, { action: 'block' })).statusCode, 204);
   assert.equal((await request('GET', room, joined)).statusCode, 404);
   assert.equal((await send(joined, 'Blocked')).statusCode, 404);

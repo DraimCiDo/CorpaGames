@@ -1,4 +1,5 @@
 #include "core_controller_impl.h"
+#include "lobby_installation.h"
 
 #include <QClipboard>
 #include <QDesktopServices>
@@ -53,10 +54,16 @@ void CoreController::launchPreparedGame(const QString& gameId, const QString& op
     if (!prepareCloudSaveLaunch(gameId))
         return;
     if (game->isSteamImport()) {
+        const bool joining = optionId.startsWith(QLatin1String("steam://"));
+        const auto invitation = joining ? steamLobbyJoinUrl(optionId, game->steamAppId) : QUrl();
+        if (joining && invitation.isEmpty()) {
+            showNotice(QCoreApplication::translate("Core", "Could not open this game in Steam"));
+            return;
+        }
         bool ok = false;
         const uint appId = game->steamAppId.toUInt(&ok);
         if (ok && appId && QFileInfo(game->installPath).isDir()
-            && QDesktopServices::openUrl(QUrl(QStringLiteral("steam://rungameid/%1").arg(appId))))
+            && QDesktopServices::openUrl(joining ? invitation : QUrl(QStringLiteral("steam://rungameid/%1").arg(appId))))
             touchLastPlayed(gameId);
         else
             showNotice(QCoreApplication::translate("Core", "Could not open this game in Steam"));

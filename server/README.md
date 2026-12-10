@@ -616,6 +616,18 @@ session admission. CorpaGames does not create a Steam Lobby or verify that the
 owner-supplied lobby still exists. Other Steam protocols and arbitrary launch
 commands are not accepted by this endpoint.
 
+Before launch, the owner selects a tested setup with
+`PUT /v1/lobbies/<id>/setup` and the five registry keys `edition`, `store`,
+`platform`, `build`, `runtime`. The API resolves these against the room's canonical
+game and mode and accepts only a current `manual` record. Selection resets member
+readiness and removes the previous Steam invitation. The members-only room response
+includes the current selected `setup`; it becomes null if the operator removes or
+revokes its test record. Clients accept the same keys or an explicitly shared,
+non-empty `crossplayGroup` in the same game mode. Installed files are checked again,
+then the room is re-read before dispatch. Steam joins use the normal launch path,
+including any configured CorpaGames cloud-save check and the original join target
+after the user resolves a save conflict.
+
 After verifying the publisher's supported modes, save a JSON file with canonical game IDs and run `npm run lobbies:import -- modes.json` from the server directory with `DATABASE_URL` configured.
 
 ```json

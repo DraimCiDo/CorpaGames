@@ -6,7 +6,7 @@ import type { AccountIdentity } from './oidc.js';
 import {
   acceptLobbyInvitation, createLobby, declineLobbyInvitation, inviteLobbyFriend, issueLobbyInvite,
   joinLobby, leaveLobby, listLobbies, listLobbyInvitations, listLobbyModes,
-  lobbyMembers, lobbyModes, readLobby, renewLobby, sendLobbyMessage, setLobbyReady, setSteamLobbyInvitation,
+  lobbyMembers, lobbyModes, readLobby, renewLobby, sendLobbyMessage, setLobbyReady, setSteamLobbyInvitation, setLobbySetup,
 } from './lobbies.js';
 import type { LobbyDraft } from './lobbies.js';
 
@@ -93,6 +93,18 @@ export function registerLobbies(app: FastifyInstance, pool: Pool, ownProfile: Ow
 
   app.get<{ Params: LobbyParams }>(room, { schema: roomSchema },
     (request, reply) => account(request, reply, (owner) => readLobby(pool, owner, request.params.lobbyId)));
+
+  app.put<{ Params: LobbyParams; Body: Record<string, string> }>(`${room}/setup`, {
+    schema: { ...roomSchema, body: {
+      type: 'object', additionalProperties: false, required: ['edition', 'store', 'platform', 'build', 'runtime'],
+      properties: Object.fromEntries(['edition', 'store', 'platform', 'build', 'runtime']
+        .map(key => [key, { type: 'string', minLength: 1, maxLength: 100 }])),
+    } },
+  }, (request, reply) => account(request, reply, async (owner) => {
+    if (!await setLobbySetup(pool, owner, request.params.lobbyId, request.body)) return null;
+    notifyRooms(...await lobbyMembers(pool, request.params.lobbyId));
+    return reply.code(204).send();
+  }));
 
   app.put<{ Params: LobbyParams; Body: { invitation: string } }>(`${room}/connection`, {
     schema: { ...roomSchema, body: {

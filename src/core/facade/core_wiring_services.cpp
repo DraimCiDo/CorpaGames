@@ -23,7 +23,6 @@
 #include "platform_account.h"
 #include "platform_friends.h"
 #include "platform_lobbies.h"
-#include <QDesktopServices>
 #include "steam_achievement_catalog.h"
 #include "play_time_store.h"
 #include "social_controller.h"
@@ -665,10 +664,8 @@ void CoreController::initializeServices()
         }
         return games;
     });
-    connect(m_platformLobbies, &PlatformLobbies::steamJoinRequested, this, [this](const QUrl& url) {
-        if (!QDesktopServices::openUrl(url))
-            showNotice(QCoreApplication::translate("Core", "Could not open this game in Steam"));
-    });
+    connect(m_platformLobbies, &PlatformLobbies::steamJoinRequested, this,
+            [this](const QString& id, const QUrl& url) { launchGame(id, url.toString()); });
     connect(&m_libraryStore, &LibraryStore::gamesChanged,
             m_platformLobbies, &PlatformLobbies::refreshInstallations);
     connect(m_platformLobbies, &PlatformLobbies::launchRequested, this,

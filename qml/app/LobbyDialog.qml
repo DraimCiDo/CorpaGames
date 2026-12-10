@@ -136,11 +136,21 @@ MD.Dialog {
                     text: qsTr("No tested connection setups have been published for this game.")
                     wrapMode: Text.WordWrap
                 }
+                MD.Label {
+                    Layout.fillWidth: true
+                    visible: root.inRoom && !root.room.setup
+                    text: qsTr("The host needs to select a tested setup before launching together.")
+                    wrapMode: Text.WordWrap
+                }
                 Repeater {
                     model: root.compatibleSetups
                     ColumnLayout {
                         id: setup
                         required property var modelData
+                        readonly property bool fitsRoom: {
+                            root.room
+                            return root.inRoom && root.lobbies.setupCompatible(setup.modelData.setupIndex)
+                        }
                         Layout.fillWidth: true
                         MD.Label {
                             Layout.fillWidth: true
@@ -174,6 +184,31 @@ MD.Dialog {
                             text: setup.modelData.evidenceUrl ?? ""
                             wrapMode: Text.WrapAnywhere
                         }
+                        MD.Label {
+                            visible: root.inRoom && setup.fitsRoom
+                            text: qsTr("Compatible with the selected lobby setup")
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: setup.modelData.status === "manual"
+                                && (setup.modelData.localInstallations ?? []).length === 0
+                                && !root.lobbies.checkingInstallations
+                            text: qsTr("No matching installation was found in your library.")
+                            wrapMode: Text.WordWrap
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            visible: root.inRoom && setup.fitsRoom && setup.modelData.adapter === "steam_lobby"
+                                && !root.room.steamInvitation
+                            text: qsTr("Waiting for the host's Steam lobby invitation.")
+                            wrapMode: Text.WordWrap
+                        }
+                        MD.Button {
+                            visible: root.ownsRoom && setup.modelData.status === "manual"
+                            enabled: !root.lobbies.busy
+                            text: qsTr("Use this setup for the lobby")
+                            onClicked: root.lobbies.selectSetup(setup.modelData.setupIndex)
+                        }
                         Repeater {
                             model: setup.modelData.localInstallations ?? []
                             ColumnLayout {
@@ -189,8 +224,9 @@ MD.Dialog {
                                 }
                                 MD.Button {
                                     visible: root.inRoom && setup.modelData.status === "manual"
-                                    enabled: !root.lobbies.checkingInstallations
-                                        && installation.modelData.status === "matched"
+                                    enabled: !root.lobbies.busy && !root.lobbies.checkingInstallations
+                                        && installation.modelData.status === "matched" && setup.fitsRoom
+                                        && (setup.modelData.adapter !== "steam_lobby" || !!root.room.steamInvitation)
                                     text: setup.modelData.adapter === "steam_lobby"
                                         ? qsTr("Join through Steam") : qsTr("Launch and connect manually")
                                     onClicked: root.lobbies.launchInstallation(setup.modelData.setupIndex,

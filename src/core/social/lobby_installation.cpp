@@ -66,6 +66,21 @@ QString installationStatus(const QVariantMap& record, const QVariantMap& mapping
 
 }
 
+bool lobbySetupCompatible(const QVariantMap& record, const QVariantMap& selected)
+{
+    const auto mode = record.value("mode").toString();
+    if (mode.isEmpty() || selected.value("mode").toString() != mode)
+        return false;
+    const auto group = record.value("crossplayGroup").toString();
+    if (!group.isEmpty() && group == selected.value("crossplayGroup").toString())
+        return true;
+    for (const auto* key : {"edition", "store", "platform", "build", "runtime"}) {
+        if (record.value(key).toString().isEmpty() || record.value(key) != selected.value(key))
+            return false;
+    }
+    return true;
+}
+
 QUrl steamLobbyJoinUrl(const QString& invitation, const QString& expectedAppId)
 {
     static const QRegularExpression pattern(QStringLiteral(

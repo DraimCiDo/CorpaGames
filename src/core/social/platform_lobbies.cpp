@@ -335,6 +335,28 @@ void PlatformLobbies::readRoom()
     });
 }
 
+bool PlatformLobbies::setupCompatible(int setupIndex) const
+{
+    return setupIndex >= 0 && setupIndex < m_compatibility.size()
+        && lobbySetupCompatible(m_compatibility.at(setupIndex).toMap(), m_room.value("setup").toMap());
+}
+
+void PlatformLobbies::selectSetup(int setupIndex)
+{
+    if (busy() || m_room.isEmpty() || m_room.value("ownerId").toString() != m_owner
+        || setupIndex < 0 || setupIndex >= m_compatibility.size())
+        return;
+    const auto record = m_compatibility.at(setupIndex).toMap();
+    QJsonObject body;
+    for (const auto* key : {"edition", "store", "platform", "build", "runtime"})
+        body.insert(QLatin1String(key), record.value(key).toString());
+    send("PUT", roomPath(m_roomId) + QStringLiteral("/setup"), body,
+         [this](int status, const QJsonObject& response) {
+        if (status == 204) readRoom();
+        else reportError(status, response);
+    });
+}
+
 void PlatformLobbies::setSteamInvitation(const QString& invitation)
 {
     if (busy() || m_room.isEmpty() || m_room.value("ownerId").toString() != m_owner)
@@ -363,7 +385,7 @@ void PlatformLobbies::refreshInstallations()
 
 void PlatformLobbies::launchInstallation(int setupIndex, const QString& installationId)
 {
-    if (m_checkingInstallations || installationId.isEmpty() || m_owner.isEmpty() || m_room.isEmpty())
+    if (busy() || !setupCompatible(setupIndex) || m_checkingInstallations || installationId.isEmpty() || m_owner.isEmpty() || m_room.isEmpty())
         return;
     const auto members = m_room.value("members").toList();
     if (std::none_of(members.begin(), members.end(), [this](const QVariant& member) {
@@ -397,27 +419,14 @@ void PlatformLobbies::checkInstallations(int setupIndex, const QString& installa
         m_checkingInstallations = false;
         m_installationSetups = result;
         emit compatibilityChanged();
-        if (setupIndex < 0 || setupIndex >= result.size() || owner != m_owner || room != m_roomId)
+        if (setupIndex < 0 || setupIndex >= result.size() || owner != m_owner || room != m_roomId
+            || !setupCompatible(setupIndex))
             return;
         const auto candidates = result.at(setupIndex).toMap().value("localInstallations").toList();
         for (const auto& candidate : candidates) {
             const auto map = candidate.toMap();
             if (map.value("id").toString() == installationId && map.value("status") == QStringLiteral("matched")) {
-                const auto record = m_compatibility.at(setupIndex).toMap();
-                if (record.value("adapter") == QStringLiteral("steam_lobby")) {
-                    const auto appId = record.value("steamAppId").toString();
-                    const auto url = steamLobbyJoinUrl(m_room.value("steamInvitation").toString(), appId);
-                    if (url.isEmpty() || installationId != QStringLiteral("steam-import-") + appId) {
-                        m_error = tr("Ask the host to share a Steam lobby invitation for this game.");
-                        emit changed();
-                        return;
-                    }
-                    emit steamJoinRequested(url);
-                    return;
-                }
-                m_notice = tr("Game launch requested. Follow the verified connection instructions in this lobby.");
-                emit changed();
-                emit launchRequested(installationId);
+                activateVerifiedInstallation(setupIndex, installationId);
                 return;
             }
         }
@@ -436,6 +445,43 @@ void PlatformLobbies::checkInstallations(int setupIndex, const QString& installa
     watcher->setFuture(QtConcurrent::run([gameId, records, games, platform]() {
         return matchLobbyInstallations(gameId, records, games, platform);
     }));
+}
+
+void PlatformLobbies::activateVerifiedInstallation(int setupIndex, const QString& installationId)
+{
+    if (busy()) {
+        m_error = tr("The lobby is refreshing. Try launching again.");
+        emit changed();
+        return;
+    }
+    send("GET", roomPath(m_roomId), {}, [this, setupIndex, installationId](int status, const QJsonObject& response) {
+        if (status != 200) {
+            reportError(status, response);
+            return;
+        }
+        m_room = response.toVariantMap();
+        if (!setupCompatible(setupIndex)) {
+            m_error = tr("The lobby setup has changed. Check compatibility before launching.");
+            emit changed();
+            return;
+        }
+        m_error.clear();
+        const auto record = m_compatibility.at(setupIndex).toMap();
+        if (record.value("adapter") == QStringLiteral("steam_lobby")) {
+            const auto appId = record.value("steamAppId").toString();
+            const auto url = steamLobbyJoinUrl(m_room.value("steamInvitation").toString(), appId);
+            if (url.isEmpty() || installationId != QStringLiteral("steam-import-") + appId) {
+                m_error = tr("Ask the host to share a Steam lobby invitation for this game.");
+                emit changed();
+                return;
+            }
+            emit steamJoinRequested(installationId, url);
+            return;
+        }
+        m_notice = tr("Game launch requested. Follow the verified connection instructions in this lobby.");
+        emit changed();
+        emit launchRequested(installationId);
+    });
 }
 
 void PlatformLobbies::clearCompatibility()

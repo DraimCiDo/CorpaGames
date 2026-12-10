@@ -568,6 +568,17 @@ void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
         return rows.first().toMap().value("localInstallations").toList().value(0).toMap().value("status").toString();
     };
     QCOMPARE(status(), "matched");
+    QVariantMap selected{{"edition", "Standard"}, {"store", "steam"}, {"build", "1.0"},
+                         {"platform", "linux"}, {"runtime", "native"}, {"mode", "online_coop"}};
+    QVERIFY(arachnel::core::lobbySetupCompatible(selected, selected));
+    auto peer = selected;
+    peer.insert("platform", "windows");
+    QVERIFY(!arachnel::core::lobbySetupCompatible(peer, selected));
+    peer.insert("crossplayGroup", "tested-group");
+    selected.insert("crossplayGroup", "tested-group");
+    QVERIFY(arachnel::core::lobbySetupCompatible(peer, selected));
+    peer.insert("mode", "lan");
+    QVERIFY(!arachnel::core::lobbySetupCompatible(peer, selected));
     const QString invitation = "steam://joinlobby/730/109775241012345678/76561198012345678";
     QVERIFY(!arachnel::core::steamLobbyJoinUrl(invitation, "730").isEmpty());
     QVERIFY(arachnel::core::steamLobbyJoinUrl(invitation, "440").isEmpty());
@@ -636,8 +647,9 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
 #endif
     const QVariantMap mapping{{"sourceId", "fixture"}, {"entryId", "installed"}, {"version", "1.0"},
                               {"file", "game.bin"}, {"sha256", hash}};
-    const QVariantMap record{{"status", "manual"}, {"instructions", "Join through the game menu."},
+    QVariantMap record{{"edition", "Standard"}, {"store", "standalone"}, {"build", "1.0"}, {"status", "manual"}, {"instructions", "Join through the game menu."},
         {"mode", "online_coop"}, {"platform", platform}, {"runtime", "native"}, {"installations", QVariantList{mapping}}};
+    QString steamInvitation;
     bool authenticated = false;
     int renewed = 0;
     respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray&) -> Response {
@@ -653,7 +665,7 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
             return {"200 OK", "{\"invitations\":[{\"id\":\"1f607fc0-ac02-4ee3-a81f-50bb5b922a74\"}]}"};
         if (line.startsWith("GET /v1/lobbies/" + id + " "))
             return {"200 OK", QJsonDocument(QJsonObject{{"id", QString::fromLatin1(id)},
-                {"gameId", QString::fromLatin1(id)}, {"mode", "online_coop"},
+                {"gameId", QString::fromLatin1(id)}, {"mode", "online_coop"}, {"setup", QJsonObject::fromVariantMap(record)}, {"steamInvitation", steamInvitation},
                 {"members", QJsonArray{QJsonObject{{"profileId", QString::fromLatin1(owner)}}}}}).toJson()};
         if (line.startsWith("GET /v1/lobbies/compatibility?gameId=" + id + " "))
             return {"200 OK", QJsonDocument(QJsonObject{{"entries", QJsonArray{QJsonObject::fromVariantMap(record)}}}).toJson()};
@@ -666,10 +678,9 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
 
     PlatformAccount account(origin);
     PlatformLobbies lobbies(&account);
-    lobbies.setInstalledGamesProvider([&]() {
-        return QVariantList{QVariantMap{{"id", "installed"}, {"gameId", QString::fromLatin1(id)},
-            {"sourceId", "fixture"}, {"version", "1.0"}, {"installPath", directory.path()}}};
-    });
+    QVariantMap installed{{"id", "installed"}, {"gameId", QString::fromLatin1(id)},
+        {"sourceId", "fixture"}, {"version", "1.0"}, {"installPath", directory.path()}};
+    lobbies.setInstalledGamesProvider([&]() { return QVariantList{installed}; });
     QSignalSpy launched(&lobbies, &PlatformLobbies::launchRequested);
     account.signIn("host@example.test", "a-test-password");
     QTRY_COMPARE(renewed, 1);
@@ -690,6 +701,35 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     lobbies.launchInstallation(0, "installed");
     QTRY_VERIFY(!lobbies.checkingInstallations());
     QCOMPARE(launched.size(), 1);
+    QVERIFY(!lobbies.error().isEmpty());
+    const auto steamRoot = directory.filePath("steamapps/common/Test");
+    QVERIFY(QDir().mkpath(steamRoot));
+    QVERIFY(QFile::copy(gameFile.fileName(), QDir(steamRoot).filePath("game.bin")));
+    QFile manifest(directory.filePath("steamapps/appmanifest_730.acf"));
+    QVERIFY(manifest.open(QIODevice::WriteOnly));
+    manifest.write("\"AppState\" { \"appid\" \"730\" \"buildid\" \"1234\" }");
+    manifest.close();
+    installed = {{"id", "steam-import-730"}, {"sourceId", "steam-import"}, {"installPath", steamRoot}};
+    record.insert("adapter", "steam_lobby");
+    record.insert("steamAppId", "730");
+    record.insert("store", "steam");
+    record.insert("runtime", "steam");
+    record.insert("installations", QVariantList{QVariantMap{{"sourceId", "steam-import"},
+        {"entryId", "steam-import-730"}, {"version", "1234"}, {"file", "game.bin"},
+        {"sha256", QString::fromLatin1(QCryptographicHash::hash("changed", QCryptographicHash::Sha256).toHex())}}});
+    steamInvitation = "steam://joinlobby/730/109775241012345678/76561198012345678";
+    QSignalSpy steamJoined(&lobbies, &PlatformLobbies::steamJoinRequested);
+    lobbies.showRoom(QString::fromLatin1(id));
+    QTRY_VERIFY(lobbies.compatibilityLoaded() && !lobbies.checkingInstallations());
+    lobbies.launchInstallation(0, "steam-import-730");
+    QTRY_COMPARE(steamJoined.size(), 1);
+    QCOMPARE(steamJoined.first().last().toUrl().toString(), steamInvitation);
+    QCOMPARE(launched.size(), 1);
+    steamInvitation.replace("/730/", "/440/");
+    QTRY_VERIFY(!lobbies.busy());
+    lobbies.launchInstallation(0, "steam-import-730");
+    QTRY_VERIFY(!lobbies.checkingInstallations() && !lobbies.busy());
+    QCOMPARE(steamJoined.size(), 1);
     QVERIFY(!lobbies.error().isEmpty());
     account.signOut();
     QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()

@@ -6993,6 +6993,26 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>The host needs to select a tested setup before launching together.</source>
+        <translation>Для совместного запуска владелец должен выбрать проверенную конфигурацию.</translation>
+    </message>
+    <message>
+        <source>Compatible with the selected lobby setup</source>
+        <translation>Совместимо с выбранной конфигурацией лобби</translation>
+    </message>
+    <message>
+        <source>Use this setup for the lobby</source>
+        <translation>Выбрать эту конфигурацию для лобби</translation>
+    </message>
+    <message>
+        <source>No matching installation was found in your library.</source>
+        <translation>В библиотеке не найдена подходящая установка.</translation>
+    </message>
+    <message>
+        <source>Waiting for the host's Steam lobby invitation.</source>
+        <translation>Ожидание приглашения в лобби Steam от владельца.</translation>
+    </message>
+    <message>
         <source>Join through Steam</source>
         <translation>Подключиться через Steam</translation>
     </message>
@@ -7251,6 +7271,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 </context>
 <context>
     <name>arachnel::core::PlatformLobbies</name>
+    <message>
+        <source>The lobby is refreshing. Try launching again.</source>
+        <translation>Лобби обновляется. Повторите запуск.</translation>
+    </message>
+    <message>
+        <source>The lobby setup has changed. Check compatibility before launching.</source>
+        <translation>Конфигурация лобби изменилась. Проверьте совместимость перед запуском.</translation>
+    </message>
     <message>
         <source>Could not share the invitation. Use a Steam lobby link for this game while you own the room.</source>
         <translation>Не удалось сохранить приглашение. Используйте ссылку лобби Steam для этой игры, будучи владельцем комнаты.</translation>
