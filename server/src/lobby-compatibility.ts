@@ -15,7 +15,7 @@ const text = (value: unknown, max: number, empty = false): value is string =>
 function validInstallations(value: unknown): boolean {
   return value === undefined || (Array.isArray(value) && value.length <= 20 && value.every(item =>
     item && typeof item === 'object' && text(item.sourceId, 100) && text(item.entryId, 1000)
-    && text(item.version, 100) && text(item.file, 1000)
+    && text(item.version, 100, item.sourceId !== 'steam-import') && text(item.file, 1000)
     && !item.file.includes('\\') && !item.file.includes(':') && !item.file.startsWith('/')
     && item.file.split('/').every((part: string) => part.length > 0 && part !== '.' && part !== '..')
     && typeof item.sha256 === 'string' && item.sha256.length === 64 && /^[a-f0-9]{64}$/.test(item.sha256)));

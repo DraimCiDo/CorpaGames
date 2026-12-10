@@ -580,8 +580,11 @@ Replace the example with the publisher's reference and actual installation detai
 A record may include up to 20 `installations`, each containing `sourceId`, `entryId`,
 `version`, `file` and lowercase `sha256`. These identify a tested source offer and a
 file relative to its installation root. Absolute paths, traversal and Windows drive
-paths are rejected. Publish the exact installed version; imported Steam games use
-the `buildid` in their current app manifest. For example:
+paths are rejected. Publish the exact installed version; an explicit empty `version` matches only
+an installation whose version is also unknown, with SHA-256 still mandatory.
+This allows fingerprinted local imports and unversioned catalog offers without a
+version wildcard. Imported Steam games use
+the non-empty `buildid` in their current app manifest; a missing Steam manifest never matches. For example:
 
 ```json
 "installations": [

@@ -43,11 +43,15 @@ test('lobby mode imports validate, replace and roll back atomically', {
   assert.equal((await readLobbyCompatibility(pool, gameId)).entries.length, 1);
   assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries[0].installations, record.installations);
   for (const patch of [{ file: '../escape' }, { file: '/absolute' }, { file: 'C:/game.exe' },
-    { file: 'bin\\game.exe' }, { sha256: 'invalid' }, { version: '' }])
+    { file: 'bin\\game.exe' }, { sha256: 'invalid' }])
     await assert.rejects(importLobbyCompatibility(pool, [{ ...record, installations: [{ ...record.installations[0], ...patch }] }]));
   for (const patch of [{ status: 'automatic' }, { evidenceUrl: 'http://example.test' }, { instructions: '' },
     { testedAt: undefined }, { platform: 'unknown' }])
     await assert.rejects(importLobbyCompatibility(pool, [{ ...record, ...patch }]));
+  const unknownVersion = { ...record, installations: [{ ...record.installations[0], version: '' }] };
+  await importLobbyCompatibility(pool, [unknownVersion]);
+  assert.equal((await readLobbyCompatibility(pool, gameId)).entries[0].installations[0].version, '');
+  await importLobbyCompatibility(pool, [record]);
   await assert.rejects(importLobbyCompatibility(pool, [record, record]));
   await assert.rejects(importLobbyCompatibility(pool, [{ ...record, instructions: 'Changed' },
     { ...record, mode: 'local_coop' }]));
@@ -59,7 +63,8 @@ test('lobby mode imports validate, replace and roll back atomically', {
   await importLobbyCompatibility(pool, [steam]);
   assert.equal((await readLobbyCompatibility(pool, gameId)).entries.find(entry => entry.adapter === 'steam_lobby').steamAppId, '730');
   for (const patch of [{ steamAppId: '4294967296' }, { runtime: 'native' }, { store: 'standalone' },
-    { installations: [] }, { installations: 'invalid' }, { mode: 'lan' }])
+    { installations: [] }, { installations: 'invalid' }, { mode: 'lan' },
+    { installations: [{ ...steam.installations[0], version: '' }] }])
     await assert.rejects(importLobbyCompatibility(pool, [{ ...steam, ...patch }]));
   await importLobbyModes(pool, [{ gameId, modes: ['local_coop'] }]);
   assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries, []);

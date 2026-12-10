@@ -568,6 +568,14 @@ void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
         return rows.first().toMap().value("localInstallations").toList().value(0).toMap().value("status").toString();
     };
     QCOMPARE(status(), "matched");
+    mapping.insert("version", "");
+    record.insert("installations", QVariantList{mapping});
+    QCOMPARE(status(), "version");
+    game.insert("version", "");
+    QCOMPARE(status(), "matched");
+    mapping.insert("version", "1.0");
+    record.insert("installations", QVariantList{mapping});
+    game.insert("version", "1.0");
     QVariantMap selected{{"edition", "Standard"}, {"store", "steam"}, {"build", "1.0"},
                          {"platform", "linux"}, {"runtime", "native"}, {"mode", "online_coop"}};
     QVERIFY(arachnel::core::lobbySetupCompatible(selected, selected));
@@ -624,6 +632,10 @@ void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
     record.insert("installations", QVariantList{mapping});
     record.insert("runtime", "steam");
     QCOMPARE(status(), "matched");
+    QVERIFY(manifest.remove());
+    mapping.insert("version", "");
+    record.insert("installations", QVariantList{mapping});
+    QCOMPARE(status(), "version");
 }
 
 void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog()

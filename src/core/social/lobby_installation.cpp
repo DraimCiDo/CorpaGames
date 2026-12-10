@@ -35,8 +35,9 @@ QString installationStatus(const QVariantMap& record, const QVariantMap& mapping
 {
     if (record.value("platform").toString() != platform)
         return QStringLiteral("platform");
-    if (mapping.value("version").toString().isEmpty()
-        || mapping.value("version").toString() != installedVersion(game))
+    const auto version = installedVersion(game);
+    if ((game.value("sourceId") == QStringLiteral("steam-import") && version.isEmpty())
+        || mapping.value("version").toString() != version)
         return QStringLiteral("version");
     const auto relative = mapping.value("file").toString();
     const auto parts = relative.split(u'/');
