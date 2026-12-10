@@ -425,6 +425,29 @@ profile page includes opted-in fields for viewers who can open the profile.
 The shared play-time field contains the account total. Per-game totals are
 available through the authenticated account endpoint.
 
+## Profile details
+
+`GET /v1/profiles/:profileId` returns the nickname and permanent profile ID.
+Public profiles are readable anonymously; friends-only profiles require an accepted
+friendship and a profile-scoped session. The owner can preview their own hidden
+profile. An authenticated blocked viewer receives 404, including for public
+profiles; public information remains visible anonymously.
+
+When `sharePlayTime` is enabled, the response includes `playTimeMilliseconds` and
+`games`: at most 20 recently played canonical games with `gameId`, `title`,
+`milliseconds` and `lastPlayedAtMs` (UTC epoch milliseconds). Intersecting intervals
+are counted once per game; overall time also removes overlaps between different
+games. Merged catalogue entries are grouped together. Games are ordered by latest
+recorded interval end, then ID. Disabling time sharing omits both fields. Current
+launcher activity still uses the independent `shareLauncherActivity` setting.
+All fields follow profile visibility; responses use no-store and Vary: Authorization.
+Only recorded launcher intervals are included, not a platform library or imported hours.
+
+The account page and launcher settings can change the nickname with the existing
+owner-only `PATCH /v1/me/profile`. Changing the name preserves the ID, profile link,
+friendships and recorded time. No additional database migration is needed for these
+profile details.
+
 ## Account friends
 
 The launcher uses the authenticated `GET /v1/me/friends` list for accepted

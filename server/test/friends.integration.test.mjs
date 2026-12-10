@@ -138,6 +138,10 @@ test('account friend requests are directional, safe to retry and revoked by bloc
   assert.equal((await setVisibility('friends')).statusCode, 200);
 
   assert.equal((await act(sender, receiver, 'block')).statusCode, 204);
+  assert.equal((await setVisibility('public')).statusCode, 200);
+  assert.equal((await profileFor(receiver)).statusCode, 404);
+  assert.equal((await profileFor()).statusCode, 200);
+  assert.equal((await setVisibility('friends')).statusCode, 200);
   assert.deepEqual((await progress(receiver)).json().friends, []);
   assert.equal((await get(sender))[0].relation, 'blocked');
   assert.equal((await profileFor(receiver)).statusCode, 404);

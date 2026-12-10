@@ -47,6 +47,12 @@ const activitySchema = {
 const publicProfileSchema = {
   type: 'object', required: ['profileId', 'displayName'], properties: {
     ...publicProfileFields, playTimeMilliseconds: { type: 'integer', minimum: 0 }, activity: activitySchema,
+    games: { type: 'array', maxItems: 20, items: {
+      type: 'object', required: ['gameId', 'title', 'milliseconds', 'lastPlayedAtMs'], properties: {
+        gameId: uuid, title: { type: 'string' }, milliseconds: { type: 'integer', minimum: 0 },
+        lastPlayedAtMs: { type: 'integer', minimum: 0 },
+      },
+    } },
   },
 };
 const friendListSchema = {

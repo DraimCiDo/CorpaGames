@@ -89,4 +89,18 @@ test('play time is private, retries are idempotent and overlapping intervals cou
   const publicProfile = await request('GET', `/v1/profiles/${owner.profile.profileId}`);
   assert.equal(publicProfile.statusCode, 200);
   assert.ok(!('totalMilliseconds' in publicProfile.json()));
+  assert.equal(publicProfile.json().games, undefined);
+  const visibility = (sharePlayTime) => request('PUT', '/v1/me/activity-visibility',
+    { sharePlayTime, shareLauncherActivity: false }, owner.accessToken);
+  assert.equal((await visibility(true)).statusCode, 200);
+  const shared = (await request('GET', `/v1/profiles/${owner.profile.profileId}`)).json();
+  assert.equal(shared.playTimeMilliseconds, 24_000);
+  assert.deepEqual(shared.games.map(({ lastPlayedAtMs, ...game }) => game).sort((a, b) => a.title.localeCompare(b.title)), [
+    { gameId: game, title: 'First game', milliseconds: 17_000 },
+    { gameId: secondGame, title: 'Second game', milliseconds: 12_000 },
+  ]);
+  assert.ok(shared.games.every(({ lastPlayedAtMs }) => lastPlayedAtMs > start));
+  assert.ok(shared.games[0].lastPlayedAtMs >= shared.games[1].lastPlayedAtMs);
+  assert.equal((await visibility(false)).statusCode, 200);
+  assert.equal((await request('GET', `/v1/profiles/${owner.profile.profileId}`)).json().games, undefined);
 });

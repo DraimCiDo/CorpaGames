@@ -59,6 +59,8 @@ test('account provisioning, profile ownership and visibility with PostgreSQL', {
   assert.notEqual(visit.json().profileId, profile.profileId);
   const publicPath = `/v1/profiles/${profile.profileId}`;
   assert.equal((await request('GET', publicPath)).statusCode, 404);
+  assert.equal((await request('GET', publicPath, owner)).statusCode, 200);
+  assert.equal((await request('GET', publicPath, visitor)).statusCode, 404);
 
   const exposures = { displayName: '  Cafe\u0301  ', visibility: 'public' };
   const updated = await request('PATCH', '/v1/me/profile', owner, exposures);
