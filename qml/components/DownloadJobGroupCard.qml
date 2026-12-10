@@ -70,9 +70,25 @@ MD.ElevationRectangle {
         return v
     }
 
-    readonly property var entryInfo: {
-        const id = root.group.entryId ?? ""
-        return id.length ? Core.entryDetails(id) : ({})
+    readonly property string detailsEntryId: root.group.entryId ?? ""
+    property var entryInfo: ({})
+
+    Timer {
+        id: metadataTimer
+        interval: 60
+        onTriggered: root.entryInfo = root.detailsEntryId.length
+                     ? Core.entryDetails(root.detailsEntryId) : ({})
+    }
+
+    Component.onCompleted: metadataTimer.start()
+    onDetailsEntryIdChanged: metadataTimer.restart()
+
+    Connections {
+        target: Core
+        function onEntryMetadataChanged(entryId) {
+            if (entryId === root.detailsEntryId)
+                metadataTimer.restart()
+        }
     }
 
     readonly property real catalogTotalBytes: root.parseSizeLabelBytes(root.entryInfo.sizeLabel ?? "")
@@ -139,6 +155,7 @@ MD.ElevationRectangle {
             DownloadJobCard {
                 id: gameCard
                 Layout.fillWidth: true
+                Layout.minimumWidth: 0
                 embedded: true
                 showExternalRemove: root.groupAllTerminal()
                 jobId: root.group.jobId ?? ""
