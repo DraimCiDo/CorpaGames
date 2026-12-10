@@ -21,6 +21,9 @@ class PlatformFriends final : public QObject
     Q_PROPERTY(QVariantList contacts READ contacts NOTIFY contactsChanged)
     Q_PROPERTY(QVariantMap found READ found NOTIFY changed)
     Q_PROPERTY(QVariantList searchResults READ searchResults NOTIFY changed)
+    Q_PROPERTY(QVariantMap profile READ profile NOTIFY profileChanged)
+    Q_PROPERTY(bool profileBusy READ profileBusy NOTIFY profileChanged)
+    Q_PROPERTY(QString profileError READ profileError NOTIFY profileChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(bool loaded READ loaded NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
@@ -34,6 +37,9 @@ public:
     QVariantList contacts() const { return m_contacts; }
     QVariantMap found() const { return m_found; }
     QVariantList searchResults() const { return m_searchResults; }
+    QVariantMap profile() const { return m_profile; }
+    bool profileBusy() const { return !m_profileRequest.isNull(); }
+    QString profileError() const { return m_profileError; }
     bool busy() const { return !m_request.isNull(); }
     bool loaded() const { return m_loaded; }
     QString error() const { return m_error; }
@@ -43,6 +49,9 @@ public:
     Q_INVOKABLE void openChat(const QString& profileId);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void lookup(const QString& input);
+    Q_INVOKABLE void openProfile(const QString& profileId);
+    Q_INVOKABLE void closeProfile();
+    Q_INVOKABLE void refreshProfile();
     Q_INVOKABLE void change(const QString& profileId, const QString& action,
                             const QString& relationshipId = {});
     Q_INVOKABLE void reportProfile(const QString& profileId, const QString& reason);
@@ -54,6 +63,7 @@ public:
 signals:
     void changed();
     void contactsChanged();
+    void profileChanged();
     void lobbyInvitationsChanged();
     void lobbiesChanged();
 
@@ -69,6 +79,11 @@ private:
     PlatformChat* m_chat;
     QNetworkAccessManager m_network;
     QPointer<QNetworkReply> m_request;
+    QPointer<QNetworkReply> m_profileRequest;
+    QTimer m_profileTimer;
+    QString m_viewedProfile;
+    QVariantMap m_profile;
+    QString m_profileError;
     QTimer m_timer;
     QWebSocket m_notifications;
     bool m_refreshPending = false;

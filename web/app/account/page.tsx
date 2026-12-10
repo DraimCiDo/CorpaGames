@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { logout, setVisibility } from '../actions';
+import { logout, setDisplayName, setVisibility } from '../actions';
 import { publicProfilePath, publicProfileUrl, readAccount } from '../platform';
 import ShareLink from '../share-link';
 import AccountPlayTime from './play-time';
@@ -45,6 +45,14 @@ export default async function AccountPage({ searchParams }: {
       </form>
       <form action={logout}><button className="secondary" type="submit">Выйти</button></form>
     </div>
+    <form action={setDisplayName} className="account-actions">
+      <label>Ник профиля{' '}
+        <input name="displayName" defaultValue={profile.displayName || ''} minLength={1} maxLength={128} required />
+      </label>
+      <button className="secondary" type="submit">Сохранить ник</button>
+    </form>
+    {error === 'nickname' && <p className="feedback error" role="alert">Не удалось изменить ник. Введите от 1 до 64 символов без управляющих знаков.</p>}
+    {saved === 'nickname' && <p className="feedback" role="status">Ник обновлён. ID и ссылка профиля сохранены.</p>}
     <AccountPlayTime />
     <AchievementWallet before={walletBefore} />
     <ActivityVisibility saved={saved === 'activity'} failed={error === 'activity'} />

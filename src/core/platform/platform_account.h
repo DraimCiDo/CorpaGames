@@ -81,6 +81,7 @@ public:
     Q_INVOKABLE void revokeOtherDevices();
     Q_INVOKABLE void setPublicProfile(bool isPublic);
     Q_INVOKABLE void setProfileVisibility(const QString& visibility);
+    Q_INVOKABLE void setDisplayName(const QString& name);
 
 signals:
     void stateChanged();
@@ -99,6 +100,7 @@ private:
 
     void authenticate(const QString& route, const QJsonObject& input, bool registration);
     void startSession(const QByteArray& response);
+    void updateProfile(const QJsonObject& patch);
     QNetworkRequest apiRequest(const QString& path, bool json = true) const;
     void uploadDownloadCompletions();
     void uploadPlayTime();

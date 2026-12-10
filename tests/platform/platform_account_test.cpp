@@ -128,6 +128,8 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
     int revocations = 0;
     QList<QByteArray> batches;
     QList<QByteArray> playBatches;
+    QString profileName = QStringLiteral("Player");
+    QString profileVisibility = QStringLiteral("public");
     const auto canonical = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const auto otherProfile = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const auto before = QDateTime::currentMSecsSinceEpoch() - 3'000;
@@ -154,8 +156,11 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
             }
             if (line.startsWith("PATCH /v1/me/profile ")) {
                 auto profile = QJsonDocument::fromJson(body).object();
+                if (profile.contains("displayName")) profileName = profile.value("displayName").toString();
+                if (profile.contains("visibility")) profileVisibility = profile.value("visibility").toString();
                 profile.insert("profileId", profileId);
-                profile.insert("displayName", "Player");
+                profile.insert("displayName", profileName);
+                profile.insert("visibility", profileVisibility);
                 return {"200 OK", QJsonDocument(profile).toJson(QJsonDocument::Compact)};
             }
             if (line.startsWith("DELETE /v1/auth/session ") && valueOfHeader(header, "content-type").isEmpty()) {
@@ -178,6 +183,13 @@ void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
     QCOMPARE(account.publicProfileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
     account.setProfileVisibility(QStringLiteral("friends"));
     QTRY_COMPARE(account.profileVisibility(), QStringLiteral("friends"));
+    account.setDisplayName(QStringLiteral("  New Nick  "));
+    QTRY_COMPARE(account.displayName(), QStringLiteral("New Nick"));
+    QCOMPARE(account.profileId(), profileId);
+    QCOMPARE(account.profileVisibility(), QStringLiteral("friends"));
+    account.setDisplayName(QStringLiteral("  "));
+    QVERIFY(!account.error().isEmpty());
+    QCOMPARE(account.displayName(), QStringLiteral("New Nick"));
     QVERIFY(!account.publicProfile());
     QCOMPARE(account.profileUrl(), QUrl(origin + QStringLiteral("/u/") + profileId));
     account.setPublicProfile(false);
@@ -275,6 +287,7 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
     QByteArray searchTarget;
     bool emptySearch = false;
     bool limitedSearch = false;
+    bool hiddenProfile = false;
     int lists = 0;
     respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
         if (line.startsWith("POST /v1/auth/login ")) {
@@ -314,6 +327,13 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
             }
             return {"200 OK", QJsonDocument(QJsonObject{{"profiles", rows}, {"truncated", !emptySearch}}).toJson(QJsonDocument::Compact)};
         }
+        if (line.startsWith("GET /v1/profiles/" + peer.toLatin1() + " ")) {
+            if (hiddenProfile)
+                return {"404 Not Found", {}};
+            auto details = profile;
+            details.insert("playTimeMilliseconds", 3600000);
+            return {"200 OK", QJsonDocument(details).toJson(QJsonDocument::Compact)};
+        }
         if (line.startsWith("POST " + path) && auth == "Bearer " + firstToken) {
             const auto bodyObject = QJsonDocument::fromJson(body).object();
             commands.append(bodyObject);
@@ -336,6 +356,19 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
     QTRY_COMPARE(friends.found().value("profileId").toString(), peer);
     QCOMPARE(lookups, 1);
     QCOMPARE(friends.searchResults().size(), 1);
+    friends.openProfile(peer);
+    QTRY_COMPARE(friends.profile().value("profileId").toString(), peer);
+    QCOMPARE(friends.profile().value("playTimeMilliseconds").toInt(), 3600000);
+    hiddenProfile = true;
+    friends.refreshProfile();
+    QTRY_VERIFY(!friends.profileError().isEmpty());
+    QVERIFY(friends.profile().isEmpty());
+    hiddenProfile = false;
+    friends.openProfile(peer);
+    QTRY_COMPARE(friends.profile().value("profileId").toString(), peer);
+    friends.closeProfile();
+    QVERIFY(friends.profile().isEmpty());
+    QVERIFY(friends.profileError().isEmpty());
 
     const auto nickname = QString::fromUtf8("Игрок+A&B%_\\");
     friends.lookup(nickname);
@@ -372,7 +405,11 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
 
     friends.lookup(QStringLiteral("Peer"));
     QTRY_COMPARE(friends.searchResults().size(), 2);
+    friends.openProfile(peer);
     account.signOut();
+    QTest::qWait(50);
+    QVERIFY(friends.profile().isEmpty());
+    QVERIFY(!friends.profileBusy());
     QVERIFY(friends.searchResults().isEmpty());
     QVERIFY(friends.contacts().isEmpty());
     QVERIFY(!friends.loaded());

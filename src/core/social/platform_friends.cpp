@@ -16,6 +16,8 @@ namespace arachnel::core {
 PlatformFriends::PlatformFriends(PlatformAccount* account, QObject* parent)
     : QObject(parent), m_account(account), m_chat(new PlatformChat(account, this))
 {
+    m_profileTimer.setInterval(15000);
+    connect(&m_profileTimer, &QTimer::timeout, this, &PlatformFriends::refreshProfile);
     m_timer.setInterval(15'000);
     connect(&m_timer, &QTimer::timeout, this, [this]() {
         connectNotifications();
@@ -62,6 +64,7 @@ void PlatformFriends::accountChanged()
         return;
 
     m_owner = owner;
+    closeProfile();
     m_timer.stop();
     m_notifications.abort();
     m_refreshPending = false;
@@ -159,6 +162,58 @@ void PlatformFriends::lookup(const QString& input)
 
     const auto path = QStringLiteral("/v1/me/friends/") + id.toString(QUuid::WithoutBraces);
     observe(m_network.get(m_account->apiRequest(path, false)), Request::Lookup);
+}
+
+void PlatformFriends::openProfile(const QString& profileId)
+{
+    closeProfile();
+    const QUuid id(profileId);
+    if (m_owner.isEmpty() || id.isNull())
+        return;
+    m_viewedProfile = id.toString(QUuid::WithoutBraces);
+    m_profileTimer.start();
+    refreshProfile();
+}
+
+void PlatformFriends::closeProfile()
+{
+    m_profileTimer.stop();
+    const auto request = m_profileRequest;
+    m_profileRequest.clear();
+    if (request)
+        request->abort();
+    m_viewedProfile.clear();
+    m_profile.clear();
+    m_profileError.clear();
+    emit profileChanged();
+}
+
+void PlatformFriends::refreshProfile()
+{
+    if (!m_account || m_owner.isEmpty() || m_viewedProfile.isEmpty() || profileBusy())
+        return;
+    auto* reply = m_network.get(m_account->apiRequest(QStringLiteral("/v1/profiles/") + m_viewedProfile, false));
+    m_profileRequest = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (m_profileRequest != reply)
+            return;
+        m_profileRequest.clear();
+        const auto status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401) {
+            m_account->reset(PlatformAccount::tr("The CorpaGames session expired. Sign in again."));
+            return;
+        }
+        const auto data = QJsonDocument::fromJson(reply->readAll()).object();
+        m_profile.clear();
+        m_profileError.clear();
+        if (status == 200 && data.value("profileId").toString() == m_viewedProfile)
+            m_profile = data.toVariantMap();
+        else
+            m_profileError = status == 404 ? tr("This profile is unavailable.") : tr("Could not load profile. Try again.");
+        emit profileChanged();
+    });
+    emit profileChanged();
 }
 
 void PlatformFriends::change(const QString& profileId, const QString& action, const QString& relationshipId)

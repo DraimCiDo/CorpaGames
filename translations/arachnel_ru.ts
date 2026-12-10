@@ -5606,6 +5606,18 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Open on website</source>
         <translation>Открыть на сайте</translation>
     </message>
+    <message>
+        <source>Account nickname</source>
+        <translation>Ник аккаунта</translation>
+    </message>
+    <message>
+        <source>New account nickname</source>
+        <translation>Новый ник аккаунта</translation>
+    </message>
+    <message>
+        <source>Save nickname</source>
+        <translation>Сохранить ник</translation>
+    </message>
 </context>
 <context>
     <name>SettingsHubPage</name>
@@ -6605,6 +6617,14 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Could not change profile visibility.</source>
         <translation>Не удалось изменить видимость профиля.</translation>
     </message>
+    <message>
+        <source>Could not update profile.</source>
+        <translation>Не удалось обновить профиль.</translation>
+    </message>
+    <message>
+        <source>Enter a nickname of 1–64 characters without control characters.</source>
+        <translation>Введите ник длиной 1–64 символа без управляющих знаков.</translation>
+    </message>
 </context>
 <context>
     <name>FriendsPage</name>
@@ -6735,6 +6755,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>My profile</source>
+        <translation>Мой профиль</translation>
+    </message>
 </context>
 <context>
     <name>arachnel::core::PlatformFriends</name>
@@ -6777,6 +6801,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Could not search profiles. Try again.</source>
         <translation>Не удалось найти профили. Повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Could not load profile. Try again.</source>
+        <translation>Не удалось загрузить профиль. Повторите попытку.</translation>
     </message>
 </context>
 <context>
@@ -7338,6 +7366,77 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>This lobby is full.</source>
         <translation>В лобби нет свободных мест.</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileDialog</name>
+    <message>
+        <source>Profile</source>
+        <translation>Профиль</translation>
+    </message>
+    <message>
+        <source>%1 h</source>
+        <translation>%1 ч</translation>
+    </message>
+    <message>
+        <source>Loading profile…</source>
+        <translation>Загрузка профиля…</translation>
+    </message>
+    <message>
+        <source>Profile ID</source>
+        <translation>ID профиля</translation>
+    </message>
+    <message>
+        <source>Playing %1</source>
+        <translation>Играет в %1</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Total play time: %1</source>
+        <translation>Общее игровое время: %1</translation>
+    </message>
+    <message>
+        <source>Play time and game history are hidden.</source>
+        <translation>Игровое время и история игр скрыты.</translation>
+    </message>
+    <message>
+        <source>Profile link</source>
+        <translation>Ссылка на профиль</translation>
+    </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Скопировать ссылку</translation>
+    </message>
+    <message>
+        <source>Open on website</source>
+        <translation>Открыть на сайте</translation>
+    </message>
+    <message>
+        <source>Recent games</source>
+        <translation>Недавние игры</translation>
+    </message>
+    <message>
+        <source>No recorded games yet.</source>
+        <translation>Пока нет учтённых игр.</translation>
+    </message>
+    <message>
+        <source>Open game</source>
+        <translation>Открыть игру</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
     </message>
 </context>
 </TS>

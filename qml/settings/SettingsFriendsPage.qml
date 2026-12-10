@@ -29,6 +29,14 @@ Flickable {
         if (settingsOwner.length) Qt.callLater(() => root.account.refreshProviders())
     }
 
+    Connections {
+        target: root.account
+        function onStateChanged() {
+            if (!root.account.signedIn)
+                accountNickname.clear()
+        }
+    }
+
     function saveIdentity() {
         const next = draftDisplayName.trim()
         if (next.length && next !== Core.social.displayName)
@@ -162,6 +170,30 @@ Flickable {
                 MD.Button {
                     text: qsTr("Sign out")
                     onClicked: root.account.signOut()
+                }
+            }
+
+            SettingsRow {
+                visible: !!root.account && root.account.signedIn
+                title: qsTr("Account nickname")
+                below: ColumnLayout {
+                    Layout.fillWidth: true
+                    AppTextField {
+                        id: accountNickname
+                        Layout.fillWidth: true
+                        placeholderText: root.account ? root.account.displayName : ""
+                        Accessible.name: qsTr("New account nickname")
+                        maximumLength: 128
+                        onAccepted: {
+                            if (root.account && !root.account.busy)
+                                root.account.setDisplayName(text)
+                        }
+                    }
+                    MD.Button {
+                        text: qsTr("Save nickname")
+                        enabled: !!root.account && !root.account.busy && accountNickname.text.trim().length > 0
+                        onClicked: root.account.setDisplayName(accountNickname.text)
+                    }
                 }
             }
 

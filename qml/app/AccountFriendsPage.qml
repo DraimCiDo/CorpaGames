@@ -27,6 +27,7 @@ Flickable {
             blockDialog.close()
             reportDialog.close()
             chatDialog.close()
+            profileDialog.close()
         }
     }
 
@@ -38,6 +39,11 @@ Flickable {
     function openReport(profileId) {
         reportDialog.profileId = profileId
         reportDialog.open()
+    }
+
+    function openProfile(profileId) {
+        friends.openProfile(profileId)
+        profileDialog.open()
     }
 
     function contactStatus(contact) {
@@ -64,6 +70,11 @@ Flickable {
                 text: qsTr("Contacts by code")
                 mdState.type: MD.Enum.BtText
                 onClicked: root.openLegacy()
+            }
+            MD.Button {
+                visible: root.signedIn
+                text: qsTr("My profile")
+                onClicked: root.openProfile(Core.account.profileId)
             }
             MD.Button {
                 visible: root.signedIn
@@ -157,7 +168,7 @@ Flickable {
                         MD.Button {
                             text: qsTr("Open profile")
                             mdState.type: MD.Enum.BtText
-                            onClicked: Qt.openUrlExternally(root.friends.profileUrl(result.modelData.profileId))
+                            onClicked: root.openProfile(result.modelData.profileId)
                         }
                         MD.Button {
                             text: qsTr("Report profile")
@@ -250,7 +261,7 @@ Flickable {
                             visible: (entry.modelData.canViewProfile ?? entry.modelData.publicProfile) && entry.relation !== "blocked"
                             text: qsTr("Open profile")
                             mdState.type: MD.Enum.BtText
-                            onClicked: Qt.openUrlExternally(root.friends.profileUrl(entry.modelData.profileId))
+                            onClicked: root.openProfile(entry.modelData.profileId)
                         }
 
                         MD.Button {
@@ -286,6 +297,13 @@ Flickable {
         }
     }
 
+    ProfileDialog {
+        id: profileDialog
+        width: Math.min(620, root.width - 32)
+        scrollHeight: root.height - 32
+        onOpenGameRequested: gameId => root.openGame(gameId)
+    }
+
     DirectChatDialog {
         id: chatDialog
         chat: root.friends.chat
@@ -296,6 +314,8 @@ Flickable {
     Component.onDestruction: {
         if (root.friends)
             root.friends.chat.close()
+        if (root.friends)
+            root.friends.closeProfile()
     }
 
     MD.Dialog {

@@ -101,6 +101,15 @@ test('play time is private, retries are idempotent and overlapping intervals cou
   ]);
   assert.ok(shared.games.every(({ lastPlayedAtMs }) => lastPlayedAtMs > start));
   assert.ok(shared.games[0].lastPlayedAtMs >= shared.games[1].lastPlayedAtMs);
+  const recentIds = Array.from({ length: 21 }, () => randomUUID());
+  await pool.query(`INSERT INTO catalog_games (id, title)
+    SELECT value::uuid, 'Recent game' FROM jsonb_array_elements_text($1::jsonb)`, [JSON.stringify(recentIds)]);
+  const recentEvents = recentIds.map((id, index) => interval(id, start + 60_000 + index * 1_000, 1_000));
+  assert.equal((await request('POST', api, { intervals: recentEvents }, owner.accessToken)).statusCode, 204);
+  const recentProfile = (await request('GET', `/v1/profiles/${owner.profile.profileId}`)).json();
+  assert.equal(recentProfile.games.length, 20);
+  assert.equal(recentProfile.games[0].gameId, recentIds[20]);
+  assert.equal(recentProfile.games[19].gameId, recentIds[1]);
   assert.equal((await visibility(false)).statusCode, 200);
   assert.equal((await request('GET', `/v1/profiles/${owner.profile.profileId}`)).json().games, undefined);
 });

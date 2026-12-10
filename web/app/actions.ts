@@ -59,6 +59,20 @@ export async function setVisibility(form: FormData) {
   redirect(response.ok ? '/account?saved=1' : '/account?error=visibility');
 }
 
+export async function setDisplayName(form: FormData) {
+  const token = await sessionToken();
+  if (!token) redirect('/login');
+  const displayName = String(form.get('displayName') ?? '').normalize('NFC').trim();
+  if (!displayName || [...displayName].length > 64 || /[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(displayName))
+    redirect('/account?error=nickname');
+  const response = await platform('/v1/me/profile', {
+    method: 'PATCH', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ displayName }),
+  });
+  if (response.status === 401) redirect('/login');
+  redirect(response.ok ? '/account?saved=nickname' : '/account?error=nickname');
+}
+
 export async function setActivityVisibility(form: FormData) {
   const token = await sessionToken();
   if (!token) redirect('/login');

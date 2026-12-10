@@ -36,6 +36,18 @@ export default async function ProfilePage({ params }: Params) {
       <h2 id="public-play-time">Игровое время</h2>
       <p>{formatPlayDuration(profile.playTimeMilliseconds)}</p>
     </section>}
+    {profile.games && <section className="account-play-time" aria-labelledby="recent-games">
+      <h2 id="recent-games">Недавние игры</h2>
+      {profile.games.length === 0 ? <p>Пока нет учтённых игр.</p> : <ul>
+        {profile.games.map(game => <li key={game.gameId}>
+          <a href={`arachnel://game/${game.gameId}`}>{game.title}</a>{' — '}
+          {formatPlayDuration(game.milliseconds)}{' · '}
+          <time dateTime={new Date(game.lastPlayedAtMs).toISOString()}>
+            {new Date(game.lastPlayedAtMs).toLocaleDateString('ru-RU', { timeZone: 'UTC' })}
+          </time>
+        </li>)}
+      </ul>}
+    </section>}
     <ShareLink url={publicProfileUrl(profile.profileId)} />
   </section>;
 }

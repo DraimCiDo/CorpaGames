@@ -291,7 +291,25 @@ void PlatformAccount::setProfileVisibility(const QString& visibility)
     if (visibility != QLatin1String("public") && visibility != QLatin1String("friends") && visibility != QLatin1String("private"))
         return;
 
-    const QJsonObject patch{{"visibility", visibility}};
+    updateProfile({{"visibility", visibility}});
+}
+
+void PlatformAccount::setDisplayName(const QString& name)
+{
+    if (!signedIn() || busy())
+        return;
+    const auto value = name.normalized(QString::NormalizationForm_C).trimmed();
+    static const QRegularExpression invalid(QStringLiteral("[\\p{Cc}\\p{Cs}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]"));
+    if (value.isEmpty() || value.toUcs4().size() > 64 || invalid.match(value).hasMatch()) {
+        m_error = tr("Enter a nickname of 1–64 characters without control characters.");
+        emit stateChanged();
+        return;
+    }
+    updateProfile({{"displayName", value}});
+}
+
+void PlatformAccount::updateProfile(const QJsonObject& patch)
+{
     m_busy = true;
     m_error.clear();
     auto* reply = m_network.sendCustomRequest(apiRequest(QStringLiteral("/v1/me/profile")), "PATCH",
@@ -310,12 +328,14 @@ void PlatformAccount::setProfileVisibility(const QString& visibility)
         if (status == 200 && reply->error() == QNetworkReply::NoError && reply->bytesAvailable() <= 65536) {
             const auto profile = QJsonDocument::fromJson(reply->readAll()).object();
             const auto visibility = profile.value(QStringLiteral("visibility")).toString();
-            if (visibility == QLatin1String("public") || visibility == QLatin1String("friends") || visibility == QLatin1String("private"))
+            if (profile.value(QStringLiteral("profileId")).toString() == m_profileId
+                && (visibility == QLatin1String("public") || visibility == QLatin1String("friends") || visibility == QLatin1String("private"))) {
                 m_profileVisibility = visibility;
-            else
-                m_error = tr("Could not change profile visibility.");
+                m_displayName = profile.value(QStringLiteral("displayName")).toString();
+            } else
+                m_error = tr("Could not update profile.");
         } else {
-            m_error = tr("Could not change profile visibility.");
+            m_error = tr("Could not update profile.");
         }
         m_busy = false;
         emit stateChanged();

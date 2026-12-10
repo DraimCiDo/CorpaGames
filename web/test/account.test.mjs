@@ -43,6 +43,14 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.equal(profile.displayName, displayName);
   const profilePath = `/u/${profile.profileId}`;
 
+  const renamed = 'Новое имя профиля';
+  const nickname = await submit('/account', { displayName: renamed }, cookie, 'name="displayName"');
+  assert.equal(nickname.headers.get('location'), '/account?saved=nickname');
+  const renamedProfile = await request('/v1/profiles/' + profile.profileId);
+  assert.equal((await renamedProfile.json()).displayName, renamed);
+  const invalidNickname = await submit('/account', { displayName: '  ' }, cookie, 'name="displayName"');
+  assert.equal(invalidNickname.headers.get('location'), '/account?error=nickname');
+
   const gameId = process.env.TEST_PLAY_TIME_GAME_ID;
   if (gameId) {
     const startedAtMs = Date.now() - 60_000;
@@ -72,7 +80,7 @@ test('website and launcher API share an account, profile and visibility', { skip
   const publicProfile = await request(profilePath);
   assert.equal(publicProfile.status, 200);
   const publicPage = await publicProfile.text();
-  assert.ok(publicPage.includes(displayName));
+  assert.ok(publicPage.includes(renamed));
   assert.ok(!publicPage.includes(email));
   assert.ok(!publicPage.includes(accessToken));
   assert.ok(!publicPage.includes('Игровое время'));
@@ -83,7 +91,7 @@ test('website and launcher API share an account, profile and visibility', { skip
     body: JSON.stringify({ gameId: currentGame }),
   });
   assert.equal((await presence(gameId ?? null)).status, 204);
-  const optedIn = await submit('/account', { sharePlayTime: 'on', shareLauncherActivity: 'on' }, cookie, 2);
+  const optedIn = await submit('/account', { sharePlayTime: 'on', shareLauncherActivity: 'on' }, cookie, 'name="sharePlayTime"');
   assert.equal(optedIn.headers.get('location'), '/account?saved=activity');
   const sharedProfile = await (await request(profilePath)).text();
   assert.ok(sharedProfile.includes('Игровое время'));
@@ -91,6 +99,7 @@ test('website and launcher API share an account, profile and visibility', { skip
   if (gameId) {
     assert.ok(sharedProfile.includes('Example game'));
     assert.ok(sharedProfile.includes('1 мин'));
+    assert.ok(sharedProfile.includes('Недавние игры'));
   }
 
   assert.equal((await presence(null)).status, 204);
@@ -98,7 +107,7 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.ok(afterStop.includes('В сети'));
   assert.ok(!afterStop.includes('Сейчас играет'));
 
-  const timeOnly = await submit('/account', { sharePlayTime: 'on' }, cookie, 2);
+  const timeOnly = await submit('/account', { sharePlayTime: 'on' }, cookie, 'name="sharePlayTime"');
   assert.equal(timeOnly.headers.get('location'), '/account?saved=activity');
   const limitedProfile = await (await request(profilePath)).text();
   assert.ok(limitedProfile.includes('Игровое время'));
