@@ -6632,8 +6632,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Контакты по коду</translation>
     </message>
     <message>
-        <source>Sign in to find friends by their CorpaGames profile ID.</source>
-        <translation>Войдите, чтобы находить друзей по ID профиля CorpaGames.</translation>
+        <source>Sign in to find friends by nickname, profile ID or link.</source>
+        <translation>Войдите, чтобы находить друзей по нику, ID профиля или ссылке.</translation>
     </message>
     <message>
         <source>Open account settings</source>
@@ -6644,8 +6644,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <translation>Ваш ID профиля</translation>
     </message>
     <message>
-        <source>Friend's profile ID or link</source>
-        <translation>ID или ссылка на профиль друга</translation>
+        <source>Friend's nickname, profile ID or link</source>
+        <translation>Ник друга, ID профиля или ссылка</translation>
     </message>
     <message>
         <source>Find profile</source>
@@ -6739,8 +6739,8 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>arachnel::core::PlatformFriends</name>
     <message>
-        <source>Enter another user's profile ID or a profile link from this server.</source>
-        <translation>Введите ID другого пользователя или ссылку на его профиль на этом сервере.</translation>
+        <source>Enter a nickname (2–64 characters), another user's profile ID or a profile link from this server.</source>
+        <translation>Введите ник (2–64 символа), ID другого пользователя или ссылку на его профиль на этом сервере.</translation>
     </message>
     <message>
         <source>Contacts updated.</source>
@@ -6761,6 +6761,22 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
     <message>
         <source>Could not update CorpaGames contacts.</source>
         <translation>Не удалось обновить контакты CorpaGames.</translation>
+    </message>
+    <message>
+        <source>No public profiles found.</source>
+        <translation>Открытые профили не найдены.</translation>
+    </message>
+    <message>
+        <source>Showing the first 20 profiles. Enter more of the nickname to narrow the search.</source>
+        <translation>Показаны первые 20 профилей. Введите больше символов ника, чтобы уточнить поиск.</translation>
+    </message>
+    <message>
+        <source>Too many searches. Try again in a minute.</source>
+        <translation>Слишком много поисковых запросов. Повторите через минуту.</translation>
+    </message>
+    <message>
+        <source>Could not search profiles. Try again.</source>
+        <translation>Не удалось найти профили. Повторите попытку.</translation>
     </message>
 </context>
 <context>

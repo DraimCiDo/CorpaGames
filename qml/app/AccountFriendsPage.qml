@@ -77,7 +77,7 @@ Flickable {
         MD.Label {
             Layout.fillWidth: true
             visible: !root.signedIn
-            text: qsTr("Sign in to find friends by their CorpaGames profile ID.")
+            text: qsTr("Sign in to find friends by nickname, profile ID or link.")
             wrapMode: Text.WordWrap
         }
 
@@ -103,7 +103,7 @@ Flickable {
                 id: profileSearch
                 Layout.fillWidth: true
                 Accessible.name: placeholderText
-                placeholderText: qsTr("Friend's profile ID or link")
+                placeholderText: qsTr("Friend's nickname, profile ID or link")
                 maximumLength: 255
                 onAccepted: {
                     if (text.trim().length && !root.friends.busy)
@@ -125,25 +125,47 @@ Flickable {
                 color: root.friends.error ? MD.Token.color.error : MD.Token.color.on_surface_variant
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                visible: !!root.friends.found.profileId
+            Repeater {
+                model: root.signedIn ? root.friends.searchResults : []
 
-                MD.Label {
+                delegate: ColumnLayout {
+                    id: result
+                    required property var modelData
                     Layout.fillWidth: true
-                    text: root.friends.found.displayName || root.friends.found.profileId || ""
-                    elide: Text.ElideRight
-                }
-                MD.Button {
-                    text: qsTr("Send request")
-                    enabled: !root.friends.busy
-                    onClicked: root.friends.change(root.friends.found.profileId, "request", "")
-                }
-                MD.Button {
-                    text: qsTr("Report profile")
-                    mdState.type: MD.Enum.BtText
-                    enabled: !root.friends.busy
-                    onClicked: root.openReport(root.friends.found.profileId)
+
+                    MD.Divider { Layout.fillWidth: true }
+                    MD.Label {
+                        Layout.fillWidth: true
+                        text: result.modelData.displayName || result.modelData.profileId
+                        elide: Text.ElideRight
+                    }
+                    MD.Label {
+                        Layout.fillWidth: true
+                        text: result.modelData.profileId
+                        typescale: MD.Token.typescale.body_small
+                        color: MD.Token.color.on_surface_variant
+                        elide: Text.ElideRight
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: MD.Token.spacing.extra_small
+                        MD.Button {
+                            text: qsTr("Send request")
+                            enabled: !root.friends.busy
+                            onClicked: root.friends.change(result.modelData.profileId, "request", "")
+                        }
+                        MD.Button {
+                            text: qsTr("Open profile")
+                            mdState.type: MD.Enum.BtText
+                            onClicked: Qt.openUrlExternally(root.friends.profileUrl(result.modelData.profileId))
+                        }
+                        MD.Button {
+                            text: qsTr("Report profile")
+                            mdState.type: MD.Enum.BtText
+                            enabled: !root.friends.busy
+                            onClicked: root.openReport(result.modelData.profileId)
+                        }
+                    }
                 }
             }
 

@@ -74,6 +74,7 @@ void PlatformFriends::accountChanged()
         emit contactsChanged();
     }
     m_found.clear();
+    m_searchResults.clear();
     m_error.clear();
     m_notice.clear();
     m_transferCode.clear();
@@ -121,7 +122,7 @@ void PlatformFriends::lookup(const QString& input)
     if (!m_account || m_owner.isEmpty() || busy())
         return;
 
-    const QString value = input.trimmed();
+    const QString value = input.normalized(QString::NormalizationForm_C).trimmed();
     QUuid id(value);
     if (id.isNull()) {
         const QUrl url(value);
@@ -135,11 +136,24 @@ void PlatformFriends::lookup(const QString& input)
     }
 
     m_found.clear();
+    m_searchResults.clear();
     m_error.clear();
     m_notice.clear();
-    if (id.isNull() || id.toString(QUuid::WithoutBraces) == m_owner) {
-        m_error = tr("Enter another user's profile ID or a profile link from this server.");
+    static const QRegularExpression invalidName(QStringLiteral("[\\p{Cc}\\p{Cs}\\x{202a}-\\x{202e}\\x{2066}-\\x{2069}]"));
+    if (id.toString(QUuid::WithoutBraces) == m_owner
+        || (id.isNull() && (value.toUcs4().size() < 2 || value.toUcs4().size() > 64
+            || value.contains(QLatin1String("://")) || invalidName.match(value).hasMatch()))) {
+        m_error = tr("Enter a nickname (2–64 characters), another user's profile ID or a profile link from this server.");
         emit changed();
+        return;
+    }
+
+    if (id.isNull()) {
+        auto request = m_account->apiRequest(QStringLiteral("/v1/me/friends/search"), false);
+        auto url = request.url();
+        url.setQuery(QStringLiteral("q=") + QString::fromLatin1(QUrl::toPercentEncoding(value)), QUrl::StrictMode);
+        request.setUrl(url);
+        observe(m_network.get(request), Request::Search);
         return;
     }
 
@@ -253,6 +267,16 @@ void PlatformFriends::observe(QNetworkReply* reply, Request type)
             }
         } else if (type == Request::Lookup && status == 200 && !QUuid(data.value("profileId").toString()).isNull()) {
             m_found = data.toVariantMap();
+            m_searchResults = {m_found};
+        } else if (type == Request::Search && status == 200 && data.value("profiles").isArray()) {
+            m_searchResults = data.value("profiles").toVariant().toList();
+            if (m_searchResults.isEmpty())
+                m_notice = tr("No public profiles found.");
+            else if (data.value("truncated").toBool())
+                m_notice = tr("Showing the first 20 profiles. Enter more of the nickname to narrow the search.");
+        } else if (type == Request::Search) {
+            m_error = status == 429 ? tr("Too many searches. Try again in a minute.")
+                                    : tr("Could not search profiles. Try again.");
         } else if (type == Request::Report) {
             if (status == 204)
                 m_notice = tr("Profile reported.");
@@ -273,6 +297,7 @@ void PlatformFriends::observe(QNetworkReply* reply, Request type)
                 m_error = tr("Could not transfer this contact.");
         } else if (type == Request::Change && status == 204) {
             m_found.clear();
+            m_searchResults.clear();
             m_notice = tr("Contacts updated.");
         } else if (status == 404) {
             m_error = type == Request::Lookup ? tr("This profile is unavailable.") : tr("This contact or request is unavailable.");

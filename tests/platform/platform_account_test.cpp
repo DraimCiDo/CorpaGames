@@ -272,6 +272,9 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
     QString relation;
     QList<QJsonObject> commands;
     int lookups = 0;
+    QByteArray searchTarget;
+    bool emptySearch = false;
+    bool limitedSearch = false;
     int lists = 0;
     respond(server, [&](const QByteArray& line, const QByteArray& header, const QByteArray& body) -> Response {
         if (line.startsWith("POST /v1/auth/login ")) {
@@ -300,6 +303,17 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
             ++lookups;
             return {"200 OK", QJsonDocument(profile).toJson(QJsonDocument::Compact)};
         }
+        if (line.startsWith("GET /v1/me/friends/search?")) {
+            searchTarget = line.split(' ').at(1);
+            if (limitedSearch)
+                return {"429 Too Many Requests", {}};
+            QJsonArray rows;
+            if (!emptySearch) {
+                rows.append(profile);
+                rows.append(QJsonObject{{"profileId", secondId}, {"displayName", "Peer"}});
+            }
+            return {"200 OK", QJsonDocument(QJsonObject{{"profiles", rows}, {"truncated", !emptySearch}}).toJson(QJsonDocument::Compact)};
+        }
         if (line.startsWith("POST " + path) && auth == "Bearer " + firstToken) {
             const auto bodyObject = QJsonDocument::fromJson(body).object();
             commands.append(bodyObject);
@@ -321,11 +335,32 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
     friends.lookup(friends.profileUrl(peer).toString());
     QTRY_COMPARE(friends.found().value("profileId").toString(), peer);
     QCOMPARE(lookups, 1);
+    QCOMPARE(friends.searchResults().size(), 1);
+
+    const auto nickname = QString::fromUtf8("Игрок+A&B%_\\");
+    friends.lookup(nickname);
+    QTRY_COMPARE(friends.searchResults().size(), 2);
+    QCOMPARE(searchTarget, QByteArray("/v1/me/friends/search?q=") + QUrl::toPercentEncoding(nickname));
+    QVERIFY(friends.found().isEmpty());
+    QVERIFY(!friends.notice().isEmpty());
+    emptySearch = true;
+    friends.lookup(QStringLiteral("Nobody"));
+    QTRY_VERIFY(!friends.busy());
+    QVERIFY(friends.searchResults().isEmpty());
+    QVERIFY(!friends.notice().isEmpty());
+    limitedSearch = true;
+    friends.lookup(QStringLiteral("Peer"));
+    QTRY_VERIFY(!friends.error().isEmpty());
+    limitedSearch = false;
+    emptySearch = false;
+    friends.lookup(QStringLiteral("Peer"));
+    QTRY_COMPARE(friends.searchResults().size(), 2);
 
     friends.change(peer, QStringLiteral("request"));
     QTRY_COMPARE(friends.contacts().size(), 1);
     QCOMPARE(friends.contacts().first().toMap().value("relation").toString(), QStringLiteral("outgoing"));
     QVERIFY(friends.found().isEmpty());
+    QVERIFY(friends.searchResults().isEmpty());
 
     relation = QStringLiteral("incoming");
     friends.refresh();
@@ -335,7 +370,10 @@ void PlatformAccountTest::refreshesFriendsAndClearsThemWhenTheAccountChanges()
     QCOMPARE(commands.size(), 2);
     QCOMPARE(commands.last().value("relationshipId").toString(), relationship);
 
+    friends.lookup(QStringLiteral("Peer"));
+    QTRY_COMPARE(friends.searchResults().size(), 2);
     account.signOut();
+    QVERIFY(friends.searchResults().isEmpty());
     QVERIFY(friends.contacts().isEmpty());
     QVERIFY(!friends.loaded());
     const int previousLists = lists;
@@ -483,6 +521,11 @@ void PlatformAccountTest::exchangesMessagesOnLivePlatform()
 
     aliceFriends.lookup(bob.profileId());
     QTRY_COMPARE(aliceFriends.found().value("displayName").toString(), QStringLiteral("Bob"));
+    aliceFriends.lookup(QStringLiteral("bOb"));
+    QTRY_VERIFY(!aliceFriends.busy());
+    const auto searchResults = aliceFriends.searchResults();
+    QVERIFY(std::any_of(searchResults.cbegin(), searchResults.cend(),
+        [&](const QVariant& entry) { return entry.toMap().value("profileId").toString() == bob.profileId(); }));
     aliceFriends.change(bob.profileId(), QStringLiteral("request"));
     QTRY_VERIFY_WITH_TIMEOUT(!bobFriends.contacts().isEmpty() && !bobFriends.busy(), 3500);
     const auto contact = bobFriends.contacts().first().toMap();
