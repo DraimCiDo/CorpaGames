@@ -1,0 +1,35 @@
+{
+  "game": "Mindustry",
+  "version": "160.8",
+  "clientSource": "https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar",
+  "serverSource": "https://github.com/Anuken/Mindustry/releases/download/v160.8/server-release.jar",
+  "clientSha256": "6dd6da921d5021a84823456e05b477ee8de8511990d40de850b37dd0905152f2",
+  "serverSha256": "faeaf247a8b622de940181a96cb21cb20692d3c3da4e8ac3f79cb4af5059aa6c",
+  "date": "2026-12-10",
+  "environment": "One Debian 13 cloud host; OpenJDK 21.0.13; Xvfb; Mesa 25.0.7 llvmpipe",
+  "mode": "Glacier sandbox; dedicated server; TCP/UDP loopback port 16567",
+  "automation": "Isolated client/server QA mod uses normal join, chat and player build queues; game binaries unchanged",
+  "scope": "Official native JVM build; not the FreeTP/Igruha distribution, not Windows/Proton, not separate physical devices",
+  "launcherLaunch": "Pending full native launcher build and end-to-end lobby test",
+  "players": {
+    "A": {
+      "sawTwoPlayers": true,
+      "sawWall": true,
+      "sawRemovalAfterWall": true,
+      "actions": [
+        "CORPA_CHAT CorpaQA_A sender=CorpaQA_A message=CORPA_QA_JOINED CorpaQA_A",
+        "CORPA_BUILD_REQUEST 85,26"
+      ]
+    },
+    "B": {
+      "sawTwoPlayers": true,
+      "sawWall": true,
+      "sawRemovalAfterWall": true,
+      "actions": [
+        "CORPA_CHAT CorpaQA_B sender=CorpaQA_B message=CORPA_QA_JOINED CorpaQA_B",
+        "CORPA_CHAT CorpaQA_B sender=CorpaQA_A message=CORPA_QA_JOINED CorpaQA_A",
+        "CORPA_REMOVE_REQUEST 85,26"
+      ]
+    }
+  }
+}
