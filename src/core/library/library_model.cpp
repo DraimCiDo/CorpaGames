@@ -31,6 +31,9 @@ public:
                     bool favoritesOnly, const QStringList& favorites,
                     bool collectionOnly, const QStringList& collection)
     {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+        beginFilterChange();
+#endif
         m_terms = query.simplified().split(u' ', Qt::SkipEmptyParts);
         m_sourceId = sourceId;
         m_updatesOnly = updatesOnly;
@@ -38,7 +41,13 @@ public:
         m_collectionOnly = collectionOnly;
         m_favorites = repairedIds(favorites);
         m_collection = repairedIds(collection);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        endFilterChange(Direction::Rows);
+#elif QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+        invalidateRowsFilter();
+#else
         invalidateFilter();
+#endif
     }
 
 protected:
