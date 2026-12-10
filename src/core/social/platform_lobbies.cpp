@@ -39,6 +39,7 @@ const QString inboxPath = QStringLiteral("/v1/me/lobby-invitations");
 PlatformLobbies::PlatformLobbies(PlatformAccount* account, QObject* parent)
     : QObject(parent), m_account(account)
 {
+    m_installationPool.setMaxThreadCount(1);
     m_refreshTimer.setInterval(6000);
     m_heartbeatTimer.setInterval(25000);
     connect(&m_refreshTimer, &QTimer::timeout, this, &PlatformLobbies::refresh);
@@ -482,7 +483,7 @@ void PlatformLobbies::checkInstallations(int setupIndex, const QString& installa
     const auto gameId = m_compatibilityGame;
     const auto records = m_compatibility;
     const auto games = m_installedGames();
-    watcher->setFuture(QtConcurrent::run([gameId, records, games, platform]() {
+    watcher->setFuture(QtConcurrent::run(&m_installationPool, [gameId, records, games, platform]() {
         return matchLobbyInstallations(gameId, records, games, platform);
     }));
 }

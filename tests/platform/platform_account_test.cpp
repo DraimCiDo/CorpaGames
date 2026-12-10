@@ -17,6 +17,9 @@
 #include <QNetworkReply>
 #include <QSignalSpy>
 #include <QSysInfo>
+#include <QScopeGuard>
+#include <QSemaphore>
+#include <QThreadPool>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -640,6 +643,17 @@ void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()
 
 void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog()
 {
+    auto* globalPool = QThreadPool::globalInstance();
+    const auto previousThreadLimit = globalPool->maxThreadCount();
+    QSemaphore started, unblock;
+    auto restorePool = qScopeGuard([&]() {
+        unblock.release();
+        globalPool->waitForDone();
+        globalPool->setMaxThreadCount(previousThreadLimit);
+    });
+    globalPool->setMaxThreadCount(1);
+    globalPool->start([&]() { started.release(); unblock.acquire(); });
+    QVERIFY(started.tryAcquire(1, 5000));
     QTcpServer server;
     QVERIFY(server.listen(QHostAddress::LocalHost));
     const auto origin = QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort()));

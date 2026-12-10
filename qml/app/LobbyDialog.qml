@@ -382,7 +382,8 @@ MD.Dialog {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    visible: root.ownsRoom && ["online_coop", "online_multiplayer"].includes(root.room.mode)
+                    visible: root.ownsRoom && (!!root.room.steamInvitation
+                        || root.compatibleSetups.some(entry => entry.adapter === "steam_lobby" && entry.status === "manual"))
                     MD.Label {
                         Layout.fillWidth: true
                         text: qsTr("For supported Steam games, paste the invitation from the game's Steam lobby.")

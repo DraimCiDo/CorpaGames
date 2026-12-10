@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QStringList>
 #include <QTimer>
+#include <QThreadPool>
 #include <QVariantMap>
 #include <functional>
 
@@ -122,6 +123,7 @@ private:
     QVariantList m_installationSetups;
     int m_matchRevision = 0;
     bool m_checkingInstallations = false;
+    QThreadPool m_installationPool;
     bool m_compatibilityLoaded = false;
     QString m_invite;
     QString m_error;
