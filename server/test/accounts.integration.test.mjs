@@ -69,7 +69,8 @@ test('account provisioning, profile ownership and visibility with PostgreSQL', {
   const publicResponse = await request('GET', publicPath);
   assert.equal(publicResponse.statusCode, 200);
   assert.equal(publicResponse.headers['cache-control'], 'no-store');
-  assert.deepEqual(publicResponse.json(), { profileId: profile.profileId, displayName: 'Café' });
+  assert.deepEqual(publicResponse.json(), { profileId: profile.profileId, displayName: 'Café', memberSince: publicResponse.json().memberSince });
+  assert.ok(Number.isFinite(Date.parse(publicResponse.json().memberSince)));
 
   const attemptedOverride = await request('PATCH', '/v1/me/profile', visitor, { profileId: profile.profileId, displayName: 'Visitor' });
   assert.equal(attemptedOverride.statusCode, 200);

@@ -62,7 +62,8 @@ test('public activity honors independent settings, device sessions, revocation a
   assert.equal((await request('PUT', heartbeat, { gameId: randomUUID() }, first)).statusCode, 422);
   assert.equal((await request('PUT', heartbeat, { gameId: previous }, first)).statusCode, 204);
   assert.equal((await request('PUT', heartbeat, { gameId: null }, second)).statusCode, 204);
-  assert.deepEqual(await publicProfile(), { profileId: profile.profileId, displayName: null });
+  const initialProfile = await publicProfile();
+  assert.deepEqual(initialProfile, { profileId: profile.profileId, displayName: null, memberSince: initialProfile.memberSince });
 
   assert.equal((await request('PUT', settings, { sharePlayTime: true, shareLauncherActivity: false }, first)).statusCode, 200);
   const hours = await publicProfile();

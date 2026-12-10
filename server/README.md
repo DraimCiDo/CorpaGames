@@ -448,6 +448,38 @@ owner-only `PATCH /v1/me/profile`. Changing the name preserves the ID, profile l
 friendships and recorded time. No additional database migration is needed for these
 profile details.
 
+## Profile appearance
+
+Migration 028 creates `profile_customizations`. Run `npm run migrate` before starting
+the updated API. The data and processed images live in PostgreSQL and are included
+in database backups, account export and cascading account deletion. No separate
+image host or storage credentials are needed.
+
+`GET /v1/me/profile-customization` reads the authenticated owner's settings.
+`PUT` replaces `summary` (plain text, up to 500 characters), `theme`
+(`midnight`, `emerald`, `violet`, `ember`), `favoriteGenres` (up to six distinct
+IDs from the API schema) and `showFriends`. Favorite genres are user-selected
+interests. They are not inferred from hours or asserted as verified statistics.
+
+Optional `avatarUpload` and `coverUpload` accept raw base64 PNG/JPEG/WebP files up
+to 2 MiB each. Omit the field to retain its current image; send null to remove it.
+The server checks the file format and decoding, limits decoded input to 12 million
+pixels, strips metadata, crops/resizes to 256×256 and 1280×320, and stores WebP.
+SVG and animated output are not supported. Two image operations run concurrently;
+updates are limited to 20 per minute per IP. The request body limit is 6 MiB.
+When proxying the service, permit requests of this size. The website server action
+has the same limit. Each processed image is at most 256 KiB.
+
+Readable profiles include optional `customization` with processed image data URLs,
+`memberSince`, and the authenticated viewer's `relationship`. `social` is returned
+only when the owner enables `showFriends`: it contains the accepted friend count
+and up to 12 public friend profiles. Private/friends-only peers and blocked peers
+are excluded from that list. A public count does not expose their identities.
+Appearance follows the profile's public/friends/private visibility; hours/history
+and activity retain their independent sharing settings. All responses are no-store.
+The launcher and website can edit appearance, follow friends and send/accept requests
+from the profile. No profile comments or user-generated scripts are executed.
+
 ## Account friends
 
 The launcher uses the authenticated `GET /v1/me/friends` list for accepted

@@ -2,13 +2,14 @@ import type { Pool } from 'pg';
 import type { AccountIdentity } from './oidc.js';
 import { profileActivitySql } from './profile-activity.js';
 import type { PublicActivity } from './profile-activity.js';
+import type { Customization } from './profile-customization.js';
 import { playTimeSpan } from './play-time.js';
 
 export const profileVisibilities = ['public', 'friends', 'private'] as const;
 export type ProfileVisibility = typeof profileVisibilities[number];
 type Profile = { profileId: string; displayName: string | null };
 type ProfileGame = { gameId: string; title: string; milliseconds: number; lastPlayedAtMs: number };
-export type PublicProfile = Profile & { playTimeMilliseconds?: number; activity?: PublicActivity; games?: ProfileGame[] };
+export type PublicProfile = Profile & { playTimeMilliseconds?: number; activity?: PublicActivity; games?: ProfileGame[]; customization?: Customization; memberSince: string; social?: unknown; relationship?: unknown };
 export type AccountProfile = Profile & { visibility: ProfileVisibility };
 export type ProfilePatch = Partial<Pick<AccountProfile, 'displayName' | 'visibility'>>;
 
@@ -37,11 +38,41 @@ export async function updateOwnProfile(pool: Pool, identity: IdentityKey, patch:
 }
 
 export async function readPublicProfile(pool: Pool, profileId: string, viewer?: IdentityKey): Promise<PublicProfile | null> {
-  const { rows } = await pool.query<Profile & { playTimeMilliseconds: string | null; activity: PublicActivity | null; games: ProfileGame[] | null }>(`
+  const { rows } = await pool.query<Profile & { playTimeMilliseconds: string | null; activity: PublicActivity | null; games: ProfileGame[] | null; customization: Customization | null; memberSince: Date; social: unknown; relationship: unknown }>(`
     WITH viewer AS (
       SELECT profile_id FROM accounts WHERE issuer = $2 AND subject = $3
     )
     SELECT account.profile_id AS "profileId", account.display_name AS "displayName",
+      account.created_at AS "memberSince",
+      CASE WHEN custom.profile_id IS NOT NULL THEN jsonb_build_object(
+        'summary', custom.summary, 'theme', custom.theme, 'favoriteGenres', custom.favorite_genres,
+        'showFriends', custom.show_friends, 'avatar', custom.avatar, 'cover', custom.cover
+      ) END AS customization,
+      CASE WHEN custom.show_friends THEN jsonb_build_object(
+        'friendCount', (SELECT count(*)::int FROM account_relationships AS link
+          WHERE link.accepted AND account.profile_id IN (link.low_profile_id, link.high_profile_id)),
+        'friends', (SELECT COALESCE(jsonb_agg(peers ORDER BY peers."displayName", peers."profileId"), '[]'::jsonb) FROM (
+          SELECT peer.profile_id AS "profileId", peer.display_name AS "displayName"
+          FROM account_relationships AS link JOIN accounts AS peer
+            ON peer.profile_id = CASE WHEN link.low_profile_id = account.profile_id THEN link.high_profile_id ELSE link.low_profile_id END
+          WHERE link.accepted AND account.profile_id IN (link.low_profile_id, link.high_profile_id)
+            AND peer.visibility = 'public' AND NOT EXISTS (
+              SELECT 1 FROM viewer JOIN account_blocks AS block
+                ON (block.blocker_id = viewer.profile_id AND block.blocked_id = peer.profile_id)
+                  OR (block.blocked_id = viewer.profile_id AND block.blocker_id = peer.profile_id)
+            )
+          ORDER BY peer.display_name, peer.profile_id LIMIT 12
+        ) AS peers)
+      ) END AS social,
+      (SELECT jsonb_build_object('relation', CASE
+          WHEN viewer.profile_id = account.profile_id THEN 'self'
+          WHEN link.accepted THEN 'friend' WHEN link.requested_by = viewer.profile_id THEN 'outgoing'
+          WHEN link.id IS NOT NULL THEN 'incoming' ELSE 'none' END,
+          'relationshipId', link.id)
+        FROM viewer LEFT JOIN account_relationships AS link
+          ON link.low_profile_id = LEAST(account.profile_id, viewer.profile_id)
+            AND link.high_profile_id = GREATEST(account.profile_id, viewer.profile_id)
+      ) AS relationship,
       CASE WHEN account.share_play_time THEN (
         SELECT COALESCE(sum(upper(part) - lower(part)), 0)::text
         FROM unnest((
@@ -66,7 +97,7 @@ export async function readPublicProfile(pool: Pool, profileId: string, viewer?: 
       CASE WHEN account.share_launcher_activity THEN (
         ${profileActivitySql}
       ) END AS activity
-    FROM accounts AS account
+    FROM accounts AS account LEFT JOIN profile_customizations AS custom ON custom.profile_id = account.profile_id
     WHERE account.profile_id = $1 AND (
       EXISTS (SELECT 1 FROM viewer WHERE viewer.profile_id = account.profile_id)
       OR account.visibility = 'public' OR (
@@ -88,9 +119,13 @@ export async function readPublicProfile(pool: Pool, profileId: string, viewer?: 
   `, [profileId, viewer?.issuer ?? null, viewer?.subject ?? null]);
   const profile = rows[0];
   if (!profile) return null;
-  const { playTimeMilliseconds, activity, games, ...base } = profile;
+  const { playTimeMilliseconds, activity, games, customization, memberSince, social, relationship, ...base } = profile;
   return {
     ...base,
+    memberSince: memberSince.toISOString(),
+    ...(customization === null ? {} : { customization }),
+    ...(social === null ? {} : { social }),
+    ...(relationship === null ? {} : { relationship }),
     ...(playTimeMilliseconds === null ? {} : { playTimeMilliseconds: Number(playTimeMilliseconds) }),
     ...(activity === null ? {} : { activity }),
     ...(games === null ? {} : { games }),

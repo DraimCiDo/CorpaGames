@@ -27,6 +27,9 @@ import { reportAccountProfile } from './profile-reports.js';
 import { issueTransfer, redeemTransfer } from './contact-transfer.js';
 import type { LegacyContact } from './contact-transfer.js';
 
+import { customizationSchema, customizationProperties, normalizeProfileImage, readCustomization, saveCustomization } from './profile-customization.js';
+import type { CustomizationDraft } from './profile-customization.js';
+
 const displayName = { type: 'string', nullable: true, minLength: 1, maxLength: 64 };
 const visibility = { type: 'string', enum: profileVisibilities };
 const publicProfileFields = { profileId: { type: 'string', format: 'uuid' }, displayName };
@@ -46,6 +49,17 @@ const activitySchema = {
 };
 const publicProfileSchema = {
   type: 'object', required: ['profileId', 'displayName'], properties: {
+    customization: customizationSchema,
+    memberSince: { type: 'string', format: 'date-time' },
+    social: { type: 'object', required: ['friendCount', 'friends'], properties: {
+      friendCount: { type: 'integer', minimum: 0 }, friends: { type: 'array', maxItems: 12, items: {
+        type: 'object', required: ['profileId', 'displayName'], properties: publicProfileFields,
+      } },
+    } },
+    relationship: { type: 'object', required: ['relation', 'relationshipId'], properties: {
+      relation: { type: 'string', enum: ['self', 'friend', 'incoming', 'outgoing', 'none'] },
+      relationshipId: { ...uuid, nullable: true },
+    } },
     ...publicProfileFields, playTimeMilliseconds: { type: 'integer', minimum: 0 }, activity: activitySchema,
     games: { type: 'array', maxItems: 20, items: {
       type: 'object', required: ['gameId', 'title', 'milliseconds', 'lastPlayedAtMs'], properties: {
@@ -327,6 +341,46 @@ export function registerAccounts(app: FastifyInstance, pool: Pool, authenticate:
       return reply.code(204).send();
     });
   });
+
+  app.get('/v1/me/profile-customization', {
+    schema: { security: ownProfileResponse.security, response: { 200: customizationSchema } },
+  }, (request, reply) => ownProfile(request, reply, async identity => {
+    const owner = await readAccount(pool, identity);
+    return owner && readCustomization(pool, owner.profileId);
+  }));
+
+  let imageOperations = 0;
+  app.put<{ Body: CustomizationDraft }>('/v1/me/profile-customization', {
+    bodyLimit: 6 * 1024 * 1024,
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    schema: {
+      security: ownProfileResponse.security,
+      body: { type: 'object', additionalProperties: false,
+        required: ['summary', 'theme', 'favoriteGenres', 'showFriends'], properties: {
+          ...customizationProperties,
+          avatarUpload: { type: 'string', nullable: true, maxLength: 2796204 },
+          coverUpload: { type: 'string', nullable: true, maxLength: 2796204 },
+        },
+      }, response: { 200: customizationSchema },
+    },
+  }, (request, reply) => ownProfile(request, reply, async identity => {
+    const owner = await readAccount(pool, identity);
+    if (!owner) return null;
+    if (imageOperations >= 2) return reply.header('retry-after', '1').code(429).send({ status: 'retry_later' });
+    const draft = request.body;
+    draft.summary = draft.summary.normalize('NFC').trim();
+    if (/[\p{Cs}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(draft.summary))
+      return reply.code(400).send({ status: 'invalid_summary' });
+    ++imageOperations;
+    let avatar, cover;
+    try {
+      avatar = await normalizeProfileImage(draft.avatarUpload, false);
+      cover = await normalizeProfileImage(draft.coverUpload, true);
+    } catch {
+      return reply.code(400).send({ status: 'invalid_image' });
+    } finally { --imageOperations; }
+    return saveCustomization(pool, identity, draft, avatar, cover);
+  }));
 
   app.get('/v1/me/friends', {
     schema: { security: ownProfileResponse.security, response: { 200: friendListSchema } },

@@ -6,6 +6,7 @@ import { derivePassword, nativeSessionHash } from './native-auth.js';
 // Explicit column lists keep authentication secrets and future internal fields
 // out of exports. All queries run under one consistent, read-only snapshot.
 const datasets = [
+  ['profile_customization', 'SELECT summary, theme, favorite_genres, show_friends, avatar, cover FROM profile_customizations WHERE profile_id = $1'],
   ['profile', `SELECT profile_id, issuer, subject, display_name, visibility, created_at,
     share_play_time, share_launcher_activity, email, email_verified
     FROM accounts LEFT JOIN account_credentials ON account_id = id WHERE profile_id = $1`],
