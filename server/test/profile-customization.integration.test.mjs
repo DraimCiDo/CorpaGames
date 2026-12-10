@@ -43,10 +43,10 @@ test('profile appearance sanitizes images, persists edits and respects visibilit
   const style = saved.json();
   assert.equal(style.summary, draft.summary.trim());
   for (const [key, width, height] of [['avatar', 256, 256], ['cover', 1280, 320]]) {
-    assert.match(style[key], /^data:image\/webp;base64,/);
+    assert.match(style[key], /^data:image\/jpeg;base64,/);
     const meta = await sharp(Buffer.from(style[key].split(',')[1], 'base64')).metadata();
     assert.equal(meta.width, width); assert.equal(meta.height, height);
-    assert.equal(meta.format, 'webp'); assert.equal(meta.exif, undefined); assert.equal(meta.icc, undefined);
+    assert.equal(meta.format, 'jpeg'); assert.equal(meta.exif, undefined); assert.equal(meta.icc, undefined);
   }
   assert.equal((await request('GET', path, undefined, bob.accessToken)).json().avatar, null);
   assert.deepEqual((await request('GET', profilePath)).json().customization, style);

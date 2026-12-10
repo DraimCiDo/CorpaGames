@@ -464,7 +464,7 @@ interests. They are not inferred from hours or asserted as verified statistics.
 Optional `avatarUpload` and `coverUpload` accept raw base64 PNG/JPEG/WebP files up
 to 2 MiB each. Omit the field to retain its current image; send null to remove it.
 The server checks the file format and decoding, limits decoded input to 12 million
-pixels, strips metadata, crops/resizes to 256×256 and 1280×320, and stores WebP.
+pixels, strips metadata, crops/resizes to 256×256 and 1280×320, and stores JPEG.
 SVG and animated output are not supported. Two image operations run concurrently;
 updates are limited to 20 per minute per IP. The request body limit is 6 MiB.
 When proxying the service, permit requests of this size. The website server action

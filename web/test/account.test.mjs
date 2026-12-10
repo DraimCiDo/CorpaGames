@@ -60,7 +60,7 @@ test('website and launcher API share an account, profile and visibility', { skip
   assert.equal(appearance.headers.get('location'), '/account?saved=appearance');
   const decorated = await (await request(profilePath)).text();
   assert.ok(decorated.includes('Люблю кооператив и стратегии'));
-  assert.ok(decorated.includes('data:image/webp;base64,'));
+  assert.ok(decorated.includes('data:image/jpeg;base64,'));
   assert.ok(decorated.includes('theme-violet'));
   assert.ok(decorated.includes('Стратегии'));
 

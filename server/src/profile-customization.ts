@@ -40,9 +40,9 @@ export async function normalizeProfileImage(value: string | null | undefined, co
   if (!png && !jpeg && !webp) throw new Error('invalid_image');
   const encoded = await sharp(bytes, { limitInputPixels: 12000000, animated: false })
     .rotate().resize(cover ? 1280 : 256, cover ? 320 : 256, { fit: 'cover' })
-    .webp({ quality: 82 }).toBuffer();
+    .flatten({ background: '#18232f' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
   if (encoded.length > 262144) throw new Error('invalid_image');
-  return 'data:image/webp;base64,' + encoded.toString('base64');
+  return 'data:image/jpeg;base64,' + encoded.toString('base64');
 }
 
 export async function saveCustomization(pool: Pool, identity: AccountIdentity, draft: CustomizationDraft,

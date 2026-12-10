@@ -85,13 +85,13 @@ MD.Dialog {
             }
             MD.Label { text: qsTr("%1 / 500 characters").arg(Array.from(summary.text).length) }
             MD.Label { text: qsTr("Profile theme") }
-            QQC.ComboBox { id: theme; Layout.fillWidth: true; model: ProfileAppearance.themes.map(entry => entry.label) }
+            MD.ComboBox { id: theme; Layout.fillWidth: true; model: ProfileAppearance.themes.map(entry => entry.label) }
             MD.Label { text: qsTr("Favorite genres · up to six") }
             Flow {
                 Layout.fillWidth: true
                 Repeater {
                     model: ProfileAppearance.genres
-                    QQC.CheckBox {
+                    MD.CheckBox {
                         required property var modelData
                         text: modelData.label
                         checked: root.draftGenres.includes(modelData.id)
@@ -104,29 +104,35 @@ MD.Dialog {
             MD.Label { text: qsTr("Avatar") }
             Image {
                 Layout.preferredWidth: 96; Layout.preferredHeight: 96
-                source: removeAvatar.checked ? "" : root.avatarPath.toString() || root.account.customization.avatar || ""
+                source: removeAvatar.checked ? "" : (root.avatarPath.toString() && !root.avatarPath.toString().toLowerCase().endsWith(".webp") ? root.avatarPath : root.account.customization.avatar || "")
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 256; sourceSize.height: 256
                 visible: source.toString().length > 0
             }
             MD.Button { text: qsTr("Choose avatar"); onClicked: { filePicker.cover = false; filePicker.open() } }
-            QQC.CheckBox { id: removeAvatar; text: qsTr("Remove avatar") }
+            MD.CheckBox { id: removeAvatar; text: qsTr("Remove avatar") }
             MD.Label { text: qsTr("Profile cover") }
             Image {
                 Layout.fillWidth: true; Layout.preferredHeight: 110
-                source: removeCover.checked ? "" : root.coverPath.toString() || root.account.customization.cover || ""
+                source: removeCover.checked ? "" : (root.coverPath.toString() && !root.coverPath.toString().toLowerCase().endsWith(".webp") ? root.coverPath : root.account.customization.cover || "")
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 1280; sourceSize.height: 320
                 visible: source.toString().length > 0
             }
             MD.Button { text: qsTr("Choose cover"); onClicked: { filePicker.cover = true; filePicker.open() } }
-            QQC.CheckBox { id: removeCover; text: qsTr("Remove cover") }
+            MD.CheckBox { id: removeCover; text: qsTr("Remove cover") }
             MD.Label {
                 Layout.fillWidth: true
                 text: qsTr("PNG, JPEG or WebP, up to 2 MiB each. Images are cropped to fit.")
                 wrapMode: Text.WordWrap
             }
-            QQC.CheckBox { id: showFriends; text: qsTr("Show friend count and public friend profiles") }
+            MD.Label {
+                Layout.fillWidth: true
+                visible: root.avatarPath.toString().toLowerCase().endsWith(".webp") || root.coverPath.toString().toLowerCase().endsWith(".webp")
+                text: qsTr("Image selected. Preview updates after saving.")
+                wrapMode: Text.WordWrap
+            }
+            MD.CheckBox { id: showFriends; text: qsTr("Show friend count and public friend profiles") }
             MD.Label {
                 Layout.fillWidth: true
                 text: qsTr("Appearance and favorite genres follow profile visibility. Time and activity use their separate privacy settings.")

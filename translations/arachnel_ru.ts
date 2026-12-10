@@ -7644,5 +7644,9 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>Image selected. Preview updates after saving.</source>
+        <translation>Изображение выбрано. Предпросмотр обновится после сохранения.</translation>
+    </message>
 </context>
 </TS>
