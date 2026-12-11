@@ -19,6 +19,7 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QSharedPointer>
 #include <QUrl>
 
@@ -447,20 +448,55 @@ bool HttpDownloadSession::addBundle(const QString& jobId, const QStringList& url
             file->name = url.fileName();
         members.append({reference, *file});
     }
-    if (declared && members.size() > 1) {
-        std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
-            return archiveVolume(a.second.name).number < archiveVolume(b.second.name).number;
-        });
+    if (declared) {
+        QSet<QString> names;
+        QMap<QString, QMap<int, ArchiveVolume>> families;
+        for (const auto& member : members) {
+            const auto name = member.second.name.toCaseFolded();
+            if (names.contains(name))
+                return false;
+            names.insert(name);
+            const auto volume = archiveVolume(member.second.name);
+            if (volume.kind == ArchiveVolumeKind::Single)
+                continue;
+            auto& series = families[volume.family()];
+            if (series.contains(volume.number))
+                return false;
+            series.insert(volume.number, volume);
+        }
+        for (const auto& series : families) {
+            const auto first = series.first();
+            int expected = 1;
+            for (auto part = series.cbegin(); part != series.cend(); ++part, ++expected) {
+                if (part.key() != expected
+                    || part.value().nameFor(part.key()).compare(first.nameFor(expected), Qt::CaseInsensitive) != 0)
+                    return false;
+            }
+        }
+        const auto first = archiveVolume(members.first().second.name);
+        const bool sameSeries = first.kind != ArchiveVolumeKind::Single
+            && std::all_of(members.cbegin(), members.cend(), [&](const auto& member) {
+                return archiveVolume(member.second.name).family() == first.family();
+            });
+        if (sameSeries) {
+            std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
+                return archiveVolume(a.second.name).number < archiveVolume(b.second.name).number;
+            });
+        }
+        for (auto& member : members) {
+            const auto volume = archiveVolume(member.second.name);
+            if (volume.kind != ArchiveVolumeKind::Single)
+                member.second.name = families.value(volume.family()).first().nameFor(volume.number);
+        }
     }
     const auto first = archiveVolume(members.first().second.name);
-    if (first.kind == ArchiveVolumeKind::Single ? members.size() > 1 : first.number != 1)
+    if (!declared && (first.kind == ArchiveVolumeKind::Single ? members.size() > 1 : first.number != 1))
         return false;
     QStringList orderedUrls;
     QList<CatalogDownloadFile> files;
     for (qsizetype i = 0; i < members.size(); ++i) {
         auto file = members.at(i).second;
-        const auto name = declared && members.size() == 1
-            ? file.name : first.nameFor(static_cast<int>(i + 1));
+        const auto name = declared ? file.name : first.nameFor(static_cast<int>(i + 1));
         if (sanitizeDownloadFileName(name) != name || file.name.compare(name, Qt::CaseInsensitive) != 0)
             return false;
         file.name = name;
