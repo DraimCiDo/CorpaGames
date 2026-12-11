@@ -611,8 +611,10 @@ void CoreController::restoreCloudSaveAndLaunch()
     }
     m_cloudLaunchRestoring = true;
     restoreCloudSave(game, m_cloudLaunchHead);
-    if (!m_cloudSaveRestoring)
+    if (!m_cloudSaveRestoring) {
         resolveCloudSaveLaunch(false);
+        showNotice(QCoreApplication::translate("Core", "Could not restore cloud saves. Launch was cancelled."));
+    }
 }
 
 void CoreController::rememberCloudSaveSession(const QString& gameId)
@@ -771,6 +773,13 @@ void CoreController::restoreCloudSave(const QString& gameId, const QString& revi
         || !m_cloudSaveBusyGame.isEmpty() || gameRunning() || m_runtimeSetupInProgress
         || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
         return;
+    QSettings settings;
+    settings.setValue(selection.settingsKey + QStringLiteral("/automaticPaused"), true);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        emit cloudSaveChanged(gameId, QStringLiteral("settings_failed"));
+        return;
+    }
     const auto id = revision.toString(QUuid::WithoutBraces);
     const auto token = m_platformAccount->m_accessToken;
     const auto complete = [this, gameId](const QString& status) {
