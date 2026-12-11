@@ -18,5 +18,8 @@ std::optional<CloudSaveFiles> verifyCloudSave(const QJsonArray& manifest, const 
 QString restoreCloudSaveDirectory(const QString& target, const CloudSaveFiles& files, const QStringList& patterns,
                                   const std::atomic_bool* cancelled = nullptr);
 bool recoverCloudSaveDirectory(const QString& target);
+QString migrateInstallationSaveDirectory(const QString& source, const QString& target,
+                                        const QStringList& sourcePatterns, const QStringList& targetPatterns,
+                                        const QString& backupRoot = {}, bool backupOnly = false);
 
 } // namespace arachnel::core

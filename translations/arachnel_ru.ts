@@ -3049,6 +3049,14 @@
         <source>Could not delete the cloud save version.</source>
         <translation>Не удалось удалить облачную версию.</translation>
     </message>
+    <message>
+        <source>Could not preserve local saves. Installation was not confirmed.</source>
+        <translation>Не удалось перенести локальные сохранения. Установка не подтверждена.</translation>
+    </message>
+    <message>
+        <source>Local saves for %1 were backed up in the library folder. Transfer them manually for this build.</source>
+        <translation>Сохранения %1 скопированы в папку библиотеки. Для этой сборки нужен ручной перенос.</translation>
+    </message>
 </context>
 <context>
     <name>CrashReportDialog</name>

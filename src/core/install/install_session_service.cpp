@@ -145,7 +145,7 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
                 installed = commitInstalledCatalogGame(entry, sourceId, savePath, libId, result.installPath,
                                                        detectedKind, awaitingCommit || installedSeparately ? receipt : QString());
                 if (!installed)
-                    error = QCoreApplication::translate("Core", "Could not save the game library");
+                    error = m_lastCommitError;
             } else if (result.success) {
                 error = QStringLiteral("Missing installation directory");
             }
@@ -299,7 +299,7 @@ void InstallSessionService::completePluginDownload(const CatalogEntry& entry, co
                                                    const QString& artifactPath, const QString& jobId)
 {
     if (!commitInstalledCatalogGame(entry, sourceId, savePath, libraryId, artifactPath, entry.installKind)) {
-        const auto error = QCoreApplication::translate("Core", "Could not save the game library");
+        const auto error = m_lastCommitError;
         clearSession(entry.id);
         m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"), QStringLiteral("Install failed: %1").arg(error));
         m_hooks.showNotice(error, true);

@@ -325,6 +325,9 @@ void CoreController::initializeServices()
     };
     installHooks.offerManualInstall = [this](const JobEntry& job) { offerManualInstallForJob(job); };
     installHooks.reconcileJobInstallState = [this]() { reconcileJobInstallState(); };
+    installHooks.preserveInstallationSaves = [this](const LibraryGame& previous, const LibraryGame& next, const QString& previousRoot) {
+        return preserveInstallationSaves(previous, next, previousRoot);
+    };
     installHooks.syncLibrary = [this]() { syncLibraryFromStore(); };
     installHooks.recalculateLibraryUpdates = [this]() {
         if (!m_catalogCache.isEmpty())

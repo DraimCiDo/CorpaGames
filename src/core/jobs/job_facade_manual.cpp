@@ -292,7 +292,7 @@ void CoreController::confirmManualInstall(const QString& jobId)
 
     const InstallKind kind = detectInstallKindForEntry(job.sourceId, artifact);
     if (!commitInstalledCatalogGame(*entry, job.sourceId, artifact, job.libraryId, installFolder, kind, executable)) {
-        const auto error = QCoreApplication::translate("Core", "Could not save the game library");
+        const auto error = m_installSessionService->lastCommitError();
         m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"), QStringLiteral("Install failed: %1").arg(error));
         showNotice(error);
         return;

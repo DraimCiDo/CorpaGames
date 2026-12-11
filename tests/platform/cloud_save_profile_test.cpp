@@ -49,8 +49,57 @@ private slots:
     void verifiesDownloadedBytesAndProfilePaths();
     void restoresUsingBackupAndPreservesUnrelatedFiles();
     void recoversAnInterruptedDirectorySwap();
+    void migratesInstallationSavesWithoutChangingUnrelatedFiles();
     void omitsOnlyFilesMatchingTheBaseManifest();
 };
+
+void CloudSaveProfileTest::migratesInstallationSavesWithoutChangingUnrelatedFiles()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto source = directory.filePath(QStringLiteral("old-saves"));
+    const auto target = directory.filePath(QStringLiteral("new-saves"));
+    QVERIFY(QDir().mkpath(source));
+    QVERIFY(QDir().mkpath(target));
+    writeFile(QDir(source).filePath(QStringLiteral("slot.sav")), "player progress");
+    writeFile(QDir(source).filePath(QStringLiteral("obsolete.dll")), "old binary");
+    writeFile(QDir(target).filePath(QStringLiteral("slot.sav")), "installer default");
+    writeFile(QDir(target).filePath(QStringLiteral("settings.json")), "new settings");
+    QCOMPARE(migrateInstallationSaveDirectory(source, target, {"*.sav"}, {"*.sav"}), QStringLiteral("restored_backup"));
+    QCOMPARE(readFile(QDir(target).filePath(QStringLiteral("slot.sav"))), QByteArray("player progress"));
+    QCOMPARE(readFile(QDir(target).filePath(QStringLiteral("settings.json"))), QByteArray("new settings"));
+    QVERIFY(!QFileInfo::exists(QDir(target).filePath(QStringLiteral("obsolete.dll"))));
+    QCOMPARE(readFile(QDir(source).filePath(QStringLiteral("slot.sav"))), QByteArray("player progress"));
+    const auto backups = QDir(directory.path()).entryList({QStringLiteral(".corpagames-update-saves-*")}, QDir::Dirs | QDir::Hidden);
+    QCOMPARE(backups.size(), 1);
+    QCOMPARE(readFile(QDir(directory.path()).filePath(backups.first() + QStringLiteral("/previous/slot.sav"))), QByteArray("player progress"));
+    QCOMPARE(migrateInstallationSaveDirectory(source, target, {"*.sav"}, {"*.sav"}), QStringLiteral("unchanged"));
+    QCOMPARE(migrateInstallationSaveDirectory(source, target, {"*.sav"}, {"*.dat"}), QStringLiteral("unavailable"));
+    QCOMPARE(readFile(QDir(target).filePath(QStringLiteral("slot.sav"))), QByteArray("player progress"));
+    QCOMPARE(migrateInstallationSaveDirectory(directory.filePath(QStringLiteral("missing")), target, {"*.sav"}, {"*.sav"}), QStringLiteral("empty"));
+    const auto unsupported = directory.filePath(QStringLiteral("new-version/missing-parent/saves"));
+    QCOMPARE(migrateInstallationSaveDirectory(source, unsupported, {"*.sav"}, {"*.sav"}, directory.path(), true), QStringLiteral("backed_up"));
+    QVERIFY(!QFileInfo::exists(unsupported));
+    const auto allBackups = QDir(directory.path()).entryList({QStringLiteral(".corpagames-update-saves-*")}, QDir::Dirs | QDir::Hidden);
+    QCOMPARE(allBackups.size(), 2);
+    for (const auto& backup : allBackups)
+        QCOMPARE(readFile(QDir(directory.path()).filePath(backup + QStringLiteral("/previous/slot.sav"))), QByteArray("player progress"));
+    const auto blocked = directory.filePath(QStringLiteral("not-a-directory"));
+    writeFile(blocked, "keep this file");
+    QCOMPARE(migrateInstallationSaveDirectory(source, blocked, {"*.sav"}, {"*.sav"}), QStringLiteral("unavailable"));
+    QCOMPARE(readFile(blocked), QByteArray("keep this file"));
+#ifndef Q_OS_WIN
+    const auto alias = directory.filePath(QStringLiteral("linked-saves"));
+    QVERIFY(QFile::link(source, alias));
+    QCOMPARE(migrateInstallationSaveDirectory(alias, target, {"*.sav"}, {"*.sav"}), QStringLiteral("unavailable"));
+#endif
+    QFile huge(QDir(source).filePath(QStringLiteral("large.sav")));
+    QVERIFY(huge.open(QIODevice::WriteOnly));
+    QVERIFY(huge.resize(cloudSaveMaxBytes + 1));
+    huge.close();
+    QCOMPARE(migrateInstallationSaveDirectory(source, target, {"*.sav"}, {"*.sav"}), QStringLiteral("unavailable"));
+    QCOMPARE(readFile(QDir(target).filePath(QStringLiteral("slot.sav"))), QByteArray("player progress"));
+}
 
 void CloudSaveProfileTest::validatesSignedSelectorAndRejectsTampering()
 {

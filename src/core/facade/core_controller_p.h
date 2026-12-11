@@ -4,6 +4,8 @@
     explicit CoreController(QObject* parent = nullptr);
     void initializeServices();
     ConfiguredCloudSave configuredCloudSave(const QString& gameId) const;
+    ConfiguredCloudSave configuredCloudSave(const LibraryGame& game, QVector<GameLaunchOption> options = {}) const;
+    bool preserveInstallationSaves(const LibraryGame& previous, const LibraryGame& next, const QString& previousRoot);
     bool prepareCloudSaveLaunch(const QString& gameId);
     bool checkCloudSaveBeforeLaunch(const QString& gameId, const QString& optionId);
     void launchPreparedGame(const QString& gameId, const QString& optionId);

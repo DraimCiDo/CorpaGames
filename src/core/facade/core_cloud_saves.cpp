@@ -153,9 +153,17 @@ void consumeResponse(QNetworkReply* reply, qsizetype limit, QObject* context,
 
 ConfiguredCloudSave CoreController::configuredCloudSave(const QString& gameId) const
 {
-    const auto publicKey = QByteArray::fromBase64(QByteArrayLiteral(CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY), QByteArray::Base64UrlEncoding);
     const auto* game = m_libraryStore.gameById(gameId);
-    if (!game || game->platformGameId.isEmpty() || game->installPath.isEmpty() || publicKey.size() != 32)
+    return game ? configuredCloudSave(*game, m_launchController ? m_launchController->availableLaunchOptions(gameId)
+                                                               : game->launchOptions) : ConfiguredCloudSave{};
+}
+
+ConfiguredCloudSave CoreController::configuredCloudSave(const LibraryGame& installation, QVector<GameLaunchOption> options) const
+{
+    const auto* game = &installation;
+    const auto& gameId = game->id;
+    const auto publicKey = QByteArray::fromBase64(QByteArrayLiteral(CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY), QByteArray::Base64UrlEncoding);
+    if (game->platformGameId.isEmpty() || game->installPath.isEmpty() || publicKey.size() != 32)
         return {};
     const auto appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (appData.isEmpty())
@@ -168,8 +176,17 @@ ConfiguredCloudSave CoreController::configuredCloudSave(const QString& gameId) c
     if (profiles.isEmpty())
         return {};
 
-    const auto options = m_launchController ? m_launchController->availableLaunchOptions(gameId) : game->launchOptions;
-    const auto runtime = nativeRuntime(*game, options);
+    LibraryGame runtimeGame = installation;
+    if (options.isEmpty() && m_pluginHost) {
+        if (auto* plugin = m_pluginHost->plugin(game->sourceId)) {
+            options = plugin->launchOptions(installation);
+            if (runtimeGame.executableOverride.isEmpty())
+                runtimeGame.executableOverride = plugin->launchInfo(installation).executable;
+        }
+    }
+    if (options.isEmpty())
+        options = game->launchOptions;
+    const auto runtime = nativeRuntime(runtimeGame, options);
     const auto* profile = selectSaveProfile(profiles, {
         game->platformGameId, game->sourceId, game->id, game->version, runtime, game->selectedLaunchOptionId,
     });
@@ -185,6 +202,68 @@ ConfiguredCloudSave CoreController::configuredCloudSave(const QString& gameId) c
         });
     }
     return {*profile, directory, settingsKey};
+}
+
+bool CoreController::preserveInstallationSaves(const LibraryGame& previous, const LibraryGame& next,
+                                              const QString& previousRoot)
+{
+    if (previous.sourceId != next.sourceId || previous.id != next.id || previousRoot.isEmpty())
+        return true;
+    LibraryGame sourceGame = previous;
+    const auto relocate = [&previous, &previousRoot](const QString& path) {
+        const auto relative = QDir(previous.installPath).relativeFilePath(path);
+        return portableSavePath(relative) ? QDir(previousRoot).filePath(relative) : path;
+    };
+    sourceGame.installPath = previousRoot;
+    if (!sourceGame.executableOverride.isEmpty())
+        sourceGame.executableOverride = relocate(sourceGame.executableOverride);
+    for (auto& option : sourceGame.launchOptions)
+        option.executable = relocate(option.executable);
+    const auto source = configuredCloudSave(sourceGame);
+    const auto target = configuredCloudSave(next);
+    if (source.profile.slot.isEmpty() || source.profile.root != QLatin1String("install"))
+        return true;
+    const bool compatible = target.profile.slot == source.profile.slot && target.profile.root == QLatin1String("install")
+        && source.profile.runtime == target.profile.runtime && source.profile.gameId == target.profile.gameId;
+    if (!cloudSavePlainEntry(previousRoot) || !cloudSavePlainEntry(next.installPath))
+        return false;
+    QString directory = QFileInfo(previousRoot).canonicalFilePath();
+    if (directory.isEmpty() || !cloudSavePlainEntry(directory))
+        return false;
+    for (const auto& part : source.profile.directory.split(u'/')) {
+        directory = QDir(directory).filePath(part);
+        const QFileInfo entry(directory);
+        if (!entry.exists() && !entry.isSymLink() && !entry.isJunction())
+            return true;
+        if (!entry.isDir() || !cloudSavePlainEntry(directory))
+            return false;
+    }
+    QString destination = QFileInfo(next.installPath).canonicalFilePath();
+    if (destination.isEmpty() || !cloudSavePlainEntry(destination))
+        return false;
+    if (!compatible) {
+        const auto result = migrateInstallationSaveDirectory(directory,
+            QDir(next.installPath).filePath(source.profile.directory), source.profile.patterns, source.profile.patterns,
+            QFileInfo(next.installPath).absolutePath(), true);
+        if (result == QLatin1String("backed_up"))
+            showNotice(QCoreApplication::translate("Core", "Local saves for %1 were backed up in the library folder. Transfer them manually for this build.").arg(next.title));
+        return result == QLatin1String("backed_up") || result == QLatin1String("empty");
+    }
+    const auto parts = target.profile.directory.split(u'/');
+    for (qsizetype index = 0; index < parts.size() - 1; ++index) {
+        destination = QDir(destination).filePath(parts[index]);
+        const QFileInfo entry(destination);
+        if (!entry.exists() && !entry.isSymLink() && !entry.isJunction() && !QDir().mkdir(destination))
+            return false;
+        if (!QFileInfo(destination).isDir() || !cloudSavePlainEntry(destination))
+            return false;
+    }
+    destination = checkedSaveDirectory(next.installPath, target.profile.directory, true);
+    if (destination.isEmpty())
+        return false;
+    const auto result = migrateInstallationSaveDirectory(directory, destination, source.profile.patterns, target.profile.patterns, QFileInfo(next.installPath).absolutePath());
+    return result == QLatin1String("empty") || result == QLatin1String("unchanged")
+        || result == QLatin1String("restored") || result == QLatin1String("restored_backup");
 }
 
 QVariantMap CoreController::cloudSaveInfo(const QString& gameId) const

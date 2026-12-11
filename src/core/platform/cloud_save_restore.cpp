@@ -10,9 +10,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonObject>
+#include <QJsonDocument>
 #include <QLockFile>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QTemporaryDir>
 #include <QSet>
 #include <QUuid>
 #include <algorithm>
@@ -296,6 +298,59 @@ QString restoreCloudSaveDirectory(const QString& target, const CloudSaveFiles& f
     if (!recover(target, work))
         return QStringLiteral("recovery_pending");
     return hadOriginal ? QStringLiteral("restored_backup") : QStringLiteral("restored");
+}
+
+QString migrateInstallationSaveDirectory(const QString& source, const QString& target,
+                                        const QStringList& sourcePatterns, const QStringList& targetPatterns,
+                                        const QString& backupRoot, bool backupOnly)
+{
+    const QFileInfo original(source);
+    if (!original.exists() && !original.isSymLink() && !original.isJunction())
+        return QStringLiteral("empty");
+    const auto snapshot = captureCloudSave(source, sourcePatterns);
+    if (snapshot.status == QLatin1String("empty"))
+        return snapshot.status;
+    if (snapshot.status != QLatin1String("ready"))
+        return QStringLiteral("unavailable");
+    if (!backupOnly && exists(target) && !plainDirectory(target))
+        return QStringLiteral("unavailable");
+    if (!backupOnly && captureCloudSave(target, targetPatterns).files == snapshot.files)
+        return QStringLiteral("unchanged");
+    QByteArray bytes;
+    QJsonArray manifest;
+    for (const auto& value : snapshot.files) {
+        auto file = value.toObject();
+        bytes += QByteArray::fromBase64(file.take(QStringLiteral("data")).toString().toLatin1());
+        manifest.append(file);
+    }
+    const auto files = verifyCloudSave(manifest, bytes, targetPatterns);
+    const auto parent = backupRoot.isEmpty() ? QFileInfo(target).absolutePath() : backupRoot;
+    if (!files || !QDir::isAbsolutePath(target) || !QDir::isAbsolutePath(parent) || !plainDirectory(parent))
+        return QStringLiteral("unavailable");
+    QTemporaryDir backup(parent + QStringLiteral("/.corpagames-update-saves-XXXXXX"));
+    if (!backup.isValid())
+        return QStringLiteral("unavailable");
+    for (auto file = files->cbegin(); file != files->cend(); ++file) {
+        const auto path = QDir(backup.path()).filePath(QStringLiteral("previous/") + file.key());
+        if (!QDir().mkpath(QFileInfo(path).absolutePath()))
+            return QStringLiteral("unavailable");
+        QSaveFile output(path);
+        if (!output.open(QIODevice::WriteOnly) || output.write(file.value()) != file.value().size() || !output.commit())
+            return QStringLiteral("unavailable");
+    }
+    QSaveFile metadata(QDir(backup.path()).filePath(QStringLiteral("snapshot.json")));
+    const auto record = QJsonDocument(QJsonObject{{QStringLiteral("target"), target},
+        {QStringLiteral("createdAt"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate)}}).toJson();
+    if (!metadata.open(QIODevice::WriteOnly) || metadata.write(record) != record.size() || !metadata.commit())
+        return QStringLiteral("unavailable");
+    if (backupOnly) {
+        backup.setAutoRemove(false);
+        return QStringLiteral("backed_up");
+    }
+    const auto result = restoreCloudSaveDirectory(target, *files, targetPatterns);
+    if (result == QLatin1String("restored") || result == QLatin1String("restored_backup"))
+        backup.setAutoRemove(false);
+    return result;
 }
 
 } // namespace arachnel::core
