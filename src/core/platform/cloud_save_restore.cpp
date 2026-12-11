@@ -46,6 +46,39 @@ bool plainDirectory(const QString& path)
     return cloudSavePlainEntry(path) && QFileInfo(path).isDir();
 }
 
+bool prepareSaveParent(const QString& target, bool create, const std::atomic_bool* cancelled = nullptr)
+{
+    if (!QDir::isAbsolutePath(target) || QDir::cleanPath(target) != target
+        || !portableSavePath(QFileInfo(target).fileName()))
+        return false;
+    QString parent = QFileInfo(target).absolutePath();
+    QStringList missing;
+    while (!exists(parent)) {
+        const QFileInfo entry(parent);
+        if (!portableSavePath(entry.fileName()) || entry.fileName().contains(u'/'))
+            return false;
+        missing.prepend(parent);
+        const auto next = entry.absolutePath();
+        if (next == parent)
+            return false;
+        parent = next;
+    }
+    if (!plainDirectory(parent) || QFileInfo(parent).canonicalFilePath() != parent)
+        return false;
+    if (!create)
+        return true;
+    for (const auto& path : missing) {
+        if (cancelled && cancelled->load())
+            return false;
+        if (!exists(path) && (!QDir().mkdir(path)
+            || !QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner)))
+            return false;
+        if (!plainDirectory(path) || QFileInfo(path).canonicalFilePath() != path)
+            return false;
+    }
+    return true;
+}
+
 class PathSet {
 public:
     bool add(const QString& path, bool directory)
@@ -224,6 +257,10 @@ std::optional<CloudSaveFiles> verifyCloudSave(const QJsonArray& manifest, const 
 
 bool recoverCloudSaveDirectory(const QString& target)
 {
+    if (!prepareSaveParent(target, false))
+        return false;
+    if (!QFileInfo(QFileInfo(target).absolutePath()).exists())
+        return true;
     const auto path = workPath(target);
     if (path.isEmpty())
         return false;
@@ -237,14 +274,21 @@ bool recoverCloudSaveDirectory(const QString& target)
 QString restoreCloudSaveDirectory(const QString& target, const CloudSaveFiles& files, const QStringList& patterns,
                                   const std::atomic_bool* cancelled)
 {
-    const auto path = workPath(target);
-    if (path.isEmpty() || files.isEmpty())
+    if (files.isEmpty())
         return QStringLiteral("restore_failed");
     PathSet paths;
     for (auto file = files.cbegin(); file != files.cend(); ++file) {
         if (!paths.add(file.key(), false) || !permitted(file.key(), patterns))
             return QStringLiteral("invalid_cloud_save");
     }
+
+    if (cancelled && cancelled->load())
+        return QStringLiteral("cancelled");
+    if (!prepareSaveParent(target, true, cancelled))
+        return cancelled && cancelled->load() ? QStringLiteral("cancelled") : QStringLiteral("restore_failed");
+    const auto path = workPath(target);
+    if (path.isEmpty())
+        return QStringLiteral("restore_failed");
 
     QLockFile lock(path + QStringLiteral(".lock"));
     lock.setStaleLockTime(0);

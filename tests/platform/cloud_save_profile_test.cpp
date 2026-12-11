@@ -50,8 +50,47 @@ private slots:
     void restoresUsingBackupAndPreservesUnrelatedFiles();
     void recoversAnInterruptedDirectorySwap();
     void migratesInstallationSavesWithoutChangingUnrelatedFiles();
+    void restoresBeforeTheFirstLaunchWithoutFollowingLinks();
     void omitsOnlyFilesMatchingTheBaseManifest();
 };
+
+void CloudSaveProfileTest::restoresBeforeTheFirstLaunchWithoutFollowingLinks()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const auto target = root.filePath(QStringLiteral("New/Game/Saves"));
+    QVERIFY(checkedSaveDirectory(root.path(), QStringLiteral("New/Game/Saves")).isEmpty());
+    QCOMPARE(checkedSaveDirectory(root.path(), QStringLiteral("New/Game/Saves"), true), target);
+    QVERIFY(recoverCloudSaveDirectory(target));
+    QVERIFY(!QFileInfo::exists(root.filePath(QStringLiteral("New"))));
+    const CloudSaveFiles files{{QStringLiteral("slot.sav"), QByteArray("cloud progress")}};
+    QCOMPARE(restoreCloudSaveDirectory(target, files, {QStringLiteral("*.sav")}), QStringLiteral("restored"));
+    QCOMPARE(readFile(QDir(target).filePath(QStringLiteral("slot.sav"))), QByteArray("cloud progress"));
+    QVERIFY(recoverCloudSaveDirectory(target));
+    const auto invalid = root.filePath(QStringLiteral("Invalid/Game/Saves"));
+    QCOMPARE(restoreCloudSaveDirectory(invalid, {{QStringLiteral("../outside.sav"), "bad"}}, {QStringLiteral("*.sav")}), QStringLiteral("invalid_cloud_save"));
+    QVERIFY(!QFileInfo::exists(root.filePath(QStringLiteral("Invalid"))));
+    const auto cancelled = root.filePath(QStringLiteral("Cancelled/Game/Saves"));
+    const std::atomic_bool stop(true);
+    QCOMPARE(restoreCloudSaveDirectory(cancelled, files, {QStringLiteral("*.sav")}, &stop), QStringLiteral("cancelled"));
+    QVERIFY(!QFileInfo::exists(root.filePath(QStringLiteral("Cancelled"))));
+    const auto blocked = root.filePath(QStringLiteral("File"));
+    writeFile(blocked, "keep this file");
+    QVERIFY(checkedSaveDirectory(root.path(), QStringLiteral("File/Game/Saves"), true).isEmpty());
+    QVERIFY(!recoverCloudSaveDirectory(QDir(blocked).filePath(QStringLiteral("Game/Saves"))));
+    QCOMPARE(restoreCloudSaveDirectory(QDir(blocked).filePath(QStringLiteral("Game/Saves")), files, {QStringLiteral("*.sav")}), QStringLiteral("restore_failed"));
+    QCOMPARE(readFile(blocked), QByteArray("keep this file"));
+#ifndef Q_OS_WIN
+    QTemporaryDir outside;
+    QVERIFY(outside.isValid());
+    QVERIFY(QFile::link(outside.path(), root.filePath(QStringLiteral("Alias"))));
+    QVERIFY(checkedSaveDirectory(root.path(), QStringLiteral("Alias/Game/Saves"), true).isEmpty());
+    const auto linked = root.filePath(QStringLiteral("Alias/Game/Saves"));
+    QVERIFY(!recoverCloudSaveDirectory(linked));
+    QCOMPARE(restoreCloudSaveDirectory(linked, files, {QStringLiteral("*.sav")}), QStringLiteral("restore_failed"));
+    QVERIFY(!QFileInfo::exists(outside.filePath(QStringLiteral("Game"))));
+#endif
+}
 
 void CloudSaveProfileTest::migratesInstallationSavesWithoutChangingUnrelatedFiles()
 {

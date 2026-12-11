@@ -35,7 +35,7 @@ std::optional<QList<SaveProfile>> parseVerifiedSaveProfiles(const QByteArray& en
 QList<SaveProfile> verifiedSaveProfiles(const QByteArray& envelope, const QByteArray& publicKey);
 const SaveProfile* selectSaveProfile(const QList<SaveProfile>& profiles, const SaveInstallation& installation);
 bool portableSavePath(const QString& path);
-QString checkedSaveDirectory(const QString& anchor, const QString& relative, bool allowMissingLeaf = false);
+QString checkedSaveDirectory(const QString& anchor, const QString& relative, bool allowMissing = false);
 bool cloudSavePlainEntry(const QString& path);
 
 } // namespace arachnel::core
