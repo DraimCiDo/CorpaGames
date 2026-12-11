@@ -49,7 +49,11 @@ if(BUILD_TESTING)
     add_executable(igruha_smoke ../../tests/igruha_smoke.cpp
         ${FREETP_SOURCE}/archive_installer.cpp
         ${FREETP_SOURCE}/installer_runner.cpp)
-    target_include_directories(igruha_smoke PRIVATE ${FREETP_SOURCE})
+    target_sources(igruha_smoke PRIVATE
+        "${ARACHNEL_SDK_DIR}/src/core/jobs/http_download_session.cpp"
+        "${ARACHNEL_SDK_DIR}/src/core/jobs/http_download_session.h")
+    set_target_properties(igruha_smoke PROPERTIES AUTOMOC ON)
+    target_include_directories(igruha_smoke PRIVATE ${FREETP_SOURCE} "${ARACHNEL_SDK_DIR}/src/core/jobs")
     target_link_libraries(igruha_smoke PRIVATE arachnel_plugin_sdk Qt6::Core Qt6::Network)
     set(IGRUHA_TEST_ARGS $<TARGET_FILE:igruha_plugin> "${ARACHNEL_SDK_DIR}/tests/fixtures/portable.iso")
     if(WIN32)

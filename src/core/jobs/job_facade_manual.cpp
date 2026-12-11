@@ -96,6 +96,12 @@ void CoreController::retryInstall(const QString& jobId)
         return;
     }
 
+    if (job->pluginDownload && QFileInfo(artifact).isDir()) {
+        m_installSessionService->completePluginDownload(*entry, job->sourceId, job->savePath,
+                                                       job->libraryId, artifact, job->id);
+        return;
+    }
+
     if (!catalogPatch(QUrl(job->magnetUri)) && !hasInstallHandlerForPath(job->sourceId, artifact)) {
         offerManualInstallForJob(*job);
         return;

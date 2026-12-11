@@ -1,4 +1,10 @@
 #include "plugin_interface.h"
+#include "http_download_session.h"
+#include "catalog_download_files.h"
+#include <QEventLoop>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
 #include "archive_installer.h"
 #include "catalog_parser.h"
 #include "catalog_patch.h"
@@ -227,7 +233,7 @@ bool checkMultipartInstall(ISourcePlugin& plugin, const QString& root)
     return selected.success && QFileInfo::exists(install.targetPath + "/Game.exe");
 }
 
-bool checkInnoReplacement(const QString& root, const QString& fixture)
+bool checkInnoReplacement(ISourcePlugin& plugin, const QString& root, const QString& fixture)
 {
     const QString installer = root + "/standalone/setup.exe";
     const QString target = root + "/standalone-game";
@@ -252,7 +258,8 @@ for argument in "$@"; do
         /DIR=*) destination=${argument#/DIR=} ;;
     esac
 done
-printf MZ > "$destination/New.exe"
+printf '#!/bin/sh\nprintf CORPA_INSTALL_PROBE_OK\n' > "$destination/New.exe"
+chmod +x "$destination/New.exe"
 [ ! -f fail-install ]
 )"))
         return false;
@@ -291,8 +298,67 @@ printf MZ > "$destination/New.exe"
         return false;
     const QString archiveTarget = root + "/archive-installed";
     error.clear();
-    return freetp::installFromArchiveOrPortable(package, archiveTarget, &error, environment) == archiveTarget
-        && QFileInfo::exists(archiveTarget + "/New.exe");
+    if (freetp::installFromArchiveOrPortable(package, archiveTarget, &error, environment) != archiveTarget
+        || !QFileInfo::exists(archiveTarget + "/New.exe"))
+        return false;
+
+    QTcpServer server;
+    if (!server.listen(QHostAddress::LocalHost)) return false;
+    QHash<QByteArray, QByteArray> content;
+    for (const auto& name : {"setup.exe", "setup-1.bin"}) {
+        QFile file(QFileInfo(installer).absoluteDir().filePath(QString::fromLatin1(name)));
+        if (!file.open(QIODevice::ReadOnly)) return false;
+        content.insert('/' + QByteArray(name), file.readAll());
+    }
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [&]() {
+        auto* socket = server.nextPendingConnection();
+        QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket]() {
+            if (!socket->peek(socket->bytesAvailable()).contains("\r\n\r\n")) return;
+            const auto path = socket->readAll().split(' ').value(1);
+            const auto body = content.value(path);
+            socket->write("HTTP/1.1 200 OK\r\nContent-Length: " + QByteArray::number(body.size())
+                + "\r\nConnection: close\r\n\r\n" + body);
+            socket->disconnectFromHost();
+        });
+    });
+    QJsonArray files;
+    for (const auto& name : {"setup.exe", "setup-1.bin"}) {
+        const auto body = content.value('/' + QByteArray(name));
+        files.append(QJsonObject{{"url", QStringLiteral("http://127.0.0.1:%1/").arg(server.serverPort()) + QLatin1String(name)},
+            {"name", QLatin1String(name)}, {"size", body.size()},
+            {"sha256", QString::fromLatin1(QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex())}});
+    }
+    const auto urls = catalogDownloadFiles(QJsonObject{{"downloadFiles", files}});
+    if (!urls || urls->size() != 2) return false;
+    HttpDownloadSession download;
+    QEventLoop loop;
+    QString downloaded;
+    QObject::connect(&download, &HttpDownloadSession::httpFinished, &loop, [&](const QString&, const QString& path) {
+        downloaded = path;
+        loop.quit();
+    });
+    QObject::connect(&download, &HttpDownloadSession::httpFailed, &loop, &QEventLoop::quit);
+    QTimer::singleShot(10000, &loop, &QEventLoop::quit);
+    if (!download.addBundle(QStringLiteral("installer-package"), *urls, {}, root + "/http-package")) return false;
+    loop.exec();
+    if (downloaded.isEmpty()) return false;
+    InstallContext install;
+    install.entryId = QStringLiteral("http-installation-probe");
+    install.title = QStringLiteral("Installation probe");
+    install.sourceId = plugin.id();
+    install.downloadPath = downloaded;
+    install.targetPath = root + "/http-installed";
+    install.protonExecutable = environment.protonExecutable;
+    if (!plugin.analyzeDownload(install).canInstall) return false;
+    const auto result = plugin.installFromDownload(install);
+    if (!result.success || !QFileInfo::exists(result.installPath + "/New.exe")) return false;
+    QProcess game;
+    game.start(result.installPath + "/New.exe", {QStringLiteral("--corpa-install-probe")});
+    if (!game.waitForStarted(5000) || (game.state() != QProcess::NotRunning && !game.waitForFinished(5000)))
+        return false;
+    return game.exitStatus() == QProcess::NormalExit && game.exitCode() == 0
+        && game.readAllStandardOutput().contains("CORPA_INSTALL_PROBE_OK");
 }
 
 #if defined(Q_OS_LINUX)
@@ -394,7 +460,7 @@ int main(int argc, char** argv)
             && write(installerRoot + "/other.exe", "MZ-generic");
         setup.downloadPath = installerRoot + "/other.exe";
         ok = ok && !p->analyzeDownload(setup).canInstall;
-        ok = ok && checkInnoReplacement(tmp.path(), fixture);
+        ok = ok && checkInnoReplacement(*p, tmp.path(), fixture);
         if (!ok)
             qWarning("Standalone installer detection or rollback check failed");
     }

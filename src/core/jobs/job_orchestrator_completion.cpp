@@ -33,7 +33,7 @@ void JobOrchestrator::completeTransfer(const QString& jobId, const QString& arti
 
     job.status = QStringLiteral("completed");
     job.progress = 100;
-    job.detail = job.pluginDownload ? QStringLiteral("Installed") : QStringLiteral("Download complete");
+    job.detail = QStringLiteral("Download complete");
     job.artifactPath = artifactPath;
     job.completedAt = isoNow();
     if (job.transferCompletedAt.isEmpty())

@@ -448,18 +448,25 @@ void CoreController::retryPendingInstalls()
             continue;
         if (job.kind != JobKind::Download && job.kind != JobKind::Update)
             continue;
-        if (!gameNeedsInstall(job.entryId))
+        const auto artifact = downloadInstallArtifact(job);
+        if (artifact.isEmpty())
             continue;
-        if (job.savePath.isEmpty() || !QDir(job.savePath).exists())
+        if (job.pluginDownload) {
+            if (job.detail == QStringLiteral("Installed") || job.detail == QStringLiteral("Установлено")
+                || job.transferCompletedAt.isEmpty() || !QFileInfo(artifact).isDir())
+                continue;
+            const auto entry = resolveCatalogEntry(job.entryId, job.sourceId, &job);
+            if (entry)
+                m_installSessionService->completePluginDownload(*entry, job.sourceId, job.savePath,
+                                                               job.libraryId, artifact, job.id);
             continue;
-        if (!hasInstallHandlerForPath(job.sourceId, job.savePath))
+        }
+        if (!gameNeedsInstall(job.entryId) || !hasInstallHandlerForPath(job.sourceId, artifact))
             continue;
-
         const auto entry = resolveCatalogEntry(job.entryId, job.sourceId, &job);
         if (!entry)
             continue;
-
-        startPluginInstall(*entry, job.sourceId, job.savePath, job.kind, job.libraryId, job.id);
+        startPluginInstall(*entry, job.sourceId, artifact, job.kind, job.libraryId, job.id);
     }
 }
 
