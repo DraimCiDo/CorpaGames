@@ -7097,6 +7097,34 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>Multiplayer announced by the publisher</source>
+        <translation>Мультиплеер, заявленный издателем</translation>
+    </message>
+    <message>
+        <source>Create a room to gather players. A verified connection setup is required to launch together.</source>
+        <translation>Создайте лобби, чтобы собрать игроков. Для совместного запуска нужна проверенная конфигурация подключения.</translation>
+    </message>
+    <message>
+        <source>Publisher: %1</source>
+        <translation>Издатель: %1</translation>
+    </message>
+    <message>
+        <source>Publisher's crossplay statement: %1</source>
+        <translation>Crossplay по данным издателя: %1</translation>
+    </message>
+    <message>
+        <source>Crossplay is not specified in this source.</source>
+        <translation>В этом источнике crossplay не указан.</translation>
+    </message>
+    <message>
+        <source>Source recorded %1</source>
+        <translation>Источник записан %1</translation>
+    </message>
+    <message>
+        <source>Local co-op requires playing on one device or using a Remote Play service supported by the game.</source>
+        <translation>Для локального кооператива нужно одно устройство либо поддерживаемая игрой служба Remote Play.</translation>
+    </message>
+    <message>
         <source>The host needs to select a tested setup before launching together.</source>
         <translation>Для совместного запуска владелец должен выбрать проверенную конфигурацию.</translation>
     </message>

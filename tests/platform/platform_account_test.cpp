@@ -867,6 +867,10 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     QString steamInvitation;
     bool authenticated = false;
     int renewed = 0;
+    bool publishVerifiedSetup = true;
+    const QJsonObject declaration{{"mode", "online_coop"}, {"edition", "Standard"}, {"store", "steam"},
+        {"platform", platform}, {"publisher", "Fixture publisher"}, {"crossplay", "Steam and Epic"},
+        {"evidenceUrl", "https://example.test/publisher/features"}, {"recordedAt", "2026-01-01T00:00:00Z"}};
     respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray&) -> Response {
         if (line.startsWith("POST /v1/auth/login ")) {
             return {"200 OK", "{\"expiresIn\":120,\"profile\":{\"profileId\":\"" + owner
@@ -883,7 +887,7 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
                 {"gameId", QString::fromLatin1(id)}, {"mode", "online_coop"}, {"setup", QJsonObject::fromVariantMap(record)}, {"steamInvitation", steamInvitation},
                 {"members", QJsonArray{QJsonObject{{"profileId", QString::fromLatin1(owner)}}}}}).toJson()};
         if (line.startsWith("GET /v1/lobbies/compatibility?gameId=" + id + " "))
-            return {"200 OK", QJsonDocument(QJsonObject{{"entries", QJsonArray{QJsonObject::fromVariantMap(record)}}}).toJson()};
+            return {"200 OK", QJsonDocument(QJsonObject{{"entries", publishVerifiedSetup ? QJsonArray{QJsonObject::fromVariantMap(record)} : QJsonArray{}}, {"declarations", QJsonArray{declaration}}}).toJson()};
         if (line.startsWith("PUT /v1/lobbies/" + id + "/heartbeat ")) {
             ++renewed;
             return {"200 OK", "{\"expiresAt\":\"2026-01-02T03:04:05Z\"}"};
@@ -905,6 +909,8 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     QVERIFY(lobbies.room().isEmpty());
     lobbies.showRoom(QString::fromLatin1(id));
     QTRY_VERIFY(lobbies.compatibilityLoaded());
+    QCOMPARE(lobbies.declarations().size(), 1);
+    QCOMPARE(lobbies.declarations().first().toMap().value("publisher").toString(), "Fixture publisher");
     QCOMPARE(lobbies.compatibility().first().toMap().value("instructions").toString(), "Join through the game menu.");
     QTRY_VERIFY(!lobbies.checkingInstallations());
     lobbies.launchInstallation(0, "installed");
@@ -951,10 +957,19 @@ void PlatformAccountTest::clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog
     QTRY_VERIFY(!lobbies.checkingInstallations() && !lobbies.busy());
     QCOMPARE(lobbies.compatibility().first().toMap().value("status").toString(), "pending");
     QCOMPARE(steamJoined.size(), 1);
+    publishVerifiedSetup = false;
+    lobbies.showRoom(QString::fromLatin1(id));
+    QTRY_VERIFY(lobbies.compatibilityLoaded() && !lobbies.checkingInstallations());
+    QVERIFY(lobbies.compatibility().isEmpty());
+    QCOMPARE(lobbies.declarations().size(), 1);
+    lobbies.launchInstallation(0, "steam-import-730");
+    QCOMPARE(launched.size(), 1);
+    QCOMPARE(steamJoined.size(), 1);
     account.signOut();
     QVERIFY(lobbies.myRooms().isEmpty() && lobbies.room().isEmpty() && lobbies.invite().isEmpty()
             && lobbies.invitations().isEmpty());
     QVERIFY(lobbies.compatibility().isEmpty() && !lobbies.compatibilityLoaded());
+    QVERIFY(lobbies.declarations().isEmpty());
 }
 
 void PlatformAccountTest::sharesAndRecoversLobbyOnLivePlatform()

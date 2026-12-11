@@ -22,6 +22,8 @@ MD.Dialog {
         lobby => !lobbies.myRooms.some(joined => joined.id === lobby.id))
     readonly property var compatibleSetups: lobbies.compatibility.filter(
         entry => !inRoom || entry.mode === room.mode)
+    readonly property var declaredModes: lobbies.declarations.filter(
+        entry => !inRoom || entry.mode === room.mode)
     readonly property var invitableFriends: Core.platformFriends.contacts
         .filter(contact => contact.relation === "friend"
             && !(room.members ?? []).some(member => member.profileId === contact.profileId))
@@ -121,6 +123,66 @@ MD.Dialog {
                 visible: root.signedIn && text.length > 0
                 text: root.lobbies.notice
                 wrapMode: Text.WordWrap
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.signedIn && root.declaredModes.length > 0
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Multiplayer announced by the publisher")
+                    wrapMode: Text.WordWrap
+                    typescale: MD.Token.typescale.title_medium
+                }
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Create a room to gather players. A verified connection setup is required to launch together.")
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    model: root.declaredModes
+                    ColumnLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            text: [root.modeLabel(modelData.mode), modelData.edition, modelData.store, modelData.platform].join(" · ")
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Publisher: %1").arg(modelData.publisher)
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WordWrap
+                            text: modelData.crossplay ? qsTr("Publisher's crossplay statement: %1").arg(modelData.crossplay)
+                                : qsTr("Crossplay is not specified in this source.")
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.WrapAnywhere
+                            text: modelData.evidenceUrl ?? ""
+                        }
+                        MD.Label {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: qsTr("Source recorded %1").arg(Qt.formatDateTime(new Date(modelData.recordedAt), Qt.locale(), Locale.ShortFormat))
+                        }
+                    }
+                }
+            }
+
+            MD.Label {
+                Layout.fillWidth: true
+                visible: root.signedIn && (root.inRoom ? root.room.mode === "local_coop" : root.lobbies.modes.indexOf("local_coop") >= 0)
+                wrapMode: Text.WordWrap
+                text: qsTr("Local co-op requires playing on one device or using a Remote Play service supported by the game.")
             }
 
             ColumnLayout {

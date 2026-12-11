@@ -28,6 +28,7 @@ class PlatformLobbies final : public QObject
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(QVariantList compatibility READ compatibility NOTIFY compatibilityChanged)
+    Q_PROPERTY(QVariantList declarations READ declarations NOTIFY compatibilityChanged)
     Q_PROPERTY(bool compatibilityLoaded READ compatibilityLoaded NOTIFY compatibilityChanged)
     Q_PROPERTY(bool checkingInstallations READ checkingInstallations NOTIFY compatibilityChanged)
 
@@ -45,6 +46,7 @@ public:
     QString notice() const { return m_notice; }
     QString error() const { return m_error; }
     QVariantList compatibility() const;
+    QVariantList declarations() const { return m_declarations; }
     bool compatibilityLoaded() const { return m_compatibilityLoaded; }
 
     bool checkingInstallations() const { return m_checkingInstallations; }
@@ -113,6 +115,7 @@ private:
     QString m_messageBody;
     QString m_messageId;
     QStringList m_modes;
+    QVariantList m_declarations;
     QVariantList m_publicRooms;
     QVariantList m_myRooms;
     QVariantMap m_room;

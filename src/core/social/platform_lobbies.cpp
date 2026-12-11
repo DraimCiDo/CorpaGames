@@ -532,6 +532,7 @@ void PlatformLobbies::clearCompatibility()
     m_checkingInstallations = false;
     m_installationSetups.clear();
     m_compatibility.clear();
+    m_declarations.clear();
     m_compatibilityGame.clear();
     m_compatibilityLoaded = false;
     emit compatibilityChanged();
@@ -551,6 +552,7 @@ void PlatformLobbies::loadCompatibility(const QString& gameId)
          [this](int status, const QJsonObject& result) {
         if (status == 200 && result.value("entries").isArray()) {
             m_compatibility = result.value("entries").toArray().toVariantList();
+            m_declarations = result.value("declarations").toArray().toVariantList();
             m_compatibilityLoaded = true;
             refreshInstallations();
             emit compatibilityChanged();
