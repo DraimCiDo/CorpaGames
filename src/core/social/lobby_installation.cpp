@@ -70,6 +70,8 @@ QString installationStatus(const QVariantMap& record, const QVariantMap& mapping
 QString lobbyOfferStatus(const QVariantList& records, const QString& mode, const QString& sourceId,
                          const QString& entryId, const QString& version, const QString& platform)
 {
+    if (version.isEmpty())
+        return QStringLiteral("pending");
     bool incompatible = false;
     bool pending = false;
     for (const auto& value : records) {

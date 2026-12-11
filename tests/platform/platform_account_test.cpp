@@ -767,6 +767,11 @@ void PlatformAccountTest::classifiesCatalogReleasesBySourceVersionModeAndPlatfor
     manual.insert("status", "manual");
     QCOMPARE(status({record, pending, manual}), QStringLiteral("manual"));
     QCOMPARE(status({}), QStringLiteral("pending"));
+    auto unknownMapping = mapping;
+    unknownMapping.insert("version", "");
+    manual.insert("installations", QVariantList{unknownMapping});
+    QCOMPARE(lobbyOfferStatus({manual}, "online_coop", "igruha", "igruha-fixture", "", "linux"), QStringLiteral("pending"));
+
 }
 
 void PlatformAccountTest::clearsCatalogReleaseStatusWhenTheLobbyContextChanges()
