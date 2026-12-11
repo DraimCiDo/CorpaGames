@@ -85,6 +85,8 @@
     Q_INVOKABLE void uploadCloudSave(const QString& gameId, bool afterReset = false);
     Q_INVOKABLE void loadCloudSaveHistory(const QString& gameId);
     Q_INVOKABLE void restoreCloudSave(const QString& gameId, const QString& revisionId);
+    Q_INVOKABLE void useCloudSaveVersion(const QString& gameId, const QString& revisionId,
+                                        const QString& generation, const QString& head);
     Q_INVOKABLE void resolveCloudSaveLaunch(bool useLocal);
     Q_INVOKABLE void restoreCloudSaveAndLaunch();
     Q_INVOKABLE void deleteCloudSaveVersion(const QString& gameId, const QString& revisionId, const QString& generation);

@@ -2,6 +2,7 @@
 
 #include "cloud_save_profile.h"
 #include "cloud_save_restore.h"
+#include "cloud_save_resolution.h"
 #include "cloud_save_snapshot.h"
 #include "platform_account.h"
 
@@ -699,6 +700,43 @@ void CoreController::deleteCloudSaveVersion(const QString& gameId, const QString
         if (code == 409 || code == 404)
             loadCloudSaveHistory(gameId);
     });
+}
+
+void CoreController::useCloudSaveVersion(const QString& gameId, const QString& revisionId,
+                                        const QString& generation, const QString& head)
+{
+    const auto selection = configuredCloudSave(gameId);
+    if (selection.settingsKey.isEmpty() || selection.directory.isEmpty()
+        || !m_cloudSaveBusyGame.isEmpty() || !m_cloudLaunchGame.isEmpty()
+        || gameRunning() || m_runtimeSetupInProgress
+        || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool())
+        return;
+    const auto token = m_platformAccount->m_accessToken;
+    m_cloudSaveBusyGame = gameId;
+    m_cloudSaveRestoring = true;
+    emit cloudSaveChanged(gameId, QStringLiteral("selecting_version"));
+    resolveCloudSaveVersion(m_platformAccount->m_network,
+        m_platformAccount->apiRequest(cloudSaveRoute(selection.profile)), selection.settingsKey,
+        {revisionId, generation, head, deviceLabel()}, this,
+        [this, selection, gameId, token](const CloudSaveResolutionResult& result) {
+            m_cloudSaveBusyGame.clear();
+            m_cloudSaveRestoring = false;
+            const auto current = configuredCloudSave(gameId);
+            if (m_platformAccount->m_accessToken != token || current.settingsKey != selection.settingsKey
+                || current.directory != selection.directory || gameRunning() || m_runtimeSetupInProgress
+                || !QSettings().value(selection.settingsKey + QStringLiteral("/enabled")).toBool()) {
+                emit cloudSaveChanged(gameId, QStringLiteral("cancelled"));
+                return;
+            }
+            if (result.status == QLatin1String("selected") || result.status == QLatin1String("selection_conflict")
+                || result.status == QLatin1String("selection_missing"))
+                emit cloudSaveHistoryChanged(gameId, {});
+            if (result.status == QLatin1String("selected")) {
+                restoreCloudSave(gameId, result.revision);
+                return;
+            }
+            emit cloudSaveChanged(gameId, result.status);
+        });
 }
 
 void CoreController::restoreCloudSave(const QString& gameId, const QString& revisionId)

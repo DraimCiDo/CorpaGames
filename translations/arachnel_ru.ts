@@ -6830,6 +6830,42 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>GameDetailsCloudSaves</name>
     <message>
+        <source>Restore locally</source>
+        <translation>Восстановить на этом устройстве</translation>
+    </message>
+    <message>
+        <source>Use selected version for synchronization</source>
+        <translation>Использовать выбранную версию для синхронизации</translation>
+    </message>
+    <message>
+        <source>Use this save version?</source>
+        <translation>Использовать эту версию сохранений?</translation>
+    </message>
+    <message>
+        <source>This makes a copy of the selected version current in the cloud and restores it on this device. Other cloud versions and a local backup remain available. Other devices will see the change before their next launch.</source>
+        <translation>Копия выбранной версии станет текущей в облаке и будет восстановлена на этом устройстве. Остальные облачные версии и локальная резервная копия останутся доступны. Другие устройства увидят изменение перед следующим запуском.</translation>
+    </message>
+    <message>
+        <source>Selecting the version for synchronization…</source>
+        <translation>Выбираем версию для синхронизации…</translation>
+    </message>
+    <message>
+        <source>Cloud saves changed. Refresh the versions and choose again.</source>
+        <translation>Облачные сохранения изменились. Обновите список версий и выберите снова.</translation>
+    </message>
+    <message>
+        <source>The selected cloud version is no longer available. Refresh the versions.</source>
+        <translation>Выбранная облачная версия больше недоступна. Обновите список версий.</translation>
+    </message>
+    <message>
+        <source>Cloud history is full. Delete an older version and try again.</source>
+        <translation>История облака заполнена. Удалите старую версию и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>The cloud version could not be selected. Try again; an unacknowledged request will be retried safely.</source>
+        <translation>Не удалось выбрать облачную версию. Повторите попытку: запрос без подтверждения будет безопасно повторён.</translation>
+    </message>
+    <message>
         <source>Cloud saves</source>
         <translation>Облачные сохранения</translation>
     </message>

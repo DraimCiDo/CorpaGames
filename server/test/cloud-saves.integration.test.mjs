@@ -155,6 +155,10 @@ test('cloud saves retain conflicts, restore versions and isolate accounts on Pos
   const restore = { generation: null, baseRevision: current, sourceRevision: losing.id, device: 'Deck' };
   assert.equal((await request('PUT', restorePath, { ...restore, baseRevision: first }, alice)).json().status, 'head_changed');
   assert.equal((await request('PUT', restorePath, restore, alice)).json().head, restored);
+  assert.deepEqual((await request('GET', version(restored), undefined, alice)).json().manifest, [expectedManifest]);
+  assert.deepEqual(new Set((await history()).versions.map(({ id }) => id)), new Set([first, ...uploads.map(item => item.id), restored]));
+  assert.equal((await request('PUT', `${path}/restores/${randomUUID()}`, { ...restore, baseRevision: current }, alice)).json().status, 'head_changed');
+  assert.equal((await history()).head, restored);
   assert.equal((await request('PUT', restorePath, restore, alice)).json().head, restored);
   assert.equal((await request('DELETE', version(restored), undefined, alice)).statusCode, 409);
   assert.equal((await request('DELETE', version(losing.id), undefined, alice)).statusCode, 200);

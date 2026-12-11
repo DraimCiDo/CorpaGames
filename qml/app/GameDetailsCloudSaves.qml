@@ -38,6 +38,7 @@ DetailsSection {
         history = ({})
         restoreDialog.close()
         deleteDialog.close()
+        selectDialog.close()
     }
     onHistoryScopeChanged: {
         status = ""
@@ -45,6 +46,7 @@ DetailsSection {
         history = ({})
         restoreDialog.close()
         deleteDialog.close()
+        selectDialog.close()
     }
 
     Connections {
@@ -54,6 +56,7 @@ DetailsSection {
                 root.history = ({})
                 restoreDialog.close()
                 deleteDialog.close()
+                selectDialog.close()
             }
         }
     }
@@ -154,7 +157,7 @@ DetailsSection {
             Accessible.name: qsTr("Cloud save version")
         }
         MD.Button {
-            text: qsTr("Restore")
+            text: qsTr("Restore locally")
             enabled: !!root.save.canRestore && !root.save.busy && !Core.gameRunning && !!versionPicker.currentValue
             onClicked: {
                 restoreDialog.revisionId = versionPicker.currentValue
@@ -175,6 +178,36 @@ DetailsSection {
             width: parent.width
             wrapMode: Text.WordWrap
             text: qsTr("The selected version will replace local files covered by this profile. The launcher keeps the previous save folder on this device.")
+        }
+    }
+
+    MD.Button {
+        visible: !!root.save.enabled && Core.account.signedIn && root.versions.length > 0
+        enabled: !!root.save.canRestore && !root.save.busy && !Core.gameRunning
+            && !!root.history.head && !!versionPicker.currentValue && versionPicker.currentValue !== root.history.head
+        text: qsTr("Use selected version for synchronization")
+        onClicked: {
+            selectDialog.revisionId = versionPicker.currentValue
+            selectDialog.generation = root.history.generation ?? ""
+            selectDialog.head = root.history.head
+            selectDialog.open()
+        }
+    }
+
+    MD.Dialog {
+        id: selectDialog
+        property string revisionId: ""
+        property string generation: ""
+        property string head: ""
+        title: qsTr("Use this save version?")
+        modal: true
+        width: Math.min(420, root.width)
+        standardButtons: QQC.Dialog.Ok | QQC.Dialog.Cancel
+        onAccepted: Core.useCloudSaveVersion(root.gameId, revisionId, generation, head)
+        MD.Label {
+            width: parent.width
+            wrapMode: Text.WordWrap
+            text: qsTr("This makes a copy of the selected version current in the cloud and restores it on this device. Other cloud versions and a local backup remain available. Other devices will see the change before their next launch.")
         }
     }
 
@@ -244,6 +277,11 @@ DetailsSection {
             case "capturing": return qsTr("Checking local saves…")
             case "uploading": return qsTr("Uploading saves…")
             case "deleting_version": return qsTr("Deleting the selected version…")
+            case "selecting_version": return qsTr("Selecting the version for synchronization…")
+            case "selection_conflict": return qsTr("Cloud saves changed. Refresh the versions and choose again.")
+            case "selection_missing": return qsTr("The selected cloud version is no longer available. Refresh the versions.")
+            case "selection_limit": return qsTr("Cloud history is full. Delete an older version and try again.")
+            case "selection_failed": return qsTr("The cloud version could not be selected. Try again; an unacknowledged request will be retried safely.")
             case "loading_history": return qsTr("Loading cloud versions…")
             case "checking_before_launch": return qsTr("Checking cloud saves before launch…")
             case "history_ready": return root.versions.length === 0 ? qsTr("There are no cloud versions yet.") : ""

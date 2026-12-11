@@ -1,4 +1,5 @@
 #include "download_completion_outbox.h"
+#include "cloud_save_resolution.h"
 #include "job_model.h"
 #include "platform_account.h"
 #include "platform_friends.h"
@@ -17,6 +18,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QSignalSpy>
+#include <QSettings>
 #include <QSysInfo>
 #include <QScopeGuard>
 #include <QSemaphore>
@@ -105,6 +107,7 @@ private slots:
     void exportsAndDeletesAccountOnLivePlatform();
     void disconnectsVerifiedProvidersAndClearsTheirPrivateState();
     void rejectsInsecureRemoteEndpoint();
+    void resolvesCloudSaveConflictsAndRetriesWithoutDuplicatingVersions();
 };
 
 void PlatformAccountTest::registersAndRetriesUnacknowledgedEvents()
@@ -1317,6 +1320,79 @@ void PlatformAccountTest::disconnectsVerifiedProvidersAndClearsTheirPrivateState
     QTRY_VERIFY(account.providers().isEmpty() && !account.securityBusy());
     QVERIFY(account.signedIn() && account.securityError().isEmpty());
     QVERIFY(account.securityNotice().contains("Existing points were preserved"));
+}
+
+void PlatformAccountTest::resolvesCloudSaveConflictsAndRetriesWithoutDuplicatingVersions()
+{
+    using namespace arachnel::core;
+    const auto previousOrganization = QCoreApplication::organizationName();
+    QCoreApplication::setOrganizationName(QStringLiteral("CorpaGamesTests"));
+    const auto identity = qScopeGuard([previousOrganization]() { QCoreApplication::setOrganizationName(previousOrganization); });
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto scope = QStringLiteral("cloud-resolution-test/") + QUuid::createUuid().toString(QUuid::Id128);
+    const auto cleanup = qScopeGuard([scope]() { QSettings().remove(scope); });
+    const auto source = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto head = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto newer = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QStringList ids;
+    QVector<QJsonObject> bodies;
+    int mode = 0;
+    respond(server, [&](const QByteArray& line, const QByteArray& headers, const QByteArray& body) -> Response {
+        const auto id = QString::fromLatin1(line.split(' ').value(1).split('/').last());
+        ids.append(id);
+        bodies.append(QJsonDocument::fromJson(body).object());
+        if (!line.startsWith("PUT /v1/me/saves/game/slot/restores/")
+            || valueOfHeader(headers, "authorization") != "Bearer qa")
+            return {"400 Bad Request", "{}"};
+        if (mode == 0)
+            return {"503 Unavailable", "{}"};
+        if (mode == 2)
+            return {"409 Conflict", R"({"status":"head_changed"})"};
+        if (mode == 4)
+            return {"200 OK", QByteArray(20 * 1024, 'x')};
+        if (mode == 5)
+            return {"413 Payload Too Large", R"({"status":"quota_exceeded"})"};
+        if (mode == 6)
+            return {"404 Not Found", R"({"status":"not_found"})"};
+        return {"200 OK", QJsonDocument(QJsonObject{{"status", "published"},
+            {"revision", QJsonObject{{"id", id}}}, {"head", mode == 3 ? newer : id}}).toJson()};
+    });
+    QNetworkAccessManager network;
+    QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/v1/me/saves/game/slot").arg(server.serverPort())));
+    request.setRawHeader("Authorization", "Bearer qa");
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    QList<CloudSaveResolutionResult> results;
+    const auto choose = [&]() {
+        resolveCloudSaveVersion(network, request, scope, {source, {}, head, "QA desktop"}, this,
+            [&](CloudSaveResolutionResult result) { results.append(result); });
+    };
+    choose();
+    QTRY_COMPARE(results.size(), 1);
+    QCOMPARE(results.last().status, QStringLiteral("selection_failed"));
+    QCOMPARE(ids.size(), 1);
+    QVERIFY(!QUuid(ids.first()).isNull());
+    QCOMPARE(bodies.first().value("sourceRevision").toString(), source);
+    QCOMPARE(bodies.first().value("baseRevision").toString(), head);
+    QVERIFY(bodies.first().value("generation").isNull());
+    mode = 1;
+    choose();
+    QTRY_COMPARE(results.size(), 2);
+    QCOMPARE(results.last().status, QStringLiteral("selected"));
+    QCOMPARE(results.last().revision, ids.first());
+    QCOMPARE(ids.at(0), ids.at(1));
+    QCOMPARE(bodies.at(0), bodies.at(1));
+    QVERIFY(!QSettings().contains(scope + QStringLiteral("/resolutionId")));
+    const QStringList expected{QStringLiteral("selection_conflict"), QStringLiteral("selection_conflict"),
+        QStringLiteral("selection_failed"), QStringLiteral("selection_limit"), QStringLiteral("selection_missing")};
+    for (mode = 2; mode <= 6; ++mode) {
+        choose();
+        QTRY_COMPARE(results.size(), mode + 1);
+        QCOMPARE(results.last().status, expected.at(mode - 2));
+        QVERIFY(results.last().revision.isEmpty());
+    }
+    QVERIFY(ids.at(2) != ids.first());
+    QCOMPARE(QSettings().value(scope + QStringLiteral("/resolutionId")).toString(), ids.last());
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

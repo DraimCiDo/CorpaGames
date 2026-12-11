@@ -32,6 +32,7 @@ set(ARACHNEL_APP_SOURCES
     src/core/platform/cloud_save_profile.cpp
     src/core/platform/cloud_save_snapshot.cpp
     src/core/platform/cloud_save_restore.cpp
+    src/core/platform/cloud_save_resolution.cpp
     src/core/facade/core_cloud_saves.cpp
     src/core/social/platform_friends.cpp
     src/core/social/lobby_installation.cpp
