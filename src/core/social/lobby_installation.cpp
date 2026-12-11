@@ -67,6 +67,32 @@ QString installationStatus(const QVariantMap& record, const QVariantMap& mapping
 
 }
 
+QString lobbyOfferStatus(const QVariantList& records, const QString& mode, const QString& sourceId,
+                         const QString& entryId, const QString& version, const QString& platform)
+{
+    bool incompatible = false;
+    bool pending = false;
+    for (const auto& value : records) {
+        const auto record = value.toMap();
+        if (record.value("mode").toString() != mode || record.value("platform").toString() != platform)
+            continue;
+        for (const auto& item : record.value("installations").toList()) {
+            const auto mapping = item.toMap();
+            if (sourceId.isEmpty() || entryId.isEmpty() || mapping.value("sourceId").toString() != sourceId
+                || mapping.value("entryId").toString() != entryId || mapping.value("version").toString() != version)
+                continue;
+            const auto status = record.value("status").toString();
+            if (status == QLatin1String("manual"))
+                return QStringLiteral("manual");
+            if (status == QLatin1String("incompatible"))
+                incompatible = true;
+            else
+                pending = true;
+        }
+    }
+    return incompatible && !pending ? QStringLiteral("incompatible") : QStringLiteral("pending");
+}
+
 bool lobbySetupCompatible(const QVariantMap& record, const QVariantMap& selected)
 {
     const auto mode = record.value("mode").toString();

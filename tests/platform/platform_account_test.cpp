@@ -99,6 +99,8 @@ private slots:
     void synchronizesDirectMessagesAndRetriesWithTheSameId();
     void exchangesMessagesOnLivePlatform();
     void matchesOnlyVerifiedLobbyInstallations();
+    void classifiesCatalogReleasesBySourceVersionModeAndPlatform();
+    void clearsCatalogReleaseStatusWhenTheLobbyContextChanges();
     void clearsLobbyStateAndRenewsOwnedRoomsWithoutAnOpenDialog();
     void sharesAndRecoversLobbyOnLivePlatform();
     void managesDevicesOnLivePlatform();
@@ -739,6 +741,75 @@ void PlatformAccountTest::exchangesMessagesOnLivePlatform()
     QTRY_VERIFY(isFriend(secondFriends) && isFriend(aliceFriends));
     aliceFriends.clearTransfer();
     QVERIFY(aliceFriends.transferCode().isEmpty());
+}
+
+void PlatformAccountTest::classifiesCatalogReleasesBySourceVersionModeAndPlatform()
+{
+    using arachnel::core::lobbyOfferStatus;
+    const QVariantMap mapping{{"sourceId", "igruha"}, {"entryId", "igruha-fixture"}, {"version", "1.0"}};
+    QVariantMap record{{"mode", "online_coop"}, {"platform", "linux"}, {"status", "manual"},
+        {"installations", QVariantList{mapping}}};
+    const auto status = [&](const QVariantList& records) {
+        return lobbyOfferStatus(records, "online_coop", "igruha", "igruha-fixture", "1.0", "linux");
+    };
+    QCOMPARE(status({record}), QStringLiteral("manual"));
+    QCOMPARE(lobbyOfferStatus({record}, "online_coop", "freetp", "igruha-fixture", "1.0", "linux"), QStringLiteral("pending"));
+    QCOMPARE(lobbyOfferStatus({record}, "online_coop", "igruha", "another", "1.0", "linux"), QStringLiteral("pending"));
+    QCOMPARE(lobbyOfferStatus({record}, "online_coop", "igruha", "igruha-fixture", "2.0", "linux"), QStringLiteral("pending"));
+    QCOMPARE(lobbyOfferStatus({record}, "online_coop", "igruha", "igruha-fixture", "1.0", "windows"), QStringLiteral("pending"));
+    QCOMPARE(lobbyOfferStatus({record}, "lan", "igruha", "igruha-fixture", "1.0", "linux"), QStringLiteral("pending"));
+    record.insert("status", "incompatible");
+    QCOMPARE(status({record}), QStringLiteral("incompatible"));
+    auto pending = record;
+    pending.insert("status", "pending");
+    QCOMPARE(status({record, pending}), QStringLiteral("pending"));
+    auto manual = record;
+    manual.insert("status", "manual");
+    QCOMPARE(status({record, pending, manual}), QStringLiteral("manual"));
+    QCOMPARE(status({}), QStringLiteral("pending"));
+}
+
+void PlatformAccountTest::clearsCatalogReleaseStatusWhenTheLobbyContextChanges()
+{
+    QTcpServer server;
+    QVERIFY(server.listen(QHostAddress::LocalHost));
+    const auto game = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    const auto profile = QUuid::createUuid().toString(QUuid::WithoutBraces);
+#if defined(Q_OS_WIN)
+    const auto platform = QStringLiteral("windows");
+#else
+    const auto platform = QSysInfo::productType() == QLatin1String("steamos") ? QStringLiteral("steamdeck") : QStringLiteral("linux");
+#endif
+    const QJsonObject record{{"mode", "online_coop"}, {"platform", platform}, {"status", "manual"},
+        {"installations", QJsonArray{QJsonObject{{"sourceId", "igruha"}, {"entryId", "igruha-fixture"}, {"version", "1.0"}}}}};
+    respond(server, [&](const QByteArray& line, const QByteArray&, const QByteArray&) -> Response {
+        if (line.startsWith("POST /v1/auth/login "))
+            return {"200 OK", QJsonDocument(QJsonObject{{"expiresIn", 120}, {"accessToken", "cg_" + QString(43, u'x')},
+                {"profile", QJsonObject{{"profileId", profile}}}}).toJson()};
+        if (line.startsWith("GET /v1/catalog/references/"))
+            return {"200 OK", QJsonDocument(QJsonObject{{"id", game}}).toJson()};
+        if (line.startsWith("GET /v1/lobbies/modes?"))
+            return {"200 OK", R"({"modes":["online_coop"]})"};
+        if (line.startsWith("GET /v1/lobbies/compatibility?"))
+            return {"200 OK", QJsonDocument(QJsonObject{{"entries", QJsonArray{record}}}).toJson()};
+        return {"200 OK", R"({"lobbies":[],"invitations":[]})"};
+    });
+    PlatformAccount account(QUrl(QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort())));
+    PlatformLobbies lobbies(&account);
+    account.signIn("player@example.test", "a-test-password");
+    QTRY_VERIFY(account.signedIn());
+    lobbies.setActive(true);
+    lobbies.openForGame("igruha", "igruha-fixture", "Fixture", "1.0");
+    QTRY_COMPARE(lobbies.offerConnections().size(), 1);
+    QCOMPARE(lobbies.offerConnections().first().toMap().value("status").toString(), "manual");
+    lobbies.openForGame("igruha", "igruha-fixture", "Fixture");
+    QVERIFY(lobbies.offerConnections().isEmpty());
+    QTRY_COMPARE(lobbies.offerConnections().size(), 1);
+    QCOMPARE(lobbies.offerConnections().first().toMap().value("status").toString(), "pending");
+    lobbies.openPersonal();
+    QVERIFY(lobbies.offerConnections().isEmpty());
+    account.signOut();
+    QVERIFY(lobbies.offerConnections().isEmpty());
 }
 
 void PlatformAccountTest::matchesOnlyVerifiedLobbyInstallations()

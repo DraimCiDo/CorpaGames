@@ -29,6 +29,7 @@ class PlatformLobbies final : public QObject
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(QVariantList compatibility READ compatibility NOTIFY compatibilityChanged)
     Q_PROPERTY(QVariantList declarations READ declarations NOTIFY compatibilityChanged)
+    Q_PROPERTY(QVariantList offerConnections READ offerConnections NOTIFY compatibilityChanged)
     Q_PROPERTY(bool compatibilityLoaded READ compatibilityLoaded NOTIFY compatibilityChanged)
     Q_PROPERTY(bool checkingInstallations READ checkingInstallations NOTIFY compatibilityChanged)
 
@@ -47,6 +48,7 @@ public:
     QString error() const { return m_error; }
     QVariantList compatibility() const;
     QVariantList declarations() const { return m_declarations; }
+    QVariantList offerConnections() const;
     bool compatibilityLoaded() const { return m_compatibilityLoaded; }
 
     bool checkingInstallations() const { return m_checkingInstallations; }
@@ -57,7 +59,8 @@ public:
     Q_INVOKABLE void refreshInstallations();
     Q_INVOKABLE void launchInstallation(int setupIndex, const QString& installationId);
     Q_INVOKABLE void openPersonal();
-    Q_INVOKABLE void openForGame(const QString& sourceId, const QString& entryId, const QString& title);
+    Q_INVOKABLE void openForGame(const QString& sourceId, const QString& entryId, const QString& title,
+                                 const QString& version = {});
     Q_INVOKABLE void setActive(bool active);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void showRoom(const QString& id);
@@ -116,6 +119,7 @@ private:
     QString m_messageId;
     QStringList m_modes;
     QVariantList m_declarations;
+    QVariantMap m_catalogOffer;
     QVariantList m_publicRooms;
     QVariantList m_myRooms;
     QVariantMap m_room;

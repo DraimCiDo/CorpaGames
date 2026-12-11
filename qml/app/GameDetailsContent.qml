@@ -723,7 +723,8 @@ Item {
                     MD.Button {
                         text: qsTr("Find or create a lobby")
                         onClicked: Core.platformLobbies.openForGame(String(page.info.sourceId ?? ""),
-                                                                    page.gameId, String(page.info.title ?? ""))
+                                                                    page.gameId, String(page.info.title ?? ""),
+                                                                    String(page.info.version ?? ""))
                     }
                 }
 

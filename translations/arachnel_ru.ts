@@ -7097,6 +7097,26 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>LobbyDialog</name>
     <message>
+        <source>Connection support for this catalog release</source>
+        <translation>Поддержка подключения для этого выпуска каталога</translation>
+    </message>
+    <message>
+        <source>Connection instructions are published for this release. Check the installed build below.</source>
+        <translation>Для этого выпуска опубликована инструкция подключения. Проверьте установленную сборку ниже.</translation>
+    </message>
+    <message>
+        <source>The published setups for this release are marked incompatible. Review other editions below.</source>
+        <translation>Опубликованные конфигурации этого выпуска отмечены как несовместимые. Посмотрите другие издания ниже.</translation>
+    </message>
+    <message>
+        <source>This release has not been verified for this mode on your platform.</source>
+        <translation>Этот выпуск ещё не проверен для данного режима на вашей платформе.</translation>
+    </message>
+    <message>
+        <source>Version not specified</source>
+        <translation>Версия не указана</translation>
+    </message>
+    <message>
         <source>Multiplayer announced by the publisher</source>
         <translation>Мультиплеер, заявленный издателем</translation>
     </message>

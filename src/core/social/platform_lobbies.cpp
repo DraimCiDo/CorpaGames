@@ -32,6 +32,15 @@ QString roomPath(const QString& id)
     return QStringLiteral("/v1/lobbies/") + id;
 }
 
+QString currentPlatform()
+{
+#if defined(Q_OS_WIN)
+    return QStringLiteral("windows");
+#else
+    return QSysInfo::productType() == QLatin1String("steamos") ? QStringLiteral("steamdeck") : QStringLiteral("linux");
+#endif
+}
+
 const QString inboxPath = QStringLiteral("/v1/me/lobby-invitations");
 
 }
@@ -88,6 +97,7 @@ void PlatformLobbies::resetView(const QString& reference, const QString& title)
     m_reference = reference;
     m_gameTitle = title;
     m_gameId.clear();
+    m_catalogOffer.clear();
     m_roomId.clear();
     m_messageRoom.clear();
     m_messageBody.clear();
@@ -114,7 +124,8 @@ void PlatformLobbies::openPersonal()
     refresh();
 }
 
-void PlatformLobbies::openForGame(const QString& sourceId, const QString& entryId, const QString& title)
+void PlatformLobbies::openForGame(const QString& sourceId, const QString& entryId, const QString& title,
+                                  const QString& version)
 {
     auto reference = catalogReferencePath(sourceId, entryId);
     if (sourceId == QLatin1String("steam-import")) {
@@ -123,6 +134,7 @@ void PlatformLobbies::openForGame(const QString& sourceId, const QString& entryI
         reference = match.hasMatch() ? catalogReferencePath(QStringLiteral("steam"), match.captured(1)) : QString();
     }
     resetView(reference, title);
+    m_catalogOffer = {{"sourceId", sourceId}, {"entryId", entryId}, {"version", version}};
     emit showRequested();
     refresh();
 }
@@ -288,6 +300,7 @@ void PlatformLobbies::refreshSelectedGame()
         for (const auto& mode : result.value("modes").toArray())
             m_modes.append(mode.toString());
         emit modesChanged();
+        emit compatibilityChanged();
         refreshSelectedGame();
     }, m_gameId);
 }
@@ -343,6 +356,23 @@ QVariantList PlatformLobbies::compatibility() const
         auto record = result.at(index).toMap();
         record.insert(QStringLiteral("setupIndex"), index);
         result[index] = record;
+    }
+    return result;
+}
+
+QVariantList PlatformLobbies::offerConnections() const
+{
+    if (!m_compatibilityLoaded || m_catalogOffer.isEmpty() || m_gameId.isEmpty()
+        || m_gameId != m_compatibilityGame || m_owner.isEmpty())
+        return {};
+    QVariantList result;
+    for (const auto& mode : m_modes) {
+        auto offer = m_catalogOffer;
+        offer.insert(QStringLiteral("mode"), mode);
+        offer.insert(QStringLiteral("status"), lobbyOfferStatus(m_compatibility, mode,
+            offer.value("sourceId").toString(), offer.value("entryId").toString(),
+            offer.value("version").toString(), currentPlatform()));
+        result.append(offer);
     }
     return result;
 }

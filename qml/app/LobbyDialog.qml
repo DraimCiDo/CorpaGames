@@ -127,6 +127,33 @@ MD.Dialog {
 
             ColumnLayout {
                 Layout.fillWidth: true
+                visible: root.signedIn && !root.inRoom && root.lobbies.offerConnections.length > 0
+                MD.Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Connection support for this catalog release")
+                    typescale: MD.Token.typescale.title_medium
+                    wrapMode: Text.WordWrap
+                }
+                Repeater {
+                    model: root.lobbies.offerConnections
+                    MD.Label {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        text: [root.modeLabel(modelData.mode), modelData.sourceId,
+                               modelData.version || qsTr("Version not specified")].join(" · ") + "\n"
+                            + (modelData.status === "manual"
+                            ? qsTr("Connection instructions are published for this release. Check the installed build below.")
+                            : modelData.status === "incompatible"
+                            ? qsTr("The published setups for this release are marked incompatible. Review other editions below.")
+                            : qsTr("This release has not been verified for this mode on your platform."))
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
                 visible: root.signedIn && root.declaredModes.length > 0
                 MD.Label {
                     Layout.fillWidth: true

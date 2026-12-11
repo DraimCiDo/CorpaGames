@@ -8,6 +8,8 @@
 namespace arachnel::core {
 
 bool lobbySetupCompatible(const QVariantMap& record, const QVariantMap& selected);
+QString lobbyOfferStatus(const QVariantList& records, const QString& mode, const QString& sourceId,
+                         const QString& entryId, const QString& version, const QString& platform);
 
 QUrl steamLobbyJoinUrl(const QString& invitation, const QString& expectedAppId);
 
