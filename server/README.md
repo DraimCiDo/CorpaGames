@@ -710,6 +710,35 @@ After verifying the publisher's supported modes, save a JSON file with canonical
 
 The command replaces the modes for each listed game in one transaction. Games omitted from the file retain their configuration. An empty `modes` array disables rooms for that game. Removing a mode closes its existing rooms and removes their invitations and messages through database foreign keys. Duplicate game IDs, unsupported modes, missing games and merged IDs reject the entire batch. Use the canonical IDs from your imported catalog. The UUID above is an example.
 
+Migration `029-lobby-declarations.sql` adds publisher-declared multiplayer facts, separately from tested build compatibility. Apply migrations with `npm run migrate` before starting the new API. The optional `declarations` array in each mode import records up to 64 edition/store/platform declarations:
+
+```json
+[
+  {
+    "gameId": "2b368c00-5153-4f71-8a21-c8a59029ca30",
+    "modes": ["online_coop", "lan"],
+    "declarations": [
+      {
+        "mode": "online_coop",
+        "edition": "Standard",
+        "store": "steam",
+        "platform": "windows",
+        "publisher": "Example publisher",
+        "crossplay": "Steam and Epic on Windows",
+        "evidenceUrl": "https://example.test/publisher/features",
+        "recordedAt": "2026-01-01T00:00:00Z"
+      }
+    ]
+  }
+]
+```
+
+Replace the example with the publisher's documented facts and the time you recorded the source. `mode` must be included in `modes`. Store values are `steam`, `epic`, `xbox`, `standalone`; platforms are `windows`, `linux`, `steamdeck`. `publisher`, `edition`, HTTPS `evidenceUrl` without credentials and a non-future UTC `recordedAt` are required. Optional `crossplay` is a bounded human-readable publisher statement, not a tested `crossplayGroup`. No `status`, adapter or installation fingerprint is accepted in a declaration.
+
+An explicit `declarations` array replaces the publisher facts for that game atomically with its modes; `[]` clears only those facts. Omitting it preserves facts for retained modes, so existing import files remain compatible. Removing a mode cascades to its facts as well as its rooms and tested configurations. Invalid declarations, duplicate edition/store/platform/mode combinations or a failed game update roll back the entire import. Facts on a merged game are not automatically treated as evidence for another canonical game; review and re-import them for the target ID.
+
+`GET /v1/lobbies/compatibility?gameId=<id>` returns `{ entries, declarations }`. `entries` remains the tested compatibility registry; declarations do not enable a launch or establish interoperability. Existing clients can ignore the additional field. Rooms can gather players for a declared mode while connection verification is pending.
+
 Migration `017-lobbies.sql` adds a catalog allowlist in `catalog_lobby_modes` and stores lobby membership in PostgreSQL. Record a mode for the canonical game ID only after checking the publisher's supported modes. The allowed values are `online_multiplayer`, `online_coop`, `lan`, and `local_coop`. A catalog entry without a configured mode cannot host a lobby.
 
 All routes require an account token with the `profile` scope.

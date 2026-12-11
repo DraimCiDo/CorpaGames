@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { lobbyModes } from './lobbies.js';
+import { readLobbyDeclarations } from './lobby-declarations.js';
 
 type Entry = {
   gameId: string; mode: string; edition: string; store: string; platform: string; build: string;
@@ -87,5 +88,5 @@ export async function readLobbyCompatibility(pool: Pool, gameId: string) {
     FROM catalog_lobby_compatibility JOIN catalog_games ON id = game_id
     WHERE game_id = $1 AND merged_into IS NULL
     ORDER BY mode, edition, store, platform, build, runtime LIMIT 200`, [gameId]);
-  return { entries: rows };
+  return { entries: rows, declarations: await readLobbyDeclarations(pool, gameId) };
 }

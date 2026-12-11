@@ -5,6 +5,23 @@ import pg from 'pg';
 import { migrateDatabase } from '../dist/database.js';
 import { importLobbyCompatibility, readLobbyCompatibility } from '../dist/lobby-compatibility.js';
 import { importLobbyModes } from '../dist/import-lobby-modes.js';
+import { validLobbyDeclarations } from '../dist/lobby-declarations.js';
+
+const declaration = { mode: 'online_coop', edition: 'Standard', store: 'steam', platform: 'windows',
+  publisher: 'Fixture publisher', crossplay: 'Steam and Epic on Windows',
+  evidenceUrl: 'https://example.test/publisher/features#coop', recordedAt: '2026-01-01T00:00:00Z' };
+
+test('publisher declarations validate their sources without accepting a tested integration status', () => {
+  assert.equal(validLobbyDeclarations([declaration], ['online_coop']), true);
+  for (const patch of [{ mode: 'unknown' }, { mode: 'lan' }, { store: 'unknown' }, { platform: 'unknown' },
+    { publisher: '' }, { publisher: 'Hidden\u202e' }, { crossplay: true }, { evidenceUrl: 'http://example.test' },
+    { evidenceUrl: 'https://user:password@example.test' }, { recordedAt: '2099-01-01T00:00:00Z' },
+    { recordedAt: '2026-02-31T00:00:00Z' }, { recordedAt: undefined }, { status: 'automatic' }])
+    assert.equal(validLobbyDeclarations([{ ...declaration, ...patch }], ['online_coop']), false, JSON.stringify(patch));
+  assert.equal(validLobbyDeclarations([declaration, declaration], ['online_coop']), false);
+  assert.equal(validLobbyDeclarations(Array(65).fill(declaration), ['online_coop']), false);
+  assert.equal(validLobbyDeclarations(null, ['online_coop']), false);
+});
 
 const connectionString = process.env.TEST_DATABASE_URL;
 test('lobby mode imports validate, replace and roll back atomically', {
@@ -29,6 +46,25 @@ test('lobby mode imports validate, replace and roll back atomically', {
   await importLobbyModes(pool, initial);
   const modes = async () => (await pool.query('SELECT mode FROM catalog_lobby_modes WHERE game_id = $1 ORDER BY mode', [gameId])).rows.map(row => row.mode);
   assert.deepEqual(await modes(), ['lan', 'online_coop']);
+  const withDeclarations = [{ ...initial[0], declarations: [declaration, { ...declaration, mode: 'lan', crossplay: '' }] }];
+  await importLobbyModes(pool, withDeclarations);
+  await importLobbyModes(pool, withDeclarations);
+  const published = async () => (await readLobbyCompatibility(pool, gameId)).declarations;
+  assert.equal((await published()).length, 2);
+  assert.equal((await published()).find(item => item.mode === 'online_coop').crossplay, declaration.crossplay);
+  assert.equal((await published())[0].recordedAt.toISOString(), declaration.recordedAt.replace('Z', '.000Z'));
+  assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries, []);
+  await importLobbyModes(pool, initial);
+  assert.equal((await published()).length, 2);
+  await assert.rejects(importLobbyModes(pool, [
+    { ...initial[0], declarations: [] }, { gameId: mergedId, modes: ['lan'] },
+  ]));
+  assert.equal((await published()).length, 2);
+  await assert.rejects(importLobbyModes(pool, [{ ...initial[0], declarations: [declaration, declaration] }]));
+  await importLobbyModes(pool, [{ ...initial[0], declarations: [] }]);
+  assert.deepEqual(await published(), []);
+  assert.deepEqual(await modes(), ['lan', 'online_coop']);
+  await importLobbyModes(pool, withDeclarations);
   for (const input of [null, [{ gameId, modes: ['unknown'] }], [{ gameId, modes: ['lan', 'lan'] }],
     [{ gameId, modes: [] }, { gameId: gameId.toUpperCase(), modes: [] }]])
     await assert.rejects(importLobbyModes(pool, input));
@@ -69,6 +105,7 @@ test('lobby mode imports validate, replace and roll back atomically', {
   await importLobbyModes(pool, [{ gameId, modes: ['local_coop'] }]);
   assert.deepEqual((await readLobbyCompatibility(pool, gameId)).entries, []);
   assert.deepEqual(await modes(), ['local_coop']);
+  assert.deepEqual(await published(), []);
   await importLobbyModes(pool, [{ gameId, modes: [] }]);
   assert.deepEqual(await modes(), []);
 });

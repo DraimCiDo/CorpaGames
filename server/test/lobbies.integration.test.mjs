@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import pg from 'pg';
 import { buildApp } from '../dist/app.js';
 import { importLobbyCompatibility } from '../dist/lobby-compatibility.js';
+import { importLobbyModes } from '../dist/import-lobby-modes.js';
 import { migrateDatabase } from '../dist/database.js';
 import { createNativeAuthenticator } from '../dist/native-auth.js';
 
@@ -52,8 +53,13 @@ test('lobbies enforce publisher modes, admission, privacy and owner expiry', {
   const draft = { gameId, mode: 'online_coop', visibility: 'public', capacity: 2 };
   assert.equal((await request('GET', discovery)).statusCode, 401);
   assert.equal((await request('GET', `${path}/compatibility?gameId=${gameId}`)).statusCode, 401);
-  assert.deepEqual((await request('GET', `${path}/compatibility?gameId=${gameId}`, bob)).json(), { entries: [] });
+  assert.deepEqual((await request('GET', `${path}/compatibility?gameId=${gameId}`, bob)).json(), { entries: [], declarations: [] });
   assert.deepEqual((await request('GET', `${path}/modes?gameId=${gameId}`, bob)).json(), { modes: ['online_coop'] });
+  const publisherMode = { mode: 'online_coop', edition: 'Standard', store: 'standalone', platform: 'linux',
+    publisher: 'Fixture publisher', crossplay: '', evidenceUrl: 'https://example.test/coop', recordedAt: '2026-01-01T00:00:00.000Z' };
+  await importLobbyModes(pool, [{ gameId, modes: ['online_coop'], declarations: [publisherMode] }]);
+  assert.deepEqual((await request('GET', `${path}/compatibility?gameId=${gameId}`, bob)).json(), { entries: [], declarations: [publisherMode] });
+
   assert.equal((await request('POST', path, owner, { ...draft, mode: 'lan' })).statusCode, 422);
   assert.equal((await request('POST', `/v1/me/friends/${bob.profile.profileId}`, owner, { action: 'block' })).statusCode, 404);
 
