@@ -282,6 +282,7 @@ DetailsSection {
             case "selection_missing": return qsTr("The selected cloud version is no longer available. Refresh the versions.")
             case "selection_limit": return qsTr("Cloud history is full. Delete an older version and try again.")
             case "selection_failed": return qsTr("The cloud version could not be selected. Try again; an unacknowledged request will be retried safely.")
+            case "settings_failed": return qsTr("Cloud synchronization settings could not be saved. Check that the launcher can write to its settings folder.")
             case "loading_history": return qsTr("Loading cloud versions…")
             case "checking_before_launch": return qsTr("Checking cloud saves before launch…")
             case "history_ready": return root.versions.length === 0 ? qsTr("There are no cloud versions yet.") : ""

@@ -40,6 +40,7 @@ void resolveCloudSaveVersion(QNetworkAccessManager& network, QNetworkRequest req
         id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     settings.setValue(QStringLiteral("resolutionFingerprint"), fingerprint);
     settings.setValue(QStringLiteral("resolutionId"), id);
+    settings.setValue(QStringLiteral("automaticPaused"), true);
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         complete({QStringLiteral("selection_failed"), {}});

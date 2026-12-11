@@ -336,7 +336,15 @@ void CoreController::setCloudSaveEnabled(const QString& gameId, bool enabled)
     if (selection.settingsKey.isEmpty() || !m_cloudSaveBusyGame.isEmpty())
         return;
     QSettings settings;
-    settings.setValue(selection.settingsKey + QStringLiteral("/enabled"), enabled);
+    const auto key = selection.settingsKey + QStringLiteral("/enabled");
+    const auto previous = settings.value(key).toBool();
+    settings.setValue(key, enabled);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        settings.setValue(key, previous);
+        emit cloudSaveChanged(gameId, QStringLiteral("settings_failed"));
+        return;
+    }
     emit cloudSaveChanged(gameId, {});
 }
 
@@ -350,16 +358,22 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
     const auto token = m_platformAccount->m_accessToken;
     const auto complete = [this, gameId, key = selection.settingsKey](const QString& status) {
         QSettings settings;
+        bool changed = false;
         if (status == QLatin1String("published") || status == QLatin1String("unchanged")
             || status == QLatin1String("conflict_saved") || status == QLatin1String("empty")) {
             settings.remove(key + QStringLiteral("/automaticPending"));
             settings.setValue(key + QStringLiteral("/automaticPaused"), status == QLatin1String("conflict_saved"));
+            changed = true;
         } else if (status == QLatin1String("generation_changed") || status == QLatin1String("limit")
                    || status == QLatin1String("unsafe") || status == QLatin1String("version_deleted")) {
             settings.setValue(key + QStringLiteral("/automaticPaused"), true);
+            changed = true;
         }
+        if (changed)
+            settings.sync();
         m_cloudSaveBusyGame.clear();
-        emit cloudSaveChanged(gameId, status);
+        emit cloudSaveChanged(gameId, changed && settings.status() != QSettings::NoError
+            ? QStringLiteral("settings_failed") : status);
     };
     m_cloudSaveBusyGame = gameId;
     emit cloudSaveChanged(gameId, QStringLiteral("capturing"));
@@ -367,14 +381,14 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
     connect(watcher, &QFutureWatcher<SaveSnapshot>::finished, this, [this, watcher, selection, gameId, afterReset, token, complete]() {
         const auto snapshot = watcher->result();
         watcher->deleteLater();
-        if (snapshot.status != QLatin1String("ready")) {
-            complete(snapshot.status);
-            return;
-        }
         const auto current = configuredCloudSave(gameId);
         if (!m_platformAccount || m_platformAccount->m_accessToken != token || gameRunning()
             || current.settingsKey != selection.settingsKey || current.directory != selection.directory) {
             complete(QStringLiteral("cancelled"));
+            return;
+        }
+        if (snapshot.status != QLatin1String("ready")) {
+            complete(snapshot.status);
             return;
         }
         QSettings settings;
@@ -434,15 +448,20 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
                 emit cloudSaveTransferProgress(gameId, sent, total);
         });
         emit cloudSaveChanged(gameId, QStringLiteral("uploading"));
-        connect(reply, &QNetworkReply::finished, this, [reply, selection, id, generation, base, contentHash, savedManifest, afterReset, repeat, complete]() {
-            reply->deleteLater();
-            const auto code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-            const auto response = QJsonDocument::fromJson(reply->readAll()).object();
+        consumeResponse(reply, maxSaveMetadataBytes, this,
+                        [this, selection, gameId, token, id, generation, base, contentHash, savedManifest, afterReset, repeat, complete](bool ok, int code, QByteArray bytes) {
+            const auto current = configuredCloudSave(gameId);
+            if (m_platformAccount->m_accessToken != token || current.settingsKey != selection.settingsKey
+                || current.directory != selection.directory || gameRunning()) {
+                complete(QStringLiteral("cancelled"));
+                return;
+            }
+            const auto response = QJsonDocument::fromJson(bytes).object();
             const auto status = response.value(QStringLiteral("status")).toString();
             const auto revision = response.value(QStringLiteral("revision")).toObject().value(QStringLiteral("id")).toString();
             QSettings settings;
             settings.beginGroup(selection.settingsKey);
-            if ((code == 200 && status == QLatin1String("published") && revision == id)
+            if ((ok && code == 200 && status == QLatin1String("published") && revision == id)
                 || (code == 409 && status == QLatin1String("conflict_saved") && revision == id)) {
                 settings.setValue(QStringLiteral("generation"), generation);
                 if (code == 200) {
@@ -458,6 +477,11 @@ void CoreController::uploadCloudSave(const QString& gameId, bool afterReset)
                 settings.remove(QStringLiteral("observedGeneration"));
                 settings.remove(QStringLiteral("pendingId"));
                 settings.remove(QStringLiteral("pendingFingerprint"));
+                settings.sync();
+                if (settings.status() != QSettings::NoError) {
+                    complete(QStringLiteral("settings_failed"));
+                    return;
+                }
                 complete(repeat && code == 200 ? QStringLiteral("unchanged") : status);
                 return;
             }
@@ -602,7 +626,7 @@ void CoreController::rememberCloudSaveSession(const QString& gameId)
         return;
     settings.setValue(key + QStringLiteral("/automaticPending"), true);
     settings.sync();
-    emit cloudSaveChanged(gameId, {});
+    emit cloudSaveChanged(gameId, settings.status() == QSettings::NoError ? QString() : QStringLiteral("settings_failed"));
 }
 
 void CoreController::retryCloudSaveUploads()
@@ -832,7 +856,7 @@ void CoreController::restoreCloudSave(const QString& gameId, const QString& revi
             connect(m_platformAccount, &PlatformAccount::stateChanged, watcher, checkSelection);
             connect(&m_libraryStore, &LibraryStore::gamesChanged, watcher, checkSelection);
             connect(watcher, &QFutureWatcher<QString>::finished, this, [watcher, selection, generation, id, complete]() {
-                const auto status = watcher->result();
+                auto status = watcher->result();
                 watcher->deleteLater();
                 if (status == QLatin1String("restored") || status == QLatin1String("restored_backup")) {
                     QSettings settings;
@@ -843,6 +867,11 @@ void CoreController::restoreCloudSave(const QString& gameId, const QString& revi
                     settings.remove(QStringLiteral("automaticPaused"));
                     for (const auto* key : {"observedGeneration", "pendingId", "pendingFingerprint", "lastContentHash"})
                         settings.remove(QString::fromLatin1(key));
+                    settings.sync();
+                    if (settings.status() != QSettings::NoError) {
+                        settings.setValue(QStringLiteral("automaticPaused"), true);
+                        status = QStringLiteral("settings_failed");
+                    }
                 }
                 complete(status);
             });

@@ -1380,6 +1380,7 @@ void PlatformAccountTest::resolvesCloudSaveConflictsAndRetriesWithoutDuplicating
     QTRY_COMPARE(results.size(), 2);
     QCOMPARE(results.last().status, QStringLiteral("selected"));
     QCOMPARE(results.last().revision, ids.first());
+    QVERIFY(QSettings().value(scope + QStringLiteral("/automaticPaused")).toBool());
     QCOMPARE(ids.at(0), ids.at(1));
     QCOMPARE(bodies.at(0), bodies.at(1));
     QVERIFY(!QSettings().contains(scope + QStringLiteral("/resolutionId")));
@@ -1393,6 +1394,29 @@ void PlatformAccountTest::resolvesCloudSaveConflictsAndRetriesWithoutDuplicating
     }
     QVERIFY(ids.at(2) != ids.first());
     QCOMPARE(QSettings().value(scope + QStringLiteral("/resolutionId")).toString(), ids.last());
+    QTemporaryDir blocked;
+    QVERIFY(blocked.isValid());
+    const auto location = blocked.filePath(QStringLiteral("settings"));
+    QFile blocker(location);
+    QVERIFY(blocker.open(QIODevice::WriteOnly));
+    blocker.close();
+    const auto previousFormat = QSettings::defaultFormat();
+    QSettings previousIni(QSettings::IniFormat, QSettings::UserScope,
+        QCoreApplication::organizationName(), QCoreApplication::applicationName());
+    QDir previousRoot = QFileInfo(previousIni.fileName()).dir();
+    QVERIFY(previousRoot.cdUp());
+    const auto format = qScopeGuard([previousFormat, previousRoot]() {
+        QSettings::setDefaultFormat(previousFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, previousRoot.path());
+    });
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, location);
+    const auto requestCount = ids.size();
+    choose();
+    QCOMPARE(results.size(), 8);
+    QCOMPARE(results.last().status, QStringLiteral("selection_failed"));
+    QTest::qWait(50);
+    QCOMPARE(ids.size(), requestCount);
 }
 
 void PlatformAccountTest::rejectsInsecureRemoteEndpoint()

@@ -6830,6 +6830,10 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
 <context>
     <name>GameDetailsCloudSaves</name>
     <message>
+        <source>Cloud synchronization settings could not be saved. Check that the launcher can write to its settings folder.</source>
+        <translation>Не удалось записать настройки облачной синхронизации. Проверьте доступ лаунчера к папке настроек.</translation>
+    </message>
+    <message>
         <source>Restore locally</source>
         <translation>Восстановить на этом устройстве</translation>
     </message>
