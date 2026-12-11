@@ -11,6 +11,7 @@
 
 #include <QDateTime>
 #include <QFile>
+#include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -91,6 +92,7 @@ private slots:
     void registersAndRetriesUnacknowledgedEvents();
     void publishesOnlyTheCurrentPresenceWhileSignedIn();
     void editsAppearanceAndClearsItOnSignOut();
+    void uploadsAndDecodesProfileImagesOnLivePlatform();
     void refreshesFriendsAndClearsThemWhenTheAccountChanges();
     void synchronizesDirectMessagesAndRetriesWithTheSameId();
     void exchangesMessagesOnLivePlatform();
@@ -273,6 +275,55 @@ void PlatformAccountTest::editsAppearanceAndClearsItOnSignOut()
     QTest::qWait(50);
     QVERIFY(account.customization().isEmpty());
     QVERIFY(!account.customizationBusy());
+}
+
+void PlatformAccountTest::uploadsAndDecodesProfileImagesOnLivePlatform()
+{
+    const QUrl origin(qEnvironmentVariable("TEST_PLATFORM_API_ORIGIN"));
+    if (origin.isEmpty()) QSKIP("Set TEST_PLATFORM_API_ORIGIN for the profile image scenario");
+    PlatformAccount account(origin);
+    PlatformFriends profiles(&account);
+    const auto email = QUuid::createUuid().toString(QUuid::WithoutBraces) + QStringLiteral("@example.test");
+    account.registerAccount(email, QStringLiteral("profile-test-password"), QStringLiteral("Profile image QA"));
+    QTRY_VERIFY(account.signedIn());
+    account.loadCustomization();
+    QTRY_VERIFY(!account.customizationBusy());
+    QVERIFY(account.customizationError().isEmpty());
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QFile image(directory.filePath(QStringLiteral("avatar.png")));
+    QVERIFY(image.open(QIODevice::WriteOnly));
+    const auto png = QByteArray::fromBase64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVR4nGMwCasAAAHEAQNb/aiKAAAAAElFTkSuQmCC");
+    QCOMPARE(image.write(png), png.size());
+    image.close();
+    QVariantMap draft{{"summary", "Qt to PostgreSQL appearance test"}, {"theme", "emerald"},
+                      {"favoriteGenres", QVariantList{QStringLiteral("rpg"), QStringLiteral("strategy")}}, {"showFriends", true}};
+    QSignalSpy saved(&account, &PlatformAccount::customizationSaved);
+    const auto fileUrl = QUrl::fromLocalFile(image.fileName());
+    account.saveCustomization(draft, fileUrl, fileUrl, false, false);
+    QTRY_COMPARE_WITH_TIMEOUT(saved.count(), 1, 10000);
+    QVERIFY(account.customizationError().isEmpty());
+    for (const auto& key : {"avatar", "cover"}) {
+        const auto uri = account.customization().value(QLatin1String(key)).toString().toLatin1();
+        QVERIFY(uri.startsWith("data:image/jpeg;base64,"));
+        const auto decoded = QImage::fromData(QByteArray::fromBase64(uri.mid(uri.indexOf(',') + 1)));
+        QVERIFY2(!decoded.isNull(), "The server image must decode with the Qt formats shipped with the launcher");
+        QCOMPARE(decoded.size(), QString::fromLatin1(key) == QLatin1String("avatar") ? QSize(256, 256) : QSize(1280, 320));
+    }
+    profiles.openProfile(account.profileId());
+    QTRY_COMPARE(profiles.profile().value("customization").toMap().value("theme").toString(), QStringLiteral("emerald"));
+    QCOMPARE(profiles.profile().value("customization").toMap().value("summary").toString(), draft.value("summary").toString());
+    QCOMPARE(profiles.profile().value("social").toMap().value("friendCount").toInt(), 0);
+    account.saveCustomization(draft, {}, {}, false, false);
+    QTRY_COMPARE(saved.count(), 2);
+    QVERIFY(!account.customization().value("avatar").isNull());
+    account.saveCustomization(draft, {}, {}, true, true);
+    QTRY_COMPARE(saved.count(), 3);
+    QVERIFY(account.customization().value("avatar").isNull());
+    QVERIFY(account.customization().value("cover").isNull());
+    profiles.closeProfile();
+    account.signOut();
+    QVERIFY(account.customization().isEmpty());
 }
 
 void PlatformAccountTest::publishesOnlyTheCurrentPresenceWhileSignedIn()

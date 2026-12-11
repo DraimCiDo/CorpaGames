@@ -49,7 +49,7 @@ jobs:
           node server/dist/main.js > "$RUNNER_TEMP/cg04-api.log" 2>&1 &
           trap 'kill "$!"; cat "$RUNNER_TEMP/cg04-api.log"' EXIT
           curl -fsS --retry 15 --retry-connrefused --retry-delay 1 "$TEST_PLATFORM_API_ORIGIN/health/ready"
-          build-platform/platform_account_test exchangesMessagesOnLivePlatform sharesAndRecoversLobbyOnLivePlatform managesDevicesOnLivePlatform exportsAndDeletesAccountOnLivePlatform
+          build-platform/platform_account_test uploadsAndDecodesProfileImagesOnLivePlatform exchangesMessagesOnLivePlatform sharesAndRecoversLobbyOnLivePlatform managesDevicesOnLivePlatform exportsAndDeletesAccountOnLivePlatform
       - name: Build native Online-Fix plugin
         run: |
           cmake -S sources/onlinefix -B build-onlinefix -G Ninja -DCMAKE_BUILD_TYPE=Release
