@@ -129,7 +129,9 @@ CoreController* CoreController::create(QQmlEngine* engine, QJSEngine* scriptEngi
 {
     Q_UNUSED(engine)
     Q_UNUSED(scriptEngine)
-    return &instance();
+    auto& controller = instance();
+    QQmlEngine::setObjectOwnership(&controller, QQmlEngine::CppOwnership);
+    return &controller;
 }
 
 CoreController& CoreController::instance()
@@ -211,6 +213,8 @@ CoreController::CoreController(QObject* parent)
     m_settings.load();
     m_jobStore.load();
     m_libraryStore.load();
+    m_collections.load(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                           .filePath(QStringLiteral("collections.json")));
     {
         QVector<LibraryGame> games = m_libraryStore.games();
         bool cleared = false;

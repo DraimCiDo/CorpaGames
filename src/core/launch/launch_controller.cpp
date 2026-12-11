@@ -8,6 +8,7 @@
 #include "online_fix_overlay.h"
 #include "plugin_host.h"
 #include "plugin_interface.h"
+#include "play_process.h"
 #include "process_launcher.h"
 #include "process_tracker.h"
 #include "proton_manager.h"
@@ -218,8 +219,17 @@ LaunchController::LaunchController(LibraryModel* library, SettingsStore* setting
 }
 
 void LaunchController::markRunning(const LibraryGame& game, qint64 processId,
-                                   bool watchingOnlineFix, const WineErrorWatchHints& watchHints)
+                                   bool watchingOnlineFix, const WineErrorWatchHints& watchHints,
+                                   const QString& executable, bool usesProton,
+                                   const QUuid& playSession, qint64 launchedAtMs)
 {
+    finishPlayTime();
+    m_playTime.start(game.id, playSession, m_playProfileId);
+    m_playClock.start();
+    m_playToken = playSession.toByteArray(QUuid::WithoutBraces);
+    m_playExecutable = executable;
+    m_playLaunchedAtMs = launchedAtMs;
+    m_playUsesProton = usesProton;
     if (m_hooks.touchLastPlayed)
         m_hooks.touchLastPlayed(game.id);
     if (m_processId > 0 && m_processId != processId)
@@ -240,6 +250,7 @@ void LaunchController::markRunning(const LibraryGame& game, qint64 processId,
                 .arg(processId > 0 ? QString::number(processId)
                                    : QCoreApplication::translate("Core", "n/a")));
     emit runningGameChanged();
+    observePlayTime();
     processId > 0 ? m_timer->start() : m_timer->stop();
 }
 
@@ -260,6 +271,7 @@ void LaunchController::clearRunning(bool allowOnlineFixFallback, bool suppressQu
     if (m_gameId.isEmpty())
         return;
 
+    finishPlayTime();
     QString combinedLog = m_launchLogLines.join(QLatin1Char('\n'));
     const QString capturePath = launchLogFilePath();
     if (!capturePath.isEmpty() && QFileInfo::exists(capturePath)) {
@@ -578,12 +590,56 @@ bool LaunchController::hasLaunchLog(const QString& gameId) const
     return !path.isEmpty() && QFileInfo::exists(path) && QFileInfo(path).size() > 0;
 }
 
+void LaunchController::setPlayTimeProfile(const QString& profileId)
+{
+    if (m_playProfileId == profileId)
+        return;
+
+    m_playProfileId = profileId;
+    if (m_playClock.isValid()) {
+        m_playTime.finish(m_hooks.recordPlayTime);
+        m_playTime.start(m_gameId, QUuid::createUuid(), profileId);
+    }
+}
+
+void LaunchController::finishPlayTime()
+{
+    m_playTime.finish(m_hooks.recordPlayTime);
+    m_playClock.invalidate();
+    setConfirmedPlayGameId({});
+}
+
+void LaunchController::setConfirmedPlayGameId(const QString& gameId)
+{
+    if (m_confirmedPlayGameId == gameId)
+        return;
+
+    m_confirmedPlayGameId = gameId;
+    emit confirmedPlayGameChanged();
+}
+
+bool LaunchController::observePlayTime()
+{
+    if (!m_playClock.isValid())
+        return false;
+
+    const bool running = playProcessAlive(m_processId, m_playExecutable, m_playToken,
+                                          m_playUsesProton, m_playLaunchedAtMs);
+    if (m_hooks.recordPlayTime)
+        m_playTime.observe(running, m_playClock.elapsed(), QDateTime::currentMSecsSinceEpoch(),
+                           m_hooks.recordPlayTime);
+    setConfirmedPlayGameId(running ? m_gameId : QString());
+    return running;
+}
+
 void LaunchController::pollRunningGame()
 {
     if (m_processId <= 0)
         return;
 
-    if (relatedGameExecutableAlive(m_processId, m_watchHints))
+    const bool playing = observePlayTime();
+    const bool gameAlive = playing || relatedGameExecutableAlive(m_processId, m_watchHints);
+    if (gameAlive)
         m_sawGameExecutable = true;
 
     if (m_watchingOnlineFix && !m_onlineFixFallbackUsed && m_onlineFixWatchUntil.isValid()
@@ -591,7 +647,6 @@ void LaunchController::pollRunningGame()
         if (wineErrorDialogVisible(m_processId, m_watchHints)) {
             int dialogExit = -1;
             const bool parentAlive = ProcessTracker::isProcessRunning(m_processId, &dialogExit);
-            const bool gameAlive = relatedGameExecutableAlive(m_processId, m_watchHints);
             if (!parentAlive && !gameAlive) {
                 const QString gameId = m_gameId;
                 handleOnlineFixLaunchFailure(
@@ -603,7 +658,7 @@ void LaunchController::pollRunningGame()
 
         // Proton often reparents the game off the launch pid. If the exe vanishes
         // with a crash in the log, fall back. A clean close waits for the wrapper.
-        if (m_sawGameExecutable && !relatedGameExecutableAlive(m_processId, m_watchHints)) {
+        if (m_sawGameExecutable && !gameAlive) {
             int exitCode = -1;
             const bool wrapperAlive = ProcessTracker::isProcessRunning(m_processId, &exitCode);
             QString combinedLog = m_launchLogLines.join(QLatin1Char('\n'));
@@ -637,7 +692,7 @@ void LaunchController::pollRunningGame()
 
     int exitCode = -1;
     if (!ProcessTracker::isProcessRunning(m_processId, &exitCode)) {
-        if (relatedGameExecutableAlive(m_processId, m_watchHints))
+        if (gameAlive)
             return;
         QTimer::singleShot(0, this, [this, exitCode]() { clearRunning(true, false, exitCode); });
     }
@@ -646,7 +701,7 @@ void LaunchController::pollRunningGame()
 QVector<GameLaunchOption> LaunchController::availableLaunchOptions(const QString& gameId) const
 {
     const LibraryGame* game = m_library ? m_library->gameById(gameId) : nullptr;
-    if (!game || game->installPath.isEmpty())
+    if (!game || game->installPath.isEmpty() || game->isLocalImport())
         return {};
 
     if (m_plugins) {
@@ -707,6 +762,11 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             m_hooks.notice(QCoreApplication::translate("Core", "Game is not installed yet"));
         return;
     }
+    if (game->isLocalImport() && !QFileInfo(game->executableOverride).isFile()) {
+        if (m_hooks.notice)
+            m_hooks.notice(QCoreApplication::translate("Core", "Choose the imported game's executable in game settings."));
+        return;
+    }
     if (gameRunning() && m_gameId == gameId)
         return;
 
@@ -741,7 +801,8 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
         if (m_library->gameById(gameId) == nullptr)
             return;
         LibraryGame gameCopy = gameCopyBase;
-        if (!gameCopy.installPath.isEmpty()) {
+        const bool managedInstall = !gameCopy.isLocalImport();
+        if (managedInstall && !gameCopy.installPath.isEmpty()) {
             healWindowsInstallLayout(gameCopy.installPath);
             const int unityHealed = healUnityScriptingAssemblies(gameCopy.installPath);
             if (unityHealed > 0) {
@@ -781,7 +842,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                         .arg(gameCopy.executableOverride));
 
         // Default Play pipeline: Steamless (SteamStub) then Online Fix env.
-        if (m_steamless) {
+        if (managedInstall && m_steamless) {
             QString steamlessError;
             const int stripped = m_steamless->ensureUnpacked(gameCopy.installPath, &steamlessError);
             if (stripped > 0) {
@@ -805,18 +866,20 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
         }
 
         LaunchInfo info;
-        if (ISourcePlugin* plugin = m_plugins->plugin(gameCopy.sourceId)) {
-            // Keep SteamFix.ini / stplug lua in sync with library toggles (toggle alone can race).
-            QStringList enabledDlc;
-            enabledDlc.reserve(gameCopy.components.size());
-            for (const InstalledComponent& component : gameCopy.components) {
-                if (component.installed && component.enabled)
-                    enabledDlc.append(component.id);
+        if (managedInstall) {
+            if (ISourcePlugin* plugin = m_plugins->plugin(gameCopy.sourceId)) {
+                // Keep SteamFix.ini / stplug lua in sync with library toggles (toggle alone can race).
+                QStringList enabledDlc;
+                enabledDlc.reserve(gameCopy.components.size());
+                for (const InstalledComponent& component : gameCopy.components) {
+                    if (component.installed && component.enabled)
+                        enabledDlc.append(component.id);
+                }
+                if (!plugin->applySelectedDlc(gameCopy, enabledDlc) && m_hooks.notice) {
+                    m_hooks.notice(QCoreApplication::translate("Core", "Couldn't update DLC unlocks."));
+                }
+                info = plugin->launchInfo(gameCopy);
             }
-            if (!plugin->applySelectedDlc(gameCopy, enabledDlc) && m_hooks.notice) {
-                m_hooks.notice(QCoreApplication::translate("Core", "Couldn't update DLC unlocks."));
-            }
-            info = plugin->launchInfo(gameCopy);
         }
         if (!gameCopy.selectedLaunchOptionId.isEmpty() && (info.executable.isEmpty() || !QFileInfo::exists(info.executable))) {
             const auto opts = availableLaunchOptions(gameCopy.id);
@@ -832,7 +895,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                 }
             }
         }
-        if (info.executable.isEmpty() && gameCopy.executableOverride.isEmpty())
+        if (managedInstall && info.executable.isEmpty() && gameCopy.executableOverride.isEmpty())
             info.executable = findGameExecutableInTree(gameCopy.installPath);
 
         // Refuse steam://rungameid - that needs a Store license. Depot installs
@@ -853,7 +916,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
         }
 
         // Apply installscript.vdf registry entries for Ubisoft, EA, and Steam titles before launch.
-        if (!gameCopy.installPath.isEmpty()) {
+        if (managedInstall && !gameCopy.installPath.isEmpty()) {
             QString protonPrefix;
 #if defined(Q_OS_LINUX)
             if (m_protons)
@@ -862,13 +925,13 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             applyInstallScriptForGame(gameCopy.installPath, protonPrefix);
         }
 
-        if (isUbisoftGame(gameCopy.installPath)) {
+        if (managedInstall && isUbisoftGame(gameCopy.installPath)) {
             if (!info.arguments.contains(QStringLiteral("-uplay_steam_mode")))
                 info.arguments.append(QStringLiteral("-uplay_steam_mode"));
             logLine(QCoreApplication::translate("Core", "Ubisoft game detected - applied launcher-less Steam mode"));
         }
 
-        const OnlineFixOverlayState overlayBefore = detectOnlineFixOverlay(gameCopy.installPath);
+        const auto overlayBefore = managedInstall ? detectOnlineFixOverlay(gameCopy.installPath) : OnlineFixOverlayState{};
         const bool watchOnlineFix = overlayBefore.enabled && !m_onlineFixFallbackUsed;
         WineErrorWatchHints watchHints;
         watchHints.installPath = gameCopy.installPath;
@@ -880,7 +943,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             watchHints.executableName = QFileInfo(exePath).fileName();
         }
         watchHints.fakeSteamAppId = QStringLiteral("480");
-        {
+        if (managedInstall) {
             const QString ov =
                 overlayBefore.overlayDir.isEmpty() ? gameCopy.installPath : overlayBefore.overlayDir;
             const QString onlineFixIni = QDir(ov).filePath(QStringLiteral("OnlineFix.ini"));
@@ -911,13 +974,13 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                     watchHints.fakeSteamAppId = id;
             }
         }
-        {
+        if (managedInstall) {
             QString realAppId = gameCopy.steamAppId.trimmed();
             if (realAppId.isEmpty() && gameCopy.id.startsWith(QStringLiteral("steam-")))
                 realAppId = gameCopy.id.mid(6);
             applyOnlineFixLaunchInfo(gameCopy.installPath, &info, realAppId);
         }
-        {
+        if (managedInstall) {
             const OnlineFixOverlayState overlay = detectOnlineFixOverlay(gameCopy.installPath);
 #if defined(Q_OS_LINUX)
             const bool ofEnabled = overlay.enabled
@@ -945,7 +1008,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                 }
             }
         }
-        {
+        if (managedInstall) {
             QString provisionExe = gameCopy.executableOverride;
             if (provisionExe.isEmpty())
                 provisionExe = info.executable;
@@ -956,7 +1019,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                     logLine(provisionSummary);
             }
         }
-        {
+        if (managedInstall) {
             const QVector<GameLaunchOption> launchOpts = availableLaunchOptions(gameCopy.id);
             const VrGameDetection vrDetection =
                 detectVrGame(gameCopy.installPath, info.executable, gameCopy.genres, gameCopy.title,
@@ -994,7 +1057,7 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
                 logLine(QCoreApplication::translate("Core", "Hybrid VR/Desktop game detected - launching in 2D Desktop mode"));
             }
         }
-        const ResolvedLaunch resolved = resolveLaunch(info, gameCopy, *m_settings, m_protons);
+        ResolvedLaunch resolved = resolveLaunch(info, gameCopy, *m_settings, m_protons);
         if (resolved.program.isEmpty()) {
             const QString reason = QCoreApplication::translate(
                 "Core",
@@ -1056,6 +1119,10 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             }
         }
 
+        const QUuid playSession = QUuid::createUuid();
+        resolved.environment.insert(QStringLiteral("CORPAGAMES_PLAY_SESSION"),
+                                    playSession.toString(QUuid::WithoutBraces));
+        const qint64 launchedAtMs = QDateTime::currentMSecsSinceEpoch();
         QString error;
         qint64 processId = 0;
         if (!ProcessLauncher::launch(resolved, &error, &processId, launchLogFilePath())) {
@@ -1070,8 +1137,11 @@ void LaunchController::launchGame(const QString& gameId, const QString& optionId
             }
             return;
         }
-        QTimer::singleShot(0, this, [this, gameCopy, processId, watchOnlineFix, watchHints]() {
-            markRunning(gameCopy, processId, watchOnlineFix, watchHints);
+        QTimer::singleShot(0, this, [this, gameCopy, processId, watchOnlineFix, watchHints,
+                                     executable = resolved.gameExecutable, proton = resolved.usesProton,
+                                     playSession, launchedAtMs]() {
+            markRunning(gameCopy, processId, watchOnlineFix, watchHints, executable, proton,
+                        playSession, launchedAtMs);
         });
     });
 }

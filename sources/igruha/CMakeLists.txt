@@ -46,8 +46,20 @@ add_custom_command(TARGET igruha_plugin POST_BUILD
 arachnel_package_plugin_arach(igruha_plugin igruha "${STAGE}" "${CMAKE_CURRENT_BINARY_DIR}/dist/igruha.arach")
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(igruha_smoke ../../tests/igruha_smoke.cpp ${FREETP_SOURCE}/archive_installer.cpp)
-    target_include_directories(igruha_smoke PRIVATE ${FREETP_SOURCE})
+    add_executable(igruha_smoke ../../tests/igruha_smoke.cpp
+        ${FREETP_SOURCE}/archive_installer.cpp
+        ${FREETP_SOURCE}/installer_runner.cpp)
+    target_sources(igruha_smoke PRIVATE
+        "${ARACHNEL_SDK_DIR}/src/core/jobs/http_download_session.cpp"
+        "${ARACHNEL_SDK_DIR}/src/core/jobs/http_download_session.h")
+    set_target_properties(igruha_smoke PROPERTIES AUTOMOC ON)
+    target_include_directories(igruha_smoke PRIVATE ${FREETP_SOURCE} "${ARACHNEL_SDK_DIR}/src/core/jobs")
     target_link_libraries(igruha_smoke PRIVATE arachnel_plugin_sdk Qt6::Core Qt6::Network)
-    add_test(NAME igruha_smoke COMMAND igruha_smoke $<TARGET_FILE:igruha_plugin> "${ARACHNEL_SDK_DIR}/tests/fixtures/portable.iso")
+    set(IGRUHA_TEST_ARGS $<TARGET_FILE:igruha_plugin> "${ARACHNEL_SDK_DIR}/tests/fixtures/portable.iso")
+    if(WIN32)
+        add_executable(inno_install_fixture ../../tests/inno_install_fixture.cpp)
+        target_link_libraries(inno_install_fixture PRIVATE Qt6::Core)
+        list(APPEND IGRUHA_TEST_ARGS $<TARGET_FILE:inno_install_fixture>)
+    endif()
+    add_test(NAME igruha_smoke COMMAND igruha_smoke ${IGRUHA_TEST_ARGS})
 endif()

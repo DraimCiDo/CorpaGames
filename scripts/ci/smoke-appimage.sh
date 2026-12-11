@@ -6,6 +6,7 @@ trap 'if [[ -n "${APP_PID:-}" ]]; then kill "$APP_PID" 2>/dev/null || true; fi; 
 cd "$PROBE"
 "$IMAGE" --appimage-extract >/dev/null
 APP="$PROBE/squashfs-root"
+test -f "$APP/usr/plugins/sqldrivers/libqsqlite.so"
 mkdir -p home data config cache runtime tmp
 chmod 700 runtime
 export HOME="$PROBE/home" XDG_DATA_HOME="$PROBE/data" XDG_CONFIG_HOME="$PROBE/config"

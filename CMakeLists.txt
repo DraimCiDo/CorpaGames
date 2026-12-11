@@ -25,12 +25,14 @@ find_package(Qt6 REQUIRED COMPONENTS
     Core
     Gui
     Network
+    Sql
     Qml
     Quick
     QuickControls2
     ShaderTools
     Concurrent
     Multimedia
+    WebSockets
 )
 if(NOT WIN32)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
@@ -111,6 +113,26 @@ qt_add_executable(arachnel_app
     ${ARACHNEL_APP_SOURCES}
 )
 
+set(CORPAGAMES_DEFAULT_API_URL "$ENV{CORPAGAMES_DEFAULT_API_URL}" CACHE STRING
+    "HTTPS origin of the CorpaGames website and API")
+if(NOT CORPAGAMES_DEFAULT_API_URL STREQUAL "" AND
+   NOT CORPAGAMES_DEFAULT_API_URL MATCHES "^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$")
+    message(FATAL_ERROR "CORPAGAMES_DEFAULT_API_URL must be an HTTPS origin")
+endif()
+target_compile_definitions(arachnel_app PRIVATE
+    CORPAGAMES_DEFAULT_API_URL="${CORPAGAMES_DEFAULT_API_URL}")
+
+set(CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY "$ENV{CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY}" CACHE STRING
+    "Unpadded base64url Ed25519 public key for cloud save profiles")
+if(NOT CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY STREQUAL "")
+    string(LENGTH "${CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY}" _save_key_length)
+    if(NOT _save_key_length EQUAL 43 OR NOT CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY MATCHES "^[A-Za-z0-9_-]+$")
+        message(FATAL_ERROR "CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY must encode 32 bytes as unpadded base64url")
+    endif()
+endif()
+set_source_files_properties(src/core/facade/core_cloud_saves.cpp PROPERTIES
+    COMPILE_DEFINITIONS "CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY=\"${CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY}\"")
+
 if(WIN32)
     set_target_properties(arachnel_app PROPERTIES WIN32_EXECUTABLE TRUE)
 
@@ -149,6 +171,7 @@ file(GLOB_RECURSE ARACHNEL_QML_FILES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml")
 
 set_source_files_properties(
+    qml/app/ProfileAppearance.qml
     qml/theme/Appearance.qml
     qml/theme/AppMotion.qml
     qml/theme/AccentColors.qml
@@ -185,6 +208,8 @@ target_link_libraries(arachnel_app
         Qt6::Core
         Qt6::Gui
         Qt6::Network
+        Qt6::WebSockets
+        Qt6::Sql
         Qt6::Concurrent
         Qt6::Qml
         Qt6::Quick

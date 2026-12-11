@@ -1,5 +1,7 @@
 #include "core_controller_impl.h"
 
+#include "catalog_download_files.h"
+#include "catalog_patch.h"
 #include "catalog_update_policy.h"
 #include <QDebug>
 #include <QFile>
@@ -145,7 +147,7 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
                                                  const QVariantList& addonIdsVariant,
                                                  const QString& installMode, bool resolveDownload)
 {
-    if (resolveDownload && m_pluginHost) {
+    if (resolveDownload && m_pluginHost && !hasCatalogDownloadFile(QUrl(entryIn.magnetUris.value(0)))) {
         auto* plugin = m_pluginHost->plugin(entryIn.sourceId);
         if (plugin && plugin->capabilities().contains(QStringLiteral("resolve_download"))) {
             if (m_resolvingDownloads.contains(entryIn.id))
@@ -155,6 +157,10 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
             m_pluginHost->resolveDownloadAsync(entryIn, [this, entryIn, libraryId, addonIdsVariant, installMode](CatalogEntry resolved) {
                 m_resolvingDownloads.remove(entryIn.id);
                 if (!m_prepareShutdownDone) {
+                    for (const QString& url : entryIn.magnetUris) {
+                        if (catalogPatch(QUrl(url)) && !resolved.magnetUris.contains(url))
+                            resolved.magnetUris.append(url);
+                    }
                     if (m_catalogController)
                         m_catalogController->rememberResolvedEntry(resolved);
                     installResolvedCatalogEntry(resolved, libraryId, addonIdsVariant, installMode, false);
@@ -290,6 +296,8 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
     }
 
     const bool isUpdate = installMode.compare(QStringLiteral("update"), Qt::CaseInsensitive) == 0;
+    CatalogEntry download = entry;
+    download.magnetUris = fullDistributionUrls(entry.magnetUris);
     if (isUpdate) {
         if (const LibraryGame* installed = m_libraryStore.gameById(entry.id)) {
             qInfo().noquote() << "[update]" << entry.id << entry.sourceId
@@ -305,22 +313,30 @@ void CoreController::installResolvedCatalogEntry(const CatalogEntry& entryIn,
                 showNotice(QCoreApplication::translate("Core", "No updates"));
                 return;
             }
+            auto* plugin = m_pluginHost ? m_pluginHost->plugin(entry.sourceId) : nullptr;
+            if (plugin && installed->sourceId == entry.sourceId && !installed->isLocalImport()
+                && plugin->capabilities().contains(catalogPatchCapability)) {
+                download.magnetUris = updateDistributionUrls(entry.magnetUris, installed->version,
+                                                               entry.version, installed->installPath);
+            }
         }
         for (const auto& job : m_jobStore.jobs()) {
             if (job.kind == JobKind::Update && job.entryId == entry.id
                 && job.sourceId == entry.sourceId && job.status == QStringLiteral("failed")
                 && isJobInstallFailed(job.detail) && job.expectedVersion == entry.version
-                && entry.magnetUris.contains(job.magnetUri) && QDir(job.savePath).exists()) {
+                && download.magnetUris.contains(job.magnetUri) && QDir(job.savePath).exists()) {
                 retryInstall(job.id);
                 return;
             }
         }
     }
-    const QString jobId = m_jobOrchestrator->startCatalogDownload(entry, isUpdate ? JobKind::Update : JobKind::Download, libId);
+    const QString jobId = m_jobOrchestrator->startCatalogDownload(download, isUpdate ? JobKind::Update : JobKind::Download, libId);
     if (jobId.isEmpty()) {
         showNotice(QCoreApplication::translate("Core", "Could not start download for %1").arg(entry.title));
         return;
     }
+    if (catalogPatch(QUrl(download.magnetUris.value(0))))
+        showNotice(QCoreApplication::translate("Core", "Downloading a patch for %1").arg(entry.title));
 
     ensureLibraryPlaceholder(entry, libId, addonIds);
 

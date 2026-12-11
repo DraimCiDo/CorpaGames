@@ -33,27 +33,23 @@ Item {
                                             ? root.parentEntryId
                                             : root.entryId
 
-    // Bumped when library/catalog cover may have changed - entryDetails() alone
-    // is not a reactive dependency.
-    property int coverRevision: 0
+    property string displayCoverUrl: ""
 
-    readonly property string displayCoverUrl: {
-        root.coverRevision
-        const jobCover = (root.coverUrl || "")
-        if (jobCover.startsWith("file:"))
-            return jobCover
+    function refreshCover() {
+        const jobCover = root.coverUrl || ""
         const id = root.detailsEntryId
-        if (!id.length)
-            return ""
-        const lib = Core.library.gameInfo(id)
-        const libCover = String(lib.coverUrl || "")
-        if (libCover.startsWith("file:"))
-            return libCover
-        const info = Core.entryDetails(id)
-        const live = String(info.coverUrl || "")
-        if (live.startsWith("file:"))
-            return live
-        return ""
+        let cover = jobCover.startsWith("file:") ? jobCover : ""
+        if (!cover.length && id.length) {
+            const libCover = String(Core.library.gameInfo(id).coverUrl || "")
+            if (libCover.startsWith("file:"))
+                cover = libCover
+            else {
+                const liveCover = String(Core.entryDetails(id).coverUrl || "")
+                if (liveCover.startsWith("file:"))
+                    cover = liveCover
+            }
+        }
+        root.displayCoverUrl = cover
     }
 
     function requestCover() {
@@ -66,15 +62,16 @@ Item {
     }
 
     function bumpCover() {
-        root.coverRevision++
-        if (!root.displayCoverUrl.length)
-            coverTimer.restart()
+        coverTimer.restart()
     }
 
     Timer {
         id: coverTimer
         interval: 60
-        onTriggered: root.requestCover()
+        onTriggered: {
+            root.refreshCover()
+            root.requestCover()
+        }
     }
 
     Component.onCompleted: coverTimer.start()
@@ -346,7 +343,7 @@ Item {
         }
     }
 
-    implicitWidth: embedded ? (parent ? parent.width : implicitWidth) : implicitWidth
+    implicitWidth: 480
     implicitHeight: content.implicitHeight + (embedded ? 0 : 2 * MD.Token.spacing.large)
 
     MD.ElevationRectangle {

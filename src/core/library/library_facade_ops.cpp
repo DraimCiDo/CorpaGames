@@ -182,6 +182,32 @@ bool CoreController::removeStorageLibrary(const QString& libraryId, bool force)
     return m_libraryController && m_libraryController->removeStorageLibrary(libraryId, force);
 }
 
+QString CoreController::importLocalGame()
+{
+    const QString executable = browseGameExecutable();
+    if (executable.isEmpty())
+        return {};
+    const QString id = m_libraryStore.importLocalExecutable(executable);
+    if (id.isEmpty()) {
+        showNotice(QCoreApplication::translate("Core", "Choose a readable game executable."));
+        return {};
+    }
+    syncLibraryFromStore();
+    return id;
+}
+
+void CoreController::importSteamGames()
+{
+    const int added = m_protonManager
+        ? m_libraryStore.importSteamLibraries(m_protonManager->installedSteamLibraries()) : 0;
+    if (added > 0) {
+        syncLibraryFromStore();
+        showNotice(QCoreApplication::translate("Core", "Imported %1 game(s) from Steam").arg(added));
+    } else {
+        showNotice(QCoreApplication::translate("Core", "No new Steam games found"));
+    }
+}
+
 int CoreController::scanInstalledGames()
 {
     if (!m_libraryController)

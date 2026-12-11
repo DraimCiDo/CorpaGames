@@ -47,6 +47,7 @@ public:
         std::function<void(const QString&, const QString&, QString*, QString*, QString*)>
             fillProtonInstallFields;
         std::function<void(const LibraryGame&)> gameCommitted;
+        std::function<bool(const LibraryGame&, const LibraryGame&, const QString&)> preserveInstallationSaves;
     };
 
     InstallSessionService(SettingsStore* settings, LibraryStore* libraryStore, JobStore* jobStore,
@@ -68,12 +69,16 @@ public:
     void completePluginDownload(const CatalogEntry& entry, const QString& sourceId,
                                 const QString& savePath, const QString& libraryId,
                                 const QString& artifactPath, const QString& jobId);
-    void commitInstalledCatalogGame(const CatalogEntry& entryHint, const QString& sourceId,
+    bool commitInstalledCatalogGame(const CatalogEntry& entryHint, const QString& sourceId,
                                     const QString& savePath, const QString& libraryId,
-                                    const QString& installPath, InstallKind installKind);
+                                    const QString& installPath, InstallKind installKind,
+                                    const QString& replacementReceipt = {},
+                                    const QString& selectedExecutable = {});
+    QString lastCommitError() const { return m_lastCommitError; }
     void cancelEntry(const QString& entryId);
 
 private:
+    QString m_lastCommitError;
     struct GameInstallSession {
         QString gameJobId;
         QString sourceId;

@@ -1,4 +1,6 @@
 #include "catalog_parser.h"
+#include "catalog_download_files.h"
+#include "catalog_patch.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -62,9 +64,18 @@ CatalogComponent parseComponent(const QJsonObject& obj, const QString& sourceId,
         const QString value = uri.toString();
         if (value.startsWith(QStringLiteral("magnet:"), Qt::CaseInsensitive))
             component.magnetUris.append(value);
-        else if (value.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
-                 || value.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive))
+        else if (hasCatalogDownloadFile(QUrl(value))) {
+            component.magnetUris.append(value);
+            if (component.downloadUrl.isEmpty())
+                component.downloadUrl = value;
+        } else if (value.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
+                   || value.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive))
             component.downloadUrl = value;
+    }
+    if (const auto files = catalogDownloadFiles(obj)) {
+        component.magnetUris = *files;
+        component.downloadUrl = files->value(0);
+        component.delivery = ComponentDelivery::Direct;
     }
 
     if (component.id == parentId)
@@ -110,6 +121,10 @@ CatalogEntry parseDownloadObject(const QJsonObject& obj, const QString& sourceId
     const QJsonArray uris = obj.value(QStringLiteral("uris")).toArray();
     for (const QJsonValue& uri : uris)
         entry.magnetUris.append(uri.toString());
+    if (const auto files = catalogDownloadFiles(obj))
+        entry.magnetUris = *files;
+    if (entry.itemKind == CatalogItemKind::Game)
+        appendCatalogPatches(obj, entry.magnetUris);
 
     const QJsonArray addons = obj.value(QStringLiteral("addons")).toArray();
     entry.addons.reserve(addons.size());
@@ -221,8 +236,12 @@ CatalogEntry parseRyuuEntryObject(const QJsonObject& obj, const QString& sourceI
         if (!value.isEmpty())
             entry.magnetUris.append(value);
     }
+    if (const auto files = catalogDownloadFiles(obj))
+        entry.magnetUris = *files;
 
     const QJsonArray addons = obj.value(QStringLiteral("addons")).toArray();
+    if (entry.itemKind == CatalogItemKind::Game)
+        appendCatalogPatches(obj, entry.magnetUris);
     entry.addons.reserve(addons.size());
     for (const QJsonValue& addonValue : addons) {
         if (!addonValue.isObject())
@@ -379,6 +398,10 @@ void attachOrphanAddons(QVector<CatalogEntry>& entries)
         component.uploadDate = entry.uploadDate;
         component.kind = entry.itemKind;
         component.magnetUris = entry.magnetUris;
+        if (hasCatalogDownloadFile(QUrl(entry.magnetUris.value(0)))) {
+            component.downloadUrl = entry.magnetUris.first();
+            component.delivery = ComponentDelivery::Direct;
+        }
         entries[parentIndex].addons.append(component);
         absorbed.append(i);
     }

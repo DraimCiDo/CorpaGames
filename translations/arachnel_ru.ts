@@ -112,6 +112,42 @@
         <source>Downloads</source>
         <translation>Загрузки</translation>
     </message>
+    <message>
+        <source>Check saves before playing</source>
+        <translation>Проверьте сохранения перед игрой</translation>
+    </message>
+    <message>
+        <source>Cloud saves could not be checked. You can play using the files on this device.</source>
+        <translation>Не удалось проверить облачные сохранения. Можно играть с файлами на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Cloud saves differ from this device's last synced version. Review the versions or continue with your local saves.</source>
+        <translation>Облачные сохранения отличаются от последней синхронизированной версии на устройстве. Проверьте версии или продолжите с локальными сохранениями.</translation>
+    </message>
+    <message>
+        <source>Play with local saves</source>
+        <translation>Играть с локальными сохранениями</translation>
+    </message>
+    <message>
+        <source>Review cloud versions</source>
+        <translation>Проверить облачные версии</translation>
+    </message>
+    <message>
+        <source>Restore cloud saves and play</source>
+        <translation>Восстановить из облака и играть</translation>
+    </message>
+    <message>
+        <source>Restoring saves…</source>
+        <translation>Восстанавливаем сохранения…</translation>
+    </message>
+    <message>
+        <source>Restoring replaces the local save files. The previous folder is kept as a backup.</source>
+        <translation>Восстановление заменит локальные сохранения. Прежняя папка останется как резервная копия.</translation>
+    </message>
+    <message>
+        <source>Cloud save transfer progress</source>
+        <translation>Ход передачи облачного сохранения</translation>
+    </message>
 </context>
 <context>
     <name>BookmarksPage</name>
@@ -779,6 +815,10 @@
 <context>
     <name>Core</name>
     <message>
+        <source>New lobby invitation</source>
+        <translation>Новое приглашение в лобби</translation>
+    </message>
+    <message>
         <location filename="../src/core/catalog/catalog_types.cpp" line="+210"/>
         <source>Game</source>
         <translation>Игра</translation>
@@ -858,6 +898,22 @@
         <location line="+1"/>
         <source>Installation required</source>
         <translation>Требуется установка</translation>
+    </message>
+    <message>
+        <source>Install failed: interrupted</source>
+        <translation>Установка прервана</translation>
+    </message>
+    <message>
+        <source>Install failed: download files not found</source>
+        <translation>Ошибка установки: скачанные файлы не найдены</translation>
+    </message>
+    <message>
+        <source>Install failed: missing installation directory</source>
+        <translation>Ошибка установки: папка с игрой не найдена</translation>
+    </message>
+    <message>
+        <source>Automatic installation is unavailable for %1</source>
+        <translation>Автоматическая установка для %1 недоступна</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2854,10 +2910,152 @@
         <translation>Не удалось заменить установленную игру</translation>
     </message>
     <message>
+        <source>Could not recover the previous installation at %1</source>
+        <translation>Не удалось восстановить предыдущую установку из папки %1</translation>
+    </message>
+    <message>
+        <source>Could not save the game library</source>
+        <translation>Не удалось сохранить библиотеку игр</translation>
+    </message>
+    <message>
+        <source>Could not save the installation task</source>
+        <translation>Не удалось сохранить задачу установки</translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location line="+8"/>
         <source>ISO installer</source>
         <translation>Установщик из ISO</translation>
+    </message>
+    <message>
+        <source>Missing first archive volume: %1</source>
+        <translation>Отсутствует первый том архива: %1</translation>
+    </message>
+    <message>
+        <source>Missing archive volume: %1</source>
+        <translation>Отсутствует том архива: %1</translation>
+    </message>
+    <message>
+        <source>Invalid archive volume: %1</source>
+        <translation>Некорректный том архива: %1</translation>
+    </message>
+    <message>
+        <source>Install 7-Zip to verify archive: %1</source>
+        <translation>Установите 7-Zip для проверки архива: %1</translation>
+    </message>
+    <message>
+        <source>Archive verification failed: %1
+%2</source>
+        <translation>Не удалось проверить архив: %1
+%2</translation>
+    </message>
+    <message>
+        <source>Downloaded file does not match the catalog: %1</source>
+        <translation>Загруженный файл не совпадает с данными каталога: %1</translation>
+    </message>
+    <message>
+        <source>Could not download an archive volume</source>
+        <translation>Не удалось загрузить том архива</translation>
+    </message>
+    <message>
+        <source>Could not publish the downloaded archive volumes</source>
+        <translation>Не удалось сохранить комплект томов архива</translation>
+    </message>
+    <message>
+        <source>Unsupported archive file</source>
+        <translation>Формат архива не поддерживается</translation>
+    </message>
+    <message>
+        <source>Archive file detected</source>
+        <translation>Обнаружен архив</translation>
+    </message>
+    <message>
+        <source>Choose separate download and installation directories</source>
+        <translation>Выберите разные папки для загрузки и установки</translation>
+    </message>
+    <message>
+        <source>Previous installation preserved at %1</source>
+        <translation>Предыдущая установка сохранена в %1</translation>
+    </message>
+    <message>
+        <source>Unsupported file in portable package: %1</source>
+        <translation>Неподдерживаемый файл в portable-пакете: %1</translation>
+    </message>
+    <message>
+        <source>This installer requires manual installation</source>
+        <translation>Этот установщик требует ручной установки</translation>
+    </message>
+    <message>
+        <source>This patch requires a different base version</source>
+        <translation>Для этого патча нужна другая базовая версия игры</translation>
+    </message>
+    <message>
+        <source>The patch archive failed verification</source>
+        <translation>Архив патча не прошёл проверку</translation>
+    </message>
+    <message>
+        <source>Could not prepare the patch files</source>
+        <translation>Не удалось подготовить файлы патча</translation>
+    </message>
+    <message>
+        <source>Not enough disk space to apply the patch</source>
+        <translation>Недостаточно места для установки патча</translation>
+    </message>
+    <message>
+        <source>Downloading a patch for %1</source>
+        <translation>Загружается патч для %1</translation>
+    </message>
+    <message>
+        <source>Wait for the game update to finish</source>
+        <translation>Дождитесь окончания обновления игры</translation>
+    </message>
+    <message>
+        <source>Imported %1 game(s) from Steam</source>
+        <translation>Импортировано игр из Steam: %1</translation>
+    </message>
+    <message>
+        <source>No new Steam games found</source>
+        <translation>Новые игры в библиотеках Steam не найдены</translation>
+    </message>
+    <message>
+        <source>Could not open this game in Steam</source>
+        <translation>Не удалось открыть игру в Steam</translation>
+    </message>
+    <message>
+        <source>Wait for cloud save recovery to finish</source>
+        <translation>Дождитесь восстановления облачных сохранений</translation>
+    </message>
+    <message>
+        <source>Could not recover the local save folder</source>
+        <translation>Не удалось восстановить локальную папку сохранений</translation>
+    </message>
+    <message>
+        <source>Wait for the cloud save operation to finish</source>
+        <translation>Дождитесь завершения операции с облачными сохранениями</translation>
+    </message>
+    <message>
+        <source>Could not restore cloud saves. Launch was cancelled.</source>
+        <translation>Не удалось восстановить облачные сохранения. Запуск отменён.</translation>
+    </message>
+    <message>
+        <source>The cloud save version was deleted.</source>
+        <translation>Версия облачного сохранения удалена.</translation>
+    </message>
+    <message>
+        <source>The cloud save changed. Refresh the versions before deleting.</source>
+        <translation>Облачное сохранение изменилось. Обновите список версий перед удалением.</translation>
+    </message>
+    <message>
+        <source>Could not delete the cloud save version.</source>
+        <translation>Не удалось удалить облачную версию.</translation>
+    </message>
+    <message>
+        <source>Could not preserve local saves. Installation was not confirmed.</source>
+        <translation>Не удалось перенести локальные сохранения. Установка не подтверждена.</translation>
+    </message>
+    <message>
+        <source>Local saves for %1 were backed up in the library folder. Transfer them manually for this build.</source>
+        <translation>Сохранения %1 скопированы в папку библиотеки. Для этой сборки нужен ручной перенос.</translation>
     </message>
 </context>
 <context>
@@ -3202,9 +3400,9 @@
     </message>
 </context>
 <context>
-    <name>FriendsPage</name>
+    <name>LegacyFriendsPage</name>
     <message>
-        <location filename="../qml/app/FriendsPage.qml" line="+32"/>
+        <location filename="../qml/app/LegacyFriendsPage.qml" line="+32"/>
         <location line="+209"/>
         <source>Friends</source>
         <translation>Друзья</translation>
@@ -3284,7 +3482,114 @@
     </message>
 </context>
 <context>
+    <name>GameDetailsAchievements</name>
+    <message>
+        <source>Achievements</source>
+        <translation>Достижения</translation>
+    </message>
+    <message>
+        <source>Hide achievements</source>
+        <translation>Скрыть достижения</translation>
+    </message>
+    <message>
+        <source>Show achievements</source>
+        <translation>Показать достижения</translation>
+    </message>
+    <message>
+        <source>Loading achievements…</source>
+        <translation>Загружаются достижения…</translation>
+    </message>
+    <message>
+        <source>Achievements are unavailable for this installation</source>
+        <translation>Достижения для этой установки недоступны</translation>
+    </message>
+    <message>
+        <source>Showing saved achievements</source>
+        <translation>Показаны сохранённые данные о достижениях</translation>
+    </message>
+    <message>
+        <source>This game has no Steam achievements</source>
+        <translation>У этой игры нет достижений Steam</translation>
+    </message>
+    <message>
+        <source>%1 opened · %2 local points</source>
+        <translation>Открыто: %1 · локальные очки: %2</translation>
+    </message>
+    <message>
+        <source>Hidden achievement</source>
+        <translation>Скрытое достижение</translation>
+    </message>
+    <message>
+        <source>Opened locally</source>
+        <translation>Открыто локально</translation>
+    </message>
+    <message>
+        <source>%1% of players · %2 points</source>
+        <translation>%1% игроков · очки: %2</translation>
+    </message>
+    <message>
+        <source>Opened by friend</source>
+        <translation>Открыто у друга</translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation>Показать ещё</translation>
+    </message>
+    <message>
+        <source>Refresh achievements</source>
+        <translation>Обновить достижения</translation>
+    </message>
+    <message>
+        <source>Compare with friends</source>
+        <translation>Сравнить с друзьями</translation>
+    </message>
+    <message>
+        <source>Loading comparison…</source>
+        <translation>Загружается сравнение…</translation>
+    </message>
+    <message>
+        <source>Comparison is temporarily unavailable</source>
+        <translation>Сравнение временно недоступно</translation>
+    </message>
+    <message>
+        <source>Friend opened %1 achievements locally</source>
+        <translation>Друг открыл локально: %1</translation>
+    </message>
+    <message>
+        <source>No friends have shared achievements for this game</source>
+        <translation>Друзья ещё не поделились достижениями для этой игры</translation>
+    </message>
+    <message>
+        <source>Update shared progress</source>
+        <translation>Обновить опубликованный прогресс</translation>
+    </message>
+    <message>
+        <source>Share local progress with friends</source>
+        <translation>Поделиться локальным прогрессом с друзьями</translation>
+    </message>
+    <message>
+        <source>Stop sharing progress</source>
+        <translation>Перестать делиться прогрессом</translation>
+    </message>
+</context>
+<context>
     <name>GameDetailsContent</name>
+    <message>
+        <source>Game lobbies</source>
+        <translation>Игровые лобби</translation>
+    </message>
+    <message>
+        <source>Find or create a lobby</source>
+        <translation>Найти или создать лобби</translation>
+    </message>
+    <message>
+        <source>Played on this device: less than a minute</source>
+        <translation>На этом устройстве: меньше минуты</translation>
+    </message>
+    <message>
+        <source>Played on this device: %1 h %2 min</source>
+        <translation>На этом устройстве: %1 ч %2 мин</translation>
+    </message>
     <message>
         <location filename="../qml/app/GameDetailsContent.qml" line="+152"/>
         <source>Game not found</source>
@@ -3958,6 +4263,10 @@
         <source>Cancel</source>
         <translation>Отмена</translation>
     </message>
+    <message>
+        <source>SHA-256 provided</source>
+        <translation>Указана SHA-256</translation>
+    </message>
 </context>
 <context>
     <name>InstallStudio</name>
@@ -4051,6 +4360,14 @@
         <location line="+0"/>
         <source>Open download page</source>
         <translation>Открыть страницу загрузки</translation>
+    </message>
+    <message>
+        <source>SHA-256 provided</source>
+        <translation>Указана SHA-256</translation>
+    </message>
+    <message>
+        <source>Download unavailable</source>
+        <translation>Загрузка недоступна</translation>
     </message>
 </context>
 <context>
@@ -4179,6 +4496,10 @@
             <numerusform>%n игры</numerusform>
             <numerusform>%n игр</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Import Steam games</source>
+        <translation>Импортировать игры Steam</translation>
     </message>
 </context>
 <context>
@@ -5237,6 +5558,74 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Refresh</source>
         <translation>Обновить</translation>
     </message>
+    <message>
+        <source>CorpaGames account</source>
+        <translation>Аккаунт CorpaGames</translation>
+    </message>
+    <message>
+        <source>Signed in</source>
+        <translation>Вход выполнен</translation>
+    </message>
+    <message>
+        <source>Sign in to CorpaGames</source>
+        <translation>Войти в CorpaGames</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Выйти</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Войти</translation>
+    </message>
+    <message>
+        <source>Create account</source>
+        <translation>Создать аккаунт</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Электронная почта</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Пароль</translation>
+    </message>
+    <message>
+        <source>Register</source>
+        <translation>Зарегистрироваться</translation>
+    </message>
+    <message>
+        <source>Back to sign in</source>
+        <translation>Вернуться ко входу</translation>
+    </message>
+    <message>
+        <source>Public profile</source>
+        <translation>Открытый профиль</translation>
+    </message>
+    <message>
+        <source>Public profile link</source>
+        <translation>Ссылка на открытый профиль</translation>
+    </message>
+    <message>
+        <source>Open on website</source>
+        <translation>Открыть на сайте</translation>
+    </message>
+    <message>
+        <source>Account nickname</source>
+        <translation>Ник аккаунта</translation>
+    </message>
+    <message>
+        <source>New account nickname</source>
+        <translation>Новый ник аккаунта</translation>
+    </message>
+    <message>
+        <source>Save nickname</source>
+        <translation>Сохранить ник</translation>
+    </message>
 </context>
 <context>
     <name>SettingsHubPage</name>
@@ -6200,6 +6589,1160 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <location line="+120"/>
         <source>Friend</source>
         <translation>Друг</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformAccount</name>
+    <message>
+        <source>Could not load the CorpaGames profile</source>
+        <translation>Не удалось загрузить профиль CorpaGames</translation>
+    </message>
+    <message>
+        <source>The CorpaGames session expired. Sign in again.</source>
+        <translation>Сеанс CorpaGames истёк. Войдите снова.</translation>
+    </message>
+    <message>
+        <source>Email or password is incorrect.</source>
+        <translation>Неверная почта или пароль.</translation>
+    </message>
+    <message>
+        <source>Could not register this email.</source>
+        <translation>Не удалось зарегистрировать эту почту.</translation>
+    </message>
+    <message>
+        <source>Enter a valid email and a password of 12 to 128 characters.</source>
+        <translation>Укажите действительную почту и пароль длиной от 12 до 128 символов.</translation>
+    </message>
+    <message>
+        <source>Too many attempts. Try again shortly.</source>
+        <translation>Слишком много попыток. Попробуйте чуть позже.</translation>
+    </message>
+    <message>
+        <source>Could not connect to CorpaGames.</source>
+        <translation>Не удалось подключиться к CorpaGames.</translation>
+    </message>
+    <message>
+        <source>Could not change profile visibility.</source>
+        <translation>Не удалось изменить видимость профиля.</translation>
+    </message>
+    <message>
+        <source>Could not update profile.</source>
+        <translation>Не удалось обновить профиль.</translation>
+    </message>
+    <message>
+        <source>Enter a nickname of 1–64 characters without control characters.</source>
+        <translation>Введите ник длиной 1–64 символа без управляющих знаков.</translation>
+    </message>
+    <message>
+        <source>Choose a PNG, JPEG or WebP image up to 2 MiB.</source>
+        <translation>Выберите изображение PNG, JPEG или WebP размером до 2 МиБ.</translation>
+    </message>
+    <message>
+        <source>Too many profile updates. Try again later.</source>
+        <translation>Слишком много обновлений профиля. Повторите попытку позже.</translation>
+    </message>
+    <message>
+        <source>Could not save or load profile appearance. Check the fields and images.</source>
+        <translation>Не удалось сохранить или загрузить оформление профиля. Проверьте поля и изображения.</translation>
+    </message>
+</context>
+<context>
+    <name>FriendsPage</name>
+    <message>
+        <source>Account friends</source>
+        <translation>Друзья аккаунта</translation>
+    </message>
+</context>
+<context>
+    <name>AccountFriendsPage</name>
+    <message>
+        <source>Game lobbies (%1)</source>
+        <translation>Игровые лобби (%1)</translation>
+    </message>
+    <message>
+        <source>Game lobbies</source>
+        <translation>Игровые лобби</translation>
+    </message>
+    <message>
+        <source>Friends</source>
+        <translation>Друзья</translation>
+    </message>
+    <message>
+        <source>Contacts by code</source>
+        <translation>Контакты по коду</translation>
+    </message>
+    <message>
+        <source>Sign in to find friends by nickname, profile ID or link.</source>
+        <translation>Войдите, чтобы находить друзей по нику, ID профиля или ссылке.</translation>
+    </message>
+    <message>
+        <source>Open account settings</source>
+        <translation>Настройки аккаунта</translation>
+    </message>
+    <message>
+        <source>Your profile ID</source>
+        <translation>Ваш ID профиля</translation>
+    </message>
+    <message>
+        <source>Friend's nickname, profile ID or link</source>
+        <translation>Ник друга, ID профиля или ссылка</translation>
+    </message>
+    <message>
+        <source>Find profile</source>
+        <translation>Найти профиль</translation>
+    </message>
+    <message>
+        <source>Send request</source>
+        <translation>Отправить заявку</translation>
+    </message>
+    <message>
+        <source>No contacts or requests yet.</source>
+        <translation>Контактов и заявок пока нет.</translation>
+    </message>
+    <message>
+        <source>Loading contacts…</source>
+        <translation>Загрузка контактов…</translation>
+    </message>
+    <message>
+        <source>Contacts are temporarily unavailable.</source>
+        <translation>Контакты временно недоступны.</translation>
+    </message>
+    <message>
+        <source>Incoming request</source>
+        <translation>Входящая заявка</translation>
+    </message>
+    <message>
+        <source>Request sent</source>
+        <translation>Заявка отправлена</translation>
+    </message>
+    <message>
+        <source>Blocked</source>
+        <translation>Заблокирован</translation>
+    </message>
+    <message>
+        <source>Friend</source>
+        <translation>Друг</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Playing %1</source>
+        <translation>Играет в %1</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <source>Cancel request</source>
+        <translation>Отменить заявку</translation>
+    </message>
+    <message>
+        <source>Remove friend</source>
+        <translation>Удалить из друзей</translation>
+    </message>
+    <message>
+        <source>Open profile</source>
+        <translation>Открыть профиль</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Разблокировать</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Заблокировать</translation>
+    </message>
+    <message>
+        <source>Block this profile?</source>
+        <translation>Заблокировать этот профиль?</translation>
+    </message>
+    <message>
+        <source>Blocking removes the contact and prevents new requests.</source>
+        <translation>Блокировка удалит контакт и запретит новые заявки.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>My profile</source>
+        <translation>Мой профиль</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformFriends</name>
+    <message>
+        <source>Enter a nickname (2–64 characters), another user's profile ID or a profile link from this server.</source>
+        <translation>Введите ник (2–64 символа), ID другого пользователя или ссылку на его профиль на этом сервере.</translation>
+    </message>
+    <message>
+        <source>Contacts updated.</source>
+        <translation>Список контактов обновлён.</translation>
+    </message>
+    <message>
+        <source>This profile is unavailable.</source>
+        <translation>Этот профиль недоступен.</translation>
+    </message>
+    <message>
+        <source>This contact or request is unavailable.</source>
+        <translation>Контакт или заявка недоступны.</translation>
+    </message>
+    <message>
+        <source>This user already sent you a request.</source>
+        <translation>Этот пользователь уже отправил вам заявку.</translation>
+    </message>
+    <message>
+        <source>Could not update CorpaGames contacts.</source>
+        <translation>Не удалось обновить контакты CorpaGames.</translation>
+    </message>
+    <message>
+        <source>No public profiles found.</source>
+        <translation>Открытые профили не найдены.</translation>
+    </message>
+    <message>
+        <source>Showing the first 20 profiles. Enter more of the nickname to narrow the search.</source>
+        <translation>Показаны первые 20 профилей. Введите больше символов ника, чтобы уточнить поиск.</translation>
+    </message>
+    <message>
+        <source>Too many searches. Try again in a minute.</source>
+        <translation>Слишком много поисковых запросов. Повторите через минуту.</translation>
+    </message>
+    <message>
+        <source>Could not search profiles. Try again.</source>
+        <translation>Не удалось найти профили. Повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Could not load profile. Try again.</source>
+        <translation>Не удалось загрузить профиль. Повторите попытку.</translation>
+    </message>
+</context>
+<context>
+    <name>GameDetailsCloudSaves</name>
+    <message>
+        <source>Cloud synchronization settings could not be saved. Check that the launcher can write to its settings folder.</source>
+        <translation>Не удалось записать настройки облачной синхронизации. Проверьте доступ лаунчера к папке настроек.</translation>
+    </message>
+    <message>
+        <source>Restore locally</source>
+        <translation>Восстановить на этом устройстве</translation>
+    </message>
+    <message>
+        <source>Use selected version for synchronization</source>
+        <translation>Использовать выбранную версию для синхронизации</translation>
+    </message>
+    <message>
+        <source>Use this save version?</source>
+        <translation>Использовать эту версию сохранений?</translation>
+    </message>
+    <message>
+        <source>This makes a copy of the selected version current in the cloud and restores it on this device. Other cloud versions and a local backup remain available. Other devices will see the change before their next launch.</source>
+        <translation>Копия выбранной версии станет текущей в облаке и будет восстановлена на этом устройстве. Остальные облачные версии и локальная резервная копия останутся доступны. Другие устройства увидят изменение перед следующим запуском.</translation>
+    </message>
+    <message>
+        <source>Selecting the version for synchronization…</source>
+        <translation>Выбираем версию для синхронизации…</translation>
+    </message>
+    <message>
+        <source>Cloud saves changed. Refresh the versions and choose again.</source>
+        <translation>Облачные сохранения изменились. Обновите список версий и выберите снова.</translation>
+    </message>
+    <message>
+        <source>The selected cloud version is no longer available. Refresh the versions.</source>
+        <translation>Выбранная облачная версия больше недоступна. Обновите список версий.</translation>
+    </message>
+    <message>
+        <source>Cloud history is full. Delete an older version and try again.</source>
+        <translation>История облака заполнена. Удалите старую версию и повторите попытку.</translation>
+    </message>
+    <message>
+        <source>The cloud version could not be selected. Try again; an unacknowledged request will be retried safely.</source>
+        <translation>Не удалось выбрать облачную версию. Повторите попытку: запрос без подтверждения будет безопасно повторён.</translation>
+    </message>
+    <message>
+        <source>Cloud saves</source>
+        <translation>Облачные сохранения</translation>
+    </message>
+    <message>
+        <source>This installation has no verified save profile.</source>
+        <translation>Для этой установки пока нет проверенного профиля сохранений.</translation>
+    </message>
+    <message>
+        <source>Sign in to back up this game's saves.</source>
+        <translation>Войдите в аккаунт, чтобы создать резервную копию сохранений.</translation>
+    </message>
+    <message>
+        <source>The save folder is unavailable. Play the game and check again.</source>
+        <translation>Папка сохранений недоступна. Запустите игру и проверьте снова.</translation>
+    </message>
+    <message>
+        <source>Close the game before uploading or restoring its saves.</source>
+        <translation>Закройте игру перед загрузкой или восстановлением сохранений.</translation>
+    </message>
+    <message>
+        <source>Allow cloud backup for this installation</source>
+        <translation>Разрешить облачное копирование для этой установки</translation>
+    </message>
+    <message>
+        <source>Back up after cloud reset</source>
+        <translation>Создать копию после сброса облака</translation>
+    </message>
+    <message>
+        <source>Upload saves</source>
+        <translation>Загрузить сохранения</translation>
+    </message>
+    <message>
+        <source>Checking local saves…</source>
+        <translation>Проверяем локальные сохранения…</translation>
+    </message>
+    <message>
+        <source>Uploading saves…</source>
+        <translation>Загружаем сохранения…</translation>
+    </message>
+    <message>
+        <source>Cloud backup saved.</source>
+        <translation>Резервная копия сохранена в облаке.</translation>
+    </message>
+    <message>
+        <source>The local saves match the last uploaded copy.</source>
+        <translation>Локальные сохранения совпадают с последней загруженной копией.</translation>
+    </message>
+    <message>
+        <source>Both versions are in the cloud. The previous current version is still active.</source>
+        <translation>В облаке сохранены обе версии. Текущей осталась прежняя версия.</translation>
+    </message>
+    <message>
+        <source>The cloud saves were reset. You can upload a new backup.</source>
+        <translation>Облачные сохранения сброшены. Можно загрузить новую копию.</translation>
+    </message>
+    <message>
+        <source>The previous cloud copy was deleted. Upload again to create a backup.</source>
+        <translation>Прежняя облачная копия удалена. Повторите загрузку, чтобы создать новую.</translation>
+    </message>
+    <message>
+        <source>The saves changed while they were being read. Try again after the game closes.</source>
+        <translation>Сохранения изменились при чтении. Повторите попытку после закрытия игры.</translation>
+    </message>
+    <message>
+        <source>No matching save files were found.</source>
+        <translation>Подходящие файлы сохранений не найдены.</translation>
+    </message>
+    <message>
+        <source>The save folder contains an unsupported file or link.</source>
+        <translation>В папке сохранений обнаружен неподдерживаемый файл или ссылка.</translation>
+    </message>
+    <message>
+        <source>The backup exceeds the cloud save limits.</source>
+        <translation>Резервная копия превышает лимит облачных сохранений.</translation>
+    </message>
+    <message>
+        <source>The backup was cancelled because the game or account changed.</source>
+        <translation>Резервное копирование отменено из-за смены установки или аккаунта.</translation>
+    </message>
+    <message>
+        <source>The backup could not be uploaded. Try again.</source>
+        <translation>Не удалось загрузить копию. Повторите попытку.</translation>
+    </message>
+    <message>
+        <source>Current</source>
+        <translation>Текущая</translation>
+    </message>
+    <message>
+        <source>Conflict</source>
+        <translation>Конфликт</translation>
+    </message>
+    <message>
+        <source>Previous</source>
+        <translation>Предыдущая</translation>
+    </message>
+    <message>
+        <source>There are no local saves yet. Choose a cloud version to restore.</source>
+        <translation>Локальных сохранений пока нет. Выберите облачную версию для восстановления.</translation>
+    </message>
+    <message>
+        <source>Refresh versions</source>
+        <translation>Обновить список версий</translation>
+    </message>
+    <message>
+        <source>Show cloud versions</source>
+        <translation>Показать облачные версии</translation>
+    </message>
+    <message>
+        <source>Cloud save version</source>
+        <translation>Версия облачного сохранения</translation>
+    </message>
+    <message>
+        <source>Restore</source>
+        <translation>Восстановить</translation>
+    </message>
+    <message>
+        <source>Restore cloud saves?</source>
+        <translation>Восстановить сохранения из облака?</translation>
+    </message>
+    <message>
+        <source>The selected version will replace local files covered by this profile. The launcher keeps the previous save folder on this device.</source>
+        <translation>Выбранная версия заменит локальные файлы, указанные в профиле. Лаунчер сохранит прежнюю папку на этом устройстве.</translation>
+    </message>
+    <message>
+        <source>Loading cloud versions…</source>
+        <translation>Загружаем список облачных версий…</translation>
+    </message>
+    <message>
+        <source>There are no cloud versions yet.</source>
+        <translation>Облачных версий пока нет.</translation>
+    </message>
+    <message>
+        <source>Cloud versions could not be loaded.</source>
+        <translation>Не удалось загрузить список облачных версий.</translation>
+    </message>
+    <message>
+        <source>Downloading the selected version…</source>
+        <translation>Скачиваем выбранную версию…</translation>
+    </message>
+    <message>
+        <source>Restoring saves…</source>
+        <translation>Восстанавливаем сохранения…</translation>
+    </message>
+    <message>
+        <source>The selected version could not be downloaded.</source>
+        <translation>Не удалось скачать выбранную версию.</translation>
+    </message>
+    <message>
+        <source>The downloaded save failed verification.</source>
+        <translation>Скачанное сохранение не прошло проверку.</translation>
+    </message>
+    <message>
+        <source>The save could not be restored.</source>
+        <translation>Не удалось восстановить сохранение.</translation>
+    </message>
+    <message>
+        <source>The local restore needs recovery before you can launch this game.</source>
+        <translation>Перед запуском игры нужно завершить восстановление локальной папки.</translation>
+    </message>
+    <message>
+        <source>Cloud saves restored.</source>
+        <translation>Сохранения восстановлены из облака.</translation>
+    </message>
+    <message>
+        <source>Cloud saves restored. The previous folder was kept as a local backup.</source>
+        <translation>Сохранения восстановлены. Прежняя папка оставлена как локальная копия.</translation>
+    </message>
+    <message>
+        <source>Automatic backup needs your attention. Review the cloud versions before continuing.</source>
+        <translation>Автоматическое копирование приостановлено. Проверьте облачные версии перед продолжением.</translation>
+    </message>
+    <message>
+        <source>A backup is waiting. It will upload after the game closes and a connection is available.</source>
+        <translation>Копия ожидает отправки. Она загрузится после закрытия игры, когда появится соединение.</translation>
+    </message>
+    <message>
+        <source>Saves upload automatically after the game closes.</source>
+        <translation>Сохранения автоматически загружаются после закрытия игры.</translation>
+    </message>
+    <message>
+        <source>Checking cloud saves before launch…</source>
+        <translation>Проверяем облачные сохранения перед запуском…</translation>
+    </message>
+    <message>
+        <source>%1 of %2 stored versions</source>
+        <translation>Сохранено версий: %1 из %2</translation>
+    </message>
+    <message>
+        <source>Delete selected cloud version</source>
+        <translation>Удалить выбранную облачную версию</translation>
+    </message>
+    <message>
+        <source>Delete this cloud version?</source>
+        <translation>Удалить эту облачную версию?</translation>
+    </message>
+    <message>
+        <source>This removes the selected backup from cloud history and frees space for another version.</source>
+        <translation>Выбранная копия будет удалена из облачной истории и освободит место для новой версии.</translation>
+    </message>
+    <message>
+        <source>Deleting the selected version…</source>
+        <translation>Удаляем выбранную версию…</translation>
+    </message>
+    <message>
+        <source>%1% transferred</source>
+        <translation>Передано %1%</translation>
+    </message>
+    <message>
+        <source>Cloud save transfer progress</source>
+        <translation>Ход передачи облачного сохранения</translation>
+    </message>
+    <message>
+        <source>Save support could not be updated. Try again when a connection is available.</source>
+        <translation>Не удалось обновить поддержку сохранений. Повторите попытку, когда появится соединение.</translation>
+    </message>
+    <message>
+        <source>Updating save support…</source>
+        <translation>Обновляем поддержку сохранений…</translation>
+    </message>
+    <message>
+        <source>Refresh save support</source>
+        <translation>Обновить поддержку сохранений</translation>
+    </message>
+</context>
+<context>
+    <name>LobbyDialog</name>
+    <message>
+        <source>Connection support for this catalog release</source>
+        <translation>Поддержка подключения для этого выпуска каталога</translation>
+    </message>
+    <message>
+        <source>Connection instructions are published for this release. Check the installed build below.</source>
+        <translation>Для этого выпуска опубликована инструкция подключения. Проверьте установленную сборку ниже.</translation>
+    </message>
+    <message>
+        <source>The published setups for this release are marked incompatible. Review other editions below.</source>
+        <translation>Опубликованные конфигурации этого выпуска отмечены как несовместимые. Посмотрите другие издания ниже.</translation>
+    </message>
+    <message>
+        <source>This release has not been verified for this mode on your platform.</source>
+        <translation>Этот выпуск ещё не проверен для данного режима на вашей платформе.</translation>
+    </message>
+    <message>
+        <source>Version not specified</source>
+        <translation>Версия не указана</translation>
+    </message>
+    <message>
+        <source>Multiplayer announced by the publisher</source>
+        <translation>Мультиплеер, заявленный издателем</translation>
+    </message>
+    <message>
+        <source>Create a room to gather players. A verified connection setup is required to launch together.</source>
+        <translation>Создайте лобби, чтобы собрать игроков. Для совместного запуска нужна проверенная конфигурация подключения.</translation>
+    </message>
+    <message>
+        <source>Publisher: %1</source>
+        <translation>Издатель: %1</translation>
+    </message>
+    <message>
+        <source>Publisher's crossplay statement: %1</source>
+        <translation>Crossplay по данным издателя: %1</translation>
+    </message>
+    <message>
+        <source>Crossplay is not specified in this source.</source>
+        <translation>В этом источнике crossplay не указан.</translation>
+    </message>
+    <message>
+        <source>Source recorded %1</source>
+        <translation>Источник записан %1</translation>
+    </message>
+    <message>
+        <source>Local co-op requires playing on one device or using a Remote Play service supported by the game.</source>
+        <translation>Для локального кооператива нужно одно устройство либо поддерживаемая игрой служба Remote Play.</translation>
+    </message>
+    <message>
+        <source>The host needs to select a tested setup before launching together.</source>
+        <translation>Для совместного запуска владелец должен выбрать проверенную конфигурацию.</translation>
+    </message>
+    <message>
+        <source>Compatible with the selected lobby setup</source>
+        <translation>Совместимо с выбранной конфигурацией лобби</translation>
+    </message>
+    <message>
+        <source>Use this setup for the lobby</source>
+        <translation>Выбрать эту конфигурацию для лобби</translation>
+    </message>
+    <message>
+        <source>No matching installation was found in your library.</source>
+        <translation>В библиотеке не найдена подходящая установка.</translation>
+    </message>
+    <message>
+        <source>Waiting for the host's Steam lobby invitation.</source>
+        <translation>Ожидание приглашения в лобби Steam от владельца.</translation>
+    </message>
+    <message>
+        <source>Join through Steam</source>
+        <translation>Подключиться через Steam</translation>
+    </message>
+    <message>
+        <source>For supported Steam games, paste the invitation from the game's Steam lobby.</source>
+        <translation>Для поддерживаемых игр Steam вставьте приглашение из игрового лобби Steam.</translation>
+    </message>
+    <message>
+        <source>Steam lobby invitation</source>
+        <translation>Приглашение в лобби Steam</translation>
+    </message>
+    <message>
+        <source>Share Steam invitation</source>
+        <translation>Поделиться приглашением Steam</translation>
+    </message>
+    <message>
+        <source>Remove Steam invitation</source>
+        <translation>Удалить приглашение Steam</translation>
+    </message>
+    <message>
+        <source>Installed build verified</source>
+        <translation>Установленная сборка проверена</translation>
+    </message>
+    <message>
+        <source>Installed version differs</source>
+        <translation>Установленная версия отличается</translation>
+    </message>
+    <message>
+        <source>Selected runtime differs</source>
+        <translation>Выбранный рантайм отличается</translation>
+    </message>
+    <message>
+        <source>Different operating system</source>
+        <translation>Другая операционная система</translation>
+    </message>
+    <message>
+        <source>Required game file is missing</source>
+        <translation>Нужный файл игры отсутствует</translation>
+    </message>
+    <message>
+        <source>Game files differ from the tested build</source>
+        <translation>Файлы игры отличаются от проверенной сборки</translation>
+    </message>
+    <message>
+        <source>This installation has not been verified</source>
+        <translation>Эта установка не проверена</translation>
+    </message>
+    <message>
+        <source>Launch and connect manually</source>
+        <translation>Запустить и подключиться вручную</translation>
+    </message>
+    <message>
+        <source>Checking installed files…</source>
+        <translation>Проверка установленных файлов…</translation>
+    </message>
+    <message>
+        <source>Check installed builds</source>
+        <translation>Проверить установленные сборки</translation>
+    </message>
+    <message>
+        <source>Manual connection verified</source>
+        <translation>Ручное подключение проверено</translation>
+    </message>
+    <message>
+        <source>This setup is incompatible</source>
+        <translation>Эта конфигурация несовместима</translation>
+    </message>
+    <message>
+        <source>Verification pending</source>
+        <translation>Ожидает проверки</translation>
+    </message>
+    <message>
+        <source>Connection compatibility</source>
+        <translation>Совместимость подключения</translation>
+    </message>
+    <message>
+        <source>No tested connection setups have been published for this game.</source>
+        <translation>Для этой игры пока нет опубликованных проверок подключения.</translation>
+    </message>
+    <message>
+        <source>Tested %1</source>
+        <translation>Проверено %1</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Принять</translation>
+    </message>
+    <message>
+        <source>Lobby invitations</source>
+        <translation>Приглашения в лобби</translation>
+    </message>
+    <message>
+        <source>%1 invited you to %2</source>
+        <translation>%1 приглашает вас в лобби игры «%2»</translation>
+    </message>
+    <message>
+        <source>A friend</source>
+        <translation>Друг</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Отклонить</translation>
+    </message>
+    <message>
+        <source>Friend to invite</source>
+        <translation>Друг для приглашения</translation>
+    </message>
+    <message>
+        <source>Invite friend</source>
+        <translation>Пригласить друга</translation>
+    </message>
+    <message>
+        <source>%1 · %2 · %3/%4</source>
+        <translation>%1 · %2 · %3/%4</translation>
+    </message>
+    <message>
+        <source>%1 · %2/%3 players</source>
+        <translation>%1 · %2/%3 игроков</translation>
+    </message>
+    <message>
+        <source>Back to lobbies</source>
+        <translation>К списку лобби</translation>
+    </message>
+    <message>
+        <source>Checking available game modes…</source>
+        <translation>Проверяем доступные режимы…</translation>
+    </message>
+    <message>
+        <source>Close lobby</source>
+        <translation>Закрыть лобби</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Копировать</translation>
+    </message>
+    <message>
+        <source>Create a lobby</source>
+        <translation>Создать лобби</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Создать</translation>
+    </message>
+    <message>
+        <source>Game lobbies</source>
+        <translation>Игровые лобби</translation>
+    </message>
+    <message>
+        <source>Game lobby</source>
+        <translation>Игровое лобби</translation>
+    </message>
+    <message>
+        <source>Game mode</source>
+        <translation>Режим игры</translation>
+    </message>
+    <message>
+        <source>Generate invitation</source>
+        <translation>Создать приглашение</translation>
+    </message>
+    <message>
+        <source>Host</source>
+        <translation>Владелец</translation>
+    </message>
+    <message>
+        <source>Join</source>
+        <translation>Присоединиться</translation>
+    </message>
+    <message>
+        <source>LAN</source>
+        <translation>Локальная сеть</translation>
+    </message>
+    <message>
+        <source>Leave lobby</source>
+        <translation>Покинуть лобби</translation>
+    </message>
+    <message>
+        <source>Lobby invitation</source>
+        <translation>Приглашение в лобби</translation>
+    </message>
+    <message>
+        <source>Local co-op</source>
+        <translation>Локальный кооператив</translation>
+    </message>
+    <message>
+        <source>Mark not ready</source>
+        <translation>Снять готовность</translation>
+    </message>
+    <message>
+        <source>Mark ready</source>
+        <translation>Отметить готовность</translation>
+    </message>
+    <message>
+        <source>My lobbies</source>
+        <translation>Мои лобби</translation>
+    </message>
+    <message>
+        <source>No lobby mode is configured for this game.</source>
+        <translation>Для этой игры пока нет доступного режима лобби.</translation>
+    </message>
+    <message>
+        <source>No open lobbies for this game.</source>
+        <translation>Открытых лобби для этой игры пока нет.</translation>
+    </message>
+    <message>
+        <source>Not ready</source>
+        <translation>Не готов</translation>
+    </message>
+    <message>
+        <source>Online co-op</source>
+        <translation>Сетевой кооператив</translation>
+    </message>
+    <message>
+        <source>Online multiplayer</source>
+        <translation>Сетевой мультиплеер</translation>
+    </message>
+    <message>
+        <source>Open lobbies</source>
+        <translation>Открытые лобби</translation>
+    </message>
+    <message>
+        <source>Open</source>
+        <translation>Открыть</translation>
+    </message>
+    <message>
+        <source>Paste an invitation</source>
+        <translation>Вставьте приглашение</translation>
+    </message>
+    <message>
+        <source>Player %1</source>
+        <translation>Игрок %1</translation>
+    </message>
+    <message>
+        <source>Player limit</source>
+        <translation>Лимит игроков</translation>
+    </message>
+    <message>
+        <source>Private</source>
+        <translation>Приватное</translation>
+    </message>
+    <message>
+        <source>Ready</source>
+        <translation>Готов</translation>
+    </message>
+    <message>
+        <source>Sign in to your CorpaGames account to use lobbies.</source>
+        <translation>Войдите в аккаунт CorpaGames, чтобы пользоваться лобби.</translation>
+    </message>
+    <message>
+        <source>You</source>
+        <translation>Вы</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformLobbies</name>
+    <message>
+        <source>The lobby is refreshing. Try launching again.</source>
+        <translation>Лобби обновляется. Повторите запуск.</translation>
+    </message>
+    <message>
+        <source>The lobby setup has changed. Check compatibility before launching.</source>
+        <translation>Конфигурация лобби изменилась. Проверьте совместимость перед запуском.</translation>
+    </message>
+    <message>
+        <source>Could not share the invitation. Use a Steam lobby link for this game while you own the room.</source>
+        <translation>Не удалось сохранить приглашение. Используйте ссылку лобби Steam для этой игры, будучи владельцем комнаты.</translation>
+    </message>
+    <message>
+        <source>Ask the host to share a Steam lobby invitation for this game.</source>
+        <translation>Попросите владельца поделиться приглашением в лобби Steam этой игры.</translation>
+    </message>
+    <message>
+        <source>Game launch requested. Follow the verified connection instructions in this lobby.</source>
+        <translation>Запуск игры запрошен. Следуйте проверенной инструкции подключения в этом лобби.</translation>
+    </message>
+    <message>
+        <source>The installed game does not match the verified setup. Refresh compatibility and check the build.</source>
+        <translation>Установленная игра не соответствует проверенной конфигурации. Обновите совместимость и проверьте сборку.</translation>
+    </message>
+    <message>
+        <source>Lobby invitation sent.</source>
+        <translation>Приглашение в лобби отправлено.</translation>
+    </message>
+    <message>
+        <source>Close your current lobby before creating another.</source>
+        <translation>Закройте текущее лобби перед созданием нового.</translation>
+    </message>
+    <message>
+        <source>Could not reach the lobby service. Try again.</source>
+        <translation>Не удалось связаться с сервисом лобби. Попробуйте ещё раз.</translation>
+    </message>
+    <message>
+        <source>Paste the lobby invitation with its room ID and code.</source>
+        <translation>Вставьте приглашение с идентификатором лобби и кодом.</translation>
+    </message>
+    <message>
+        <source>The lobby or invitation is no longer available.</source>
+        <translation>Лобби или приглашение больше недоступно.</translation>
+    </message>
+    <message>
+        <source>This game mode is unavailable.</source>
+        <translation>Режим игры недоступен.</translation>
+    </message>
+    <message>
+        <source>This lobby is full.</source>
+        <translation>В лобби нет свободных мест.</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileDialog</name>
+    <message>
+        <source>Profile</source>
+        <translation>Профиль</translation>
+    </message>
+    <message>
+        <source>%1 h</source>
+        <translation>%1 ч</translation>
+    </message>
+    <message>
+        <source>Loading profile…</source>
+        <translation>Загрузка профиля…</translation>
+    </message>
+    <message>
+        <source>Profile ID</source>
+        <translation>ID профиля</translation>
+    </message>
+    <message>
+        <source>Playing %1</source>
+        <translation>Играет в %1</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>В сети</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Не в сети</translation>
+    </message>
+    <message>
+        <source>Total play time: %1</source>
+        <translation>Общее игровое время: %1</translation>
+    </message>
+    <message>
+        <source>Play time and game history are hidden.</source>
+        <translation>Игровое время и история игр скрыты.</translation>
+    </message>
+    <message>
+        <source>Profile link</source>
+        <translation>Ссылка на профиль</translation>
+    </message>
+    <message>
+        <source>Copy link</source>
+        <translation>Скопировать ссылку</translation>
+    </message>
+    <message>
+        <source>Open on website</source>
+        <translation>Открыть на сайте</translation>
+    </message>
+    <message>
+        <source>Recent games</source>
+        <translation>Недавние игры</translation>
+    </message>
+    <message>
+        <source>No recorded games yet.</source>
+        <translation>Пока нет учтённых игр.</translation>
+    </message>
+    <message>
+        <source>Open game</source>
+        <translation>Открыть игру</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Закрыть</translation>
+    </message>
+    <message>
+        <source>Less than a minute</source>
+        <translation>Менее минуты</translation>
+    </message>
+    <message>
+        <source>%1 min</source>
+        <translation>%1 мин</translation>
+    </message>
+    <message>
+        <source>Member since %1</source>
+        <translation>В сообществе с %1</translation>
+    </message>
+    <message>
+        <source>Add friend</source>
+        <translation>Добавить друга</translation>
+    </message>
+    <message>
+        <source>Accept request</source>
+        <translation>Принять заявку</translation>
+    </message>
+    <message>
+        <source>Remove friend</source>
+        <translation>Удалить из друзей</translation>
+    </message>
+    <message>
+        <source>Cancel request</source>
+        <translation>Отменить заявку</translation>
+    </message>
+    <message>
+        <source>Message</source>
+        <translation>Написать</translation>
+    </message>
+    <message>
+        <source>This player has not written a summary yet.</source>
+        <translation>Игрок пока не рассказал о себе.</translation>
+    </message>
+    <message>
+        <source>Friends · %1</source>
+        <translation>Друзья · %1</translation>
+    </message>
+    <message>
+        <source>Edit profile</source>
+        <translation>Редактировать профиль</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileAppearance</name>
+    <message>
+        <source>Action</source>
+        <translation>Экшен</translation>
+    </message>
+    <message>
+        <source>Adventure</source>
+        <translation>Приключения</translation>
+    </message>
+    <message>
+        <source>Role-playing</source>
+        <translation>Ролевые игры</translation>
+    </message>
+    <message>
+        <source>Strategy</source>
+        <translation>Стратегии</translation>
+    </message>
+    <message>
+        <source>Simulation</source>
+        <translation>Симуляторы</translation>
+    </message>
+    <message>
+        <source>Sports</source>
+        <translation>Спорт</translation>
+    </message>
+    <message>
+        <source>Racing</source>
+        <translation>Гонки</translation>
+    </message>
+    <message>
+        <source>Puzzle</source>
+        <translation>Головоломки</translation>
+    </message>
+    <message>
+        <source>Survival</source>
+        <translation>Выживание</translation>
+    </message>
+    <message>
+        <source>Horror</source>
+        <translation>Ужасы</translation>
+    </message>
+    <message>
+        <source>Platformer</source>
+        <translation>Платформеры</translation>
+    </message>
+    <message>
+        <source>Sandbox</source>
+        <translation>Песочницы</translation>
+    </message>
+    <message>
+        <source>Midnight</source>
+        <translation>Полночь</translation>
+    </message>
+    <message>
+        <source>Emerald</source>
+        <translation>Изумруд</translation>
+    </message>
+    <message>
+        <source>Amethyst</source>
+        <translation>Аметист</translation>
+    </message>
+    <message>
+        <source>Sunset</source>
+        <translation>Закат</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileEditorDialog</name>
+    <message>
+        <source>Edit profile</source>
+        <translation>Редактировать профиль</translation>
+    </message>
+    <message>
+        <source>Loading profile…</source>
+        <translation>Загрузка профиля…</translation>
+    </message>
+    <message>
+        <source>Nickname</source>
+        <translation>Ник</translation>
+    </message>
+    <message>
+        <source>Save nickname</source>
+        <translation>Сохранить ник</translation>
+    </message>
+    <message>
+        <source>About me</source>
+        <translation>О себе</translation>
+    </message>
+    <message>
+        <source>%1 / 500 characters</source>
+        <translation>%1 / 500 символов</translation>
+    </message>
+    <message>
+        <source>Profile theme</source>
+        <translation>Тема профиля</translation>
+    </message>
+    <message>
+        <source>Favorite genres · up to six</source>
+        <translation>Любимые жанры · до шести</translation>
+    </message>
+    <message>
+        <source>Avatar</source>
+        <translation>Аватар</translation>
+    </message>
+    <message>
+        <source>Choose avatar</source>
+        <translation>Выбрать аватар</translation>
+    </message>
+    <message>
+        <source>Remove avatar</source>
+        <translation>Удалить аватар</translation>
+    </message>
+    <message>
+        <source>Profile cover</source>
+        <translation>Обложка профиля</translation>
+    </message>
+    <message>
+        <source>Choose cover</source>
+        <translation>Выбрать обложку</translation>
+    </message>
+    <message>
+        <source>Remove cover</source>
+        <translation>Удалить обложку</translation>
+    </message>
+    <message>
+        <source>PNG, JPEG or WebP, up to 2 MiB each. Images are cropped to fit.</source>
+        <translation>PNG, JPEG или WebP, до 2 МиБ каждый. Изображения обрезаются по размеру.</translation>
+    </message>
+    <message>
+        <source>Show friend count and public friend profiles</source>
+        <translation>Показывать число друзей и открытые профили друзей</translation>
+    </message>
+    <message>
+        <source>Appearance and favorite genres follow profile visibility. Time and activity use their separate privacy settings.</source>
+        <translation>Оформление и любимые жанры доступны тем, кто может видеть профиль. Для часов и активности действуют отдельные настройки приватности.</translation>
+    </message>
+    <message>
+        <source>Images (*.png *.jpg *.jpeg *.webp)</source>
+        <translation>Изображения (*.png *.jpg *.jpeg *.webp)</translation>
+    </message>
+    <message>
+        <source>Save profile</source>
+        <translation>Сохранить профиль</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
+    </message>
+    <message>
+        <source>Image selected. Preview updates after saving.</source>
+        <translation>Изображение выбрано. Предпросмотр обновится после сохранения.</translation>
     </message>
 </context>
 </TS>

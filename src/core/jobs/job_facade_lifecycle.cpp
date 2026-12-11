@@ -1,4 +1,5 @@
 #include "core_controller_impl.h"
+#include "job_install_artifact.h"
 
 namespace arachnel::core {
 
@@ -78,13 +79,13 @@ void CoreController::advanceInstallSession(const QString& entryId)
     m_installSessionService->advanceInstallSession(entryId);
 }
 
-void CoreController::commitInstalledCatalogGame(const CatalogEntry& entryHint,
+bool CoreController::commitInstalledCatalogGame(const CatalogEntry& entryHint,
                                                 const QString& sourceId, const QString& savePath,
                                                 const QString& libraryId, const QString& installPath,
-                                                InstallKind installKind)
+                                                InstallKind installKind, const QString& selectedExecutable, const QString& receipt)
 {
-    m_installSessionService->commitInstalledCatalogGame(entryHint, sourceId, savePath, libraryId,
-                                                        installPath, installKind);
+    return m_installSessionService->commitInstalledCatalogGame(entryHint, sourceId, savePath, libraryId,
+                                                              installPath, installKind, receipt, selectedExecutable);
 }
 
 void CoreController::markCatalogAddonInstalled(const QString& parentEntryId,
@@ -136,21 +137,13 @@ QString CoreController::resolveAddonArtifactPath(const QString& parentEntryId,
     for (const JobEntry& job : m_jobStore.jobs()) {
         if (job.entryId != addonId || job.parentEntryId != parentEntryId)
             continue;
-        if (job.status != QStringLiteral("completed"))
+        if (job.status != QStringLiteral("completed")
+            && !(job.status == QStringLiteral("failed") && isJobInstallFailed(job.detail)))
             continue;
         if (!latest || job.completedAt > latest->completedAt)
             latest = &job;
     }
-    if (!latest)
-        return {};
-
-    if (!latest->artifactPath.isEmpty() && QFileInfo::exists(latest->artifactPath))
-        return latest->artifactPath;
-
-    if (!latest->savePath.isEmpty() && QFileInfo::exists(latest->savePath))
-        return latest->savePath;
-
-    return {};
+    return latest ? downloadInstallArtifact(*latest) : QString();
 }
 
 bool CoreController::isCatalogAddonInstalled(const QString& entryId,
@@ -385,8 +378,9 @@ void CoreController::reconcileJobInstallState()
         if (job.status != QStringLiteral("completed"))
             continue;
         if (!gameNeedsInstall(job.entryId)) {
-            if (job.detail == QStringLiteral("Installation required")
-                || job.detail == QStringLiteral("Требуется установка")) {
+            if (job.kind != JobKind::Update
+                && (job.detail == QStringLiteral("Installation required")
+                    || job.detail == QStringLiteral("Требуется установка"))) {
                 m_jobOrchestrator->setJobPhase(job.id, QStringLiteral("completed"),
                                                QStringLiteral("Installed"));
             }
@@ -454,18 +448,25 @@ void CoreController::retryPendingInstalls()
             continue;
         if (job.kind != JobKind::Download && job.kind != JobKind::Update)
             continue;
-        if (!gameNeedsInstall(job.entryId))
+        const auto artifact = downloadInstallArtifact(job);
+        if (artifact.isEmpty())
             continue;
-        if (job.savePath.isEmpty() || !QDir(job.savePath).exists())
+        if (job.pluginDownload) {
+            if (job.detail == QStringLiteral("Installed") || job.detail == QStringLiteral("Установлено")
+                || job.transferCompletedAt.isEmpty() || !QFileInfo(artifact).isDir())
+                continue;
+            const auto entry = resolveCatalogEntry(job.entryId, job.sourceId, &job);
+            if (entry)
+                m_installSessionService->completePluginDownload(*entry, job.sourceId, job.savePath,
+                                                               job.libraryId, artifact, job.id);
             continue;
-        if (!hasInstallHandlerForPath(job.sourceId, job.savePath))
+        }
+        if (!gameNeedsInstall(job.entryId) || !hasInstallHandlerForPath(job.sourceId, artifact))
             continue;
-
         const auto entry = resolveCatalogEntry(job.entryId, job.sourceId, &job);
         if (!entry)
             continue;
-
-        startPluginInstall(*entry, job.sourceId, job.savePath, job.kind, job.libraryId, job.id);
+        startPluginInstall(*entry, job.sourceId, artifact, job.kind, job.libraryId, job.id);
     }
 }
 

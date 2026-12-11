@@ -92,7 +92,8 @@ Item {
                         wrapMode: Text.WordWrap
                     }
 
-                    RowLayout {
+                    Flow {
+                        Layout.fillWidth: true
                         Layout.topMargin: MD.Token.spacing.small
                         spacing: MD.Token.spacing.small
 
@@ -118,6 +119,12 @@ Item {
                             icon.name: MD.Token.icon.settings
                             mdState.type: MD.Enum.BtOutlined
                             onClicked: page.openSettings()
+                        }
+
+                        MD.Button {
+                            text: qsTr("Import local game")
+                            mdState.type: MD.Enum.BtText
+                            onClicked: page.importGame()
                         }
 
                         MD.Button {

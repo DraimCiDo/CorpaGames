@@ -2,6 +2,10 @@
 
 #include <QDateTime>
 #include <QDebug>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QMetaObject>
@@ -12,9 +16,114 @@
 #include <QWriteLocker>
 #include <QtConcurrent>
 
+#include "download_completion_outbox.h"
+#include "job_install_artifact.h"
+#include "library_platform_identity.h"
+#include "local_achievements.h"
+#include "platform_account.h"
+#include "platform_friends.h"
+#include "platform_lobbies.h"
+#include "steam_achievement_catalog.h"
+#include "play_time_store.h"
 #include "social_controller.h"
 
 namespace arachnel::core {
+
+QObject* CoreController::account() const
+{
+    return m_platformAccount;
+}
+
+QObject* CoreController::platformFriends() const
+{
+    return m_platformFriends;
+}
+
+QObject* CoreController::platformLobbies() const
+{
+    return m_platformLobbies;
+}
+
+QObject* CoreController::steamAchievements() const
+{
+    return m_steamAchievements;
+}
+
+QString CoreController::achievementAppId(const QString& gameId, const QString& catalogAppId) const
+{
+    const auto validId = [](const QString& value) {
+        bool ok = false;
+        const uint id = value.toUInt(&ok);
+        return ok && id && value == QString::number(id);
+    };
+    if (validId(catalogAppId))
+        return catalogAppId;
+    const auto* game = m_libraryStore.gameById(gameId);
+    if (!game || game->installPath.isEmpty())
+        return {};
+    if (validId(game->steamAppId))
+        return game->steamAppId;
+    const QDir root(game->installPath);
+    for (const auto& name : {QStringLiteral("steam_settings/steam_appid.txt"), QStringLiteral("steam_appid.txt")}) {
+        QFile file(root.filePath(name));
+        if (QFileInfo(file).isFile() && file.open(QIODevice::ReadOnly)) {
+            const auto value = QString::fromUtf8(file.read(64)).trimmed();
+            if (file.atEnd() && validId(value))
+                return value;
+        }
+    }
+    return {};
+}
+
+QVariantMap CoreController::localAchievements(const QString& gameId, const QString& appId,
+                                               const QVariantMap& catalog) const
+{
+    bool valid = false;
+    const uint id = appId.toUInt(&valid);
+    if (!valid || !id || QString::number(id) != appId)
+        return {};
+    QStringList definitions;
+    QStringList progress;
+    const auto* game = m_libraryStore.gameById(gameId);
+    if (!game || game->installPath.isEmpty() || !QDir(game->installPath).exists() || game->isSteamImport())
+        return readLocalAchievements(definitions, progress, catalog);
+
+    const QDir install(game->installPath);
+    definitions.append(install.filePath(QStringLiteral("steam_settings/achievements.json")));
+    if (!game->executableOverride.isEmpty()) {
+        const QFileInfo exe(game->executableOverride);
+        const QString relative = install.relativeFilePath(exe.absoluteFilePath());
+        if (!QDir::isAbsolutePath(relative) && !relative.startsWith(QLatin1String("../")))
+            definitions.prepend(exe.absoluteDir().filePath(QStringLiteral("steam_settings/achievements.json")));
+    }
+    QStringList storageRoots;
+#ifdef Q_OS_WIN
+    storageRoots.append(qEnvironmentVariable("APPDATA"));
+#else
+    storageRoots.append(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation));
+    if (m_protonManager && !gameId.contains(u'/') && !gameId.contains(u'\\') && gameId != QLatin1String("..")) {
+        const QDir users(QDir(m_protonManager->compatDataRoot()).filePath(gameId + QStringLiteral("/pfx/drive_c/users")));
+        for (const auto& user : users.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks))
+            storageRoots.append(QDir(user.absoluteFilePath()).filePath(QStringLiteral("AppData/Roaming")));
+    }
+#endif
+    storageRoots.append(install.absolutePath());
+    for (const auto& root : std::as_const(storageRoots)) {
+        if (root.isEmpty())
+            continue;
+        for (const auto& folder : {QStringLiteral("Goldberg SteamEmu Saves"), QStringLiteral("GSE Saves")})
+            progress.append(QDir(root).filePath(folder + u'/' + appId + QStringLiteral("/achievements.json")));
+    }
+    progress.append(install.filePath(QStringLiteral("steam_settings/local_save/") + appId + QStringLiteral("/achievements.json")));
+    definitions.removeDuplicates();
+    progress.removeDuplicates();
+    return readLocalAchievements(definitions, progress, catalog);
+}
+
+qint64 CoreController::playedMilliseconds(const QString& gameId) const
+{
+    return m_playTimeStore ? m_playTimeStore->milliseconds(gameId) : 0;
+}
 
 void CoreController::initializeServices()
 {
@@ -168,7 +277,21 @@ void CoreController::initializeServices()
     m_jobOrchestrator->setFinishedJobKeepPredicate([this](const JobEntry& job) {
         return canManualInstallJob(job.id) || canRetryJobInstall(job.id);
     });
-    m_jobOrchestrator->restoreJobs();
+    const QString appData = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    DownloadCompletionOutbox* outbox = nullptr;
+    if (!appData.isEmpty()) {
+        outbox = new DownloadCompletionOutbox(QDir(appData).filePath(QStringLiteral("download-events.sqlite")), this);
+        for (const JobEntry& job : m_jobStore.jobs()) {
+            if (!outbox->record(job))
+                qWarning("Could not recover completed download for synchronization");
+        }
+        connect(m_jobOrchestrator, &JobOrchestrator::downloadCompleted, outbox, [this, outbox](const QString& jobId) {
+            const JobEntry* job = m_jobStore.jobById(jobId);
+            if (job && !outbox->record(*job))
+                qWarning("Could not record completed download for synchronization");
+        });
+    }
+    m_jobOrchestrator->restoreJobs(m_libraryStore);
     resumePluginOwnedDownloads();
     connect(&m_jobs, &JobModel::jobsChanged, this, &CoreController::syncInstallKindProbeSuspension);
     syncInstallKindProbeSuspension();
@@ -202,6 +325,9 @@ void CoreController::initializeServices()
     };
     installHooks.offerManualInstall = [this](const JobEntry& job) { offerManualInstallForJob(job); };
     installHooks.reconcileJobInstallState = [this]() { reconcileJobInstallState(); };
+    installHooks.preserveInstallationSaves = [this](const LibraryGame& previous, const LibraryGame& next, const QString& previousRoot) {
+        return preserveInstallationSaves(previous, next, previousRoot);
+    };
     installHooks.syncLibrary = [this]() { syncLibraryFromStore(); };
     installHooks.recalculateLibraryUpdates = [this]() {
         if (!m_catalogCache.isEmpty())
@@ -449,7 +575,23 @@ void CoreController::initializeServices()
     m_gameUpdates = new GameUpdateService(&m_libraryStore, &m_settings, m_pluginHost,
                                           m_jobOrchestrator, &m_catalogCache, std::move(updateHooks));
 
+    const QUrl platformApiUrl(qEnvironmentVariable("CORPAGAMES_API_URL",
+                                                  QStringLiteral(CORPAGAMES_DEFAULT_API_URL)));
+    m_steamAchievements = new SteamAchievementCatalog(
+        platformApiUrl, QStandardPaths::writableLocation(QStandardPaths::CacheLocation), this);
     LaunchController::Hooks launchHooks;
+    if (!appData.isEmpty()) {
+        m_playTimeStore = new PlayTimeStore(QDir(appData).filePath(QStringLiteral("play-time.sqlite")),
+                                            this, platformApiUrl);
+        launchHooks.recordPlayTime = [this](const PlayTimeInterval& interval) {
+            if (!m_playTimeStore->record(interval)) {
+                qWarning("Could not save an interval of CorpaGames play time");
+                return false;
+            }
+            emit playTimeChanged(interval.gameId);
+            return true;
+        };
+    }
     launchHooks.notice = [this](const QString& message) { showNotice(message); };
     launchHooks.touchLastPlayed = [this](const QString& gameId) { touchLastPlayed(gameId); };
     launchHooks.setOnlineFixEnabled = [this](const QString& gameId, bool enabled) {
@@ -469,6 +611,8 @@ void CoreController::initializeServices()
     m_launchController =
         new LaunchController(&m_library, &m_settings, m_pluginHost, m_protonManager,
                              m_steamlessService, std::move(launchHooks), this);
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit,
+            m_launchController, &LaunchController::finishPlayTime);
     connect(m_launchController, &LaunchController::runningGameChanged, this,
             &CoreController::runningGameChanged);
     connect(m_launchController, &LaunchController::launchSessionEnded, this,
@@ -489,6 +633,78 @@ void CoreController::initializeServices()
                 }
                 emit launchOptionSelectionRequested(gameId, list);
             });
+    m_platformAccount = new PlatformAccount(platformApiUrl, outbox, this);
+    auto* profileRefresh = new QTimer(this);
+    profileRefresh->setInterval(6 * 60 * 60 * 1000);
+    connect(profileRefresh, &QTimer::timeout, this, &CoreController::refreshCloudSaveProfiles);
+    profileRefresh->start();
+    QTimer::singleShot(0, this, &CoreController::refreshCloudSaveProfiles);
+    auto* saveRetry = new QTimer(this);
+    saveRetry->setInterval(60000);
+    connect(saveRetry, &QTimer::timeout, this, &CoreController::retryCloudSaveUploads);
+    saveRetry->start();
+    connect(m_platformAccount, &PlatformAccount::stateChanged, this, [this]() {
+        QTimer::singleShot(0, this, &CoreController::retryCloudSaveUploads);
+    });
+    connect(m_launchController, &LaunchController::confirmedPlayGameChanged, this, [this]() {
+        rememberCloudSaveSession(m_launchController->confirmedPlayGameId());
+    });
+    connect(m_launchController, &LaunchController::launchSessionEnded, this, [this]() {
+        QTimer::singleShot(2000, this, &CoreController::retryCloudSaveUploads);
+    });
+    m_steamAchievements->setAccountRequests(
+        [this](const QString& path, bool json) { return m_platformAccount->apiRequest(path, json); },
+        [this]() { return m_platformAccount->m_accessToken; });
+    m_platformFriends = new PlatformFriends(m_platformAccount, this);
+    m_platformLobbies = new PlatformLobbies(m_platformAccount, this);
+    m_platformLobbies->setInstalledGamesProvider([this]() {
+        QVariantList games;
+        for (const auto& game : m_libraryStore.games()) {
+            games.append(QVariantMap{{"id", game.id}, {"gameId", game.platformGameId},
+                {"sourceId", game.sourceId}, {"title", game.title}, {"version", game.version},
+                {"installPath", game.installPath}, {"protonRuntime", m_protonManager->activeVersionName(
+                    m_settings.resolvedProtonId(game.protonId, *m_protonManager))}});
+        }
+        return games;
+    });
+    connect(m_platformLobbies, &PlatformLobbies::steamJoinRequested, this,
+            [this](const QString& id, const QUrl& url) { launchGame(id, url.toString()); });
+    connect(&m_libraryStore, &LibraryStore::gamesChanged,
+            m_platformLobbies, &PlatformLobbies::refreshInstallations);
+    connect(m_platformLobbies, &PlatformLobbies::launchRequested, this,
+            [this](const QString& id) { launchGame(id); });
+    connect(m_platformFriends, &PlatformFriends::lobbiesChanged,
+            m_platformLobbies, &PlatformLobbies::refresh);
+    connect(m_platformFriends, &PlatformFriends::lobbyInvitationsChanged,
+            m_platformLobbies, &PlatformLobbies::refreshInvitations);
+    connect(m_platformLobbies, &PlatformLobbies::invitationReceived, this, [this]() {
+        showNotice(QCoreApplication::translate("Core", "New lobby invitation"));
+    });
+    m_platformAccount->setPlayTimeStore(m_playTimeStore);
+    connect(m_platformAccount, &PlatformAccount::stateChanged, m_launchController,
+            [this]() { m_launchController->setPlayTimeProfile(m_platformAccount->profileId()); });
+    if (!platformApiUrl.isEmpty()) {
+        auto* platformIdentity = new LibraryPlatformIdentity(platformApiUrl, m_libraryStore, m_library, this);
+        connect(m_launchController, &LaunchController::runningGameChanged, platformIdentity,
+                [this, platformIdentity]() { platformIdentity->refresh(m_launchController->runningGameId()); });
+        connect(m_platformAccount, &PlatformAccount::playTimeIdentityNeeded,
+                platformIdentity, &LibraryPlatformIdentity::refresh);
+        connect(m_launchController, &LaunchController::confirmedPlayGameChanged, platformIdentity,
+                [this, platformIdentity]() {
+                    m_platformAccount->setPresenceGame({});
+                    platformIdentity->refresh(m_launchController->confirmedPlayGameId());
+                });
+        connect(m_platformAccount, &PlatformAccount::presenceGameIdentityNeeded, platformIdentity,
+                [this, platformIdentity]() { platformIdentity->refresh(m_launchController->confirmedPlayGameId()); });
+        connect(platformIdentity, &LibraryPlatformIdentity::identityResolved, m_platformAccount,
+                [this](const QString& id, const QString& canonical) {
+                    if (m_launchController->confirmedPlayGameId() == id)
+                        m_platformAccount->setPresenceGame(canonical);
+                });
+        if (m_playTimeStore)
+            connect(platformIdentity, &LibraryPlatformIdentity::identityResolved,
+                    m_playTimeStore, &PlayTimeStore::bindGame);
+    }
     m_socialController = new SocialController(this);
     connect(m_socialController, &SocialController::noticeRequested, this,
             [this](const QString& message) { showNotice(message); });
@@ -513,10 +729,12 @@ void CoreController::initializeServices()
     connect(m_launchController, &LaunchController::runningGameChanged, this, [this]() {
         if (!m_socialController || !m_launchController)
             return;
-        m_socialController->setLocalPresence(m_launchController->gameRunning(),
-                                             m_launchController->runningGameId(),
-                                             m_launchController->runningGameTitle(),
-                                             m_launchController->runningGameCoverUrl());
+        const auto id = m_launchController->runningGameId();
+        const auto* game = m_libraryStore.gameById(id);
+        const bool share = m_launchController->gameRunning() && (!game || !game->isLocalImport());
+        m_socialController->setLocalPresence(share, share ? id : QString(),
+                                             share ? m_launchController->runningGameTitle() : QString(),
+                                             share ? m_launchController->runningGameCoverUrl() : QString());
     });
     m_appUpdater = new AppUpdater(this);
     m_appUpdater->setIncludePreReleases(m_settings.includeAppPreReleases());
@@ -661,7 +879,12 @@ void CoreController::initializeServices()
             [this](const QString& jobId, const QString& entryId, const QString& sourceId,
                    const QString& artifactPath, JobKind kind, const QString& libraryId) {
                 const JobEntry* job = m_jobStore.jobById(jobId);
-                if (job && job->pluginDownload) {
+                if (!job || downloadInstallArtifact(*job).isEmpty()) {
+                    m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                                  QStringLiteral("Install failed: download files not found"));
+                    return;
+                }
+                if (job->pluginDownload) {
                     auto entry = resolveCatalogEntry(entryId, sourceId, job);
                     if (!entry) {
                         showNotice(QCoreApplication::translate(
@@ -735,32 +958,8 @@ void CoreController::initializeServices()
                     return;
                 }
 
-                InstallContext probeCtx;
-                probeCtx.sourceId = sourceId;
-                probeCtx.downloadPath = artifactPath;
-                if (m_installAnalyzer
-                    && m_installAnalyzer->resolveDownload(probeCtx).installerPlugin) {
-                    const InstallKind detectedKind =
-                        detectInstallKindForEntry(sourceId, artifactPath);
-                    syncCatalogInstallKind(entryId, detectedKind);
-                    startPluginInstall(*entry, sourceId, artifactPath, kind, libraryId, jobId);
-                    return;
-                }
-
-                const LibraryGame* existing = m_libraryStore.gameById(entryId);
-                const QString installPath =
-                    existing && !existing->installPath.isEmpty() ? existing->installPath
-                                                                 : QString();
-                if (!installPath.isEmpty()) {
-                    commitInstalledCatalogGame(*entry, sourceId, artifactPath, libraryId, installPath,
-                                               entry->installKind);
-                    return;
-                }
-
                 ensureLibraryPlaceholder(*entry, libraryId);
-                m_jobOrchestrator->setJobPhase(
-                    jobId, QStringLiteral("completed"),
-                    QCoreApplication::translate("Core", "Download complete - install manually"));
+                startPluginInstall(*entry, sourceId, artifactPath, kind, libraryId, jobId);
             });
 
     connect(m_jobOrchestrator, &JobOrchestrator::downloadFailed, this,
