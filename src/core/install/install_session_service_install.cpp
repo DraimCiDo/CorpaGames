@@ -194,7 +194,8 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
                                                        const QString& libraryId,
                                                        const QString& installPath,
                                                        InstallKind installKind,
-                                                       const QString& replacementReceipt)
+                                                       const QString& replacementReceipt,
+                                                       const QString& selectedExecutable)
 {
     const CatalogEntry* fresh = m_hooks.findCatalogEntry(entryHint.id);
     CatalogEntry catalog = fresh && fresh->sourceId == sourceId && fresh->id == entryHint.id
@@ -286,6 +287,9 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
         }
     }
 
+    if (!selectedExecutable.isEmpty())
+        game.executableOverride = selectedExecutable;
+
     QHash<QString, InstalledComponent> previousComponents;
     for (const auto& component : game.components)
         previousComponents.insert(component.id, component);
@@ -354,11 +358,10 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
             != 0)
         game.downloadPath.clear();
 
-    if (replacementReceipt.isEmpty()) {
-        m_libraryStore->upsertGame(game);
-    } else if (!m_libraryStore->commitPortableReplacement(game, replacementReceipt)) {
+    const bool saved = replacementReceipt.isEmpty() ? m_libraryStore->commitInstalledGame(game)
+        : m_libraryStore->commitPortableReplacement(game, replacementReceipt);
+    if (!saved)
         return false;
-    }
 
     const bool marked = !game.installPath.isEmpty() && writeInstallMarker(game.installPath, game.id, game.sourceId);
     if (!replacementReceipt.isEmpty()) {

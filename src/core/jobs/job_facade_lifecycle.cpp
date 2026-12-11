@@ -79,13 +79,13 @@ void CoreController::advanceInstallSession(const QString& entryId)
     m_installSessionService->advanceInstallSession(entryId);
 }
 
-void CoreController::commitInstalledCatalogGame(const CatalogEntry& entryHint,
+bool CoreController::commitInstalledCatalogGame(const CatalogEntry& entryHint,
                                                 const QString& sourceId, const QString& savePath,
                                                 const QString& libraryId, const QString& installPath,
-                                                InstallKind installKind)
+                                                InstallKind installKind, const QString& selectedExecutable)
 {
-    m_installSessionService->commitInstalledCatalogGame(entryHint, sourceId, savePath, libraryId,
-                                                        installPath, installKind);
+    return m_installSessionService->commitInstalledCatalogGame(entryHint, sourceId, savePath, libraryId,
+                                                              installPath, installKind, {}, selectedExecutable);
 }
 
 void CoreController::markCatalogAddonInstalled(const QString& parentEntryId,

@@ -298,7 +298,13 @@ void InstallSessionService::completePluginDownload(const CatalogEntry& entry, co
                                                    const QString& savePath, const QString& libraryId,
                                                    const QString& artifactPath, const QString& jobId)
 {
-    commitInstalledCatalogGame(entry, sourceId, savePath, libraryId, artifactPath, entry.installKind);
+    if (!commitInstalledCatalogGame(entry, sourceId, savePath, libraryId, artifactPath, entry.installKind)) {
+        const auto error = QCoreApplication::translate("Core", "Could not save the game library");
+        clearSession(entry.id);
+        m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"), QStringLiteral("Install failed: %1").arg(error));
+        m_hooks.showNotice(error, true);
+        return;
+    }
     if (GameInstallSession* session = m_installSessions.contains(entry.id) ? &m_installSessions[entry.id]
                                                                              : nullptr) {
         session->gameInstallDone = true;

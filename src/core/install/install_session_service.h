@@ -71,7 +71,8 @@ public:
     bool commitInstalledCatalogGame(const CatalogEntry& entryHint, const QString& sourceId,
                                     const QString& savePath, const QString& libraryId,
                                     const QString& installPath, InstallKind installKind,
-                                    const QString& replacementReceipt = {});
+                                    const QString& replacementReceipt = {},
+                                    const QString& selectedExecutable = {});
     void cancelEntry(const QString& entryId);
 
 private:

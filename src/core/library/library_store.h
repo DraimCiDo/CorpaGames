@@ -22,6 +22,7 @@ public:
 
     const LibraryGame* gameById(const QString& id) const;
     void upsertGame(const LibraryGame& game);
+    bool commitInstalledGame(const LibraryGame& game);
     bool commitPortableReplacement(const LibraryGame& game, const QString& receipt);
     QString portableReplacementReceipt(const QString& gameId) const;
     void removeGame(const QString& id);
@@ -39,6 +40,7 @@ signals:
 
 private:
     bool write(const QVector<LibraryGame>& games, const QHash<QString, QString>& receipts);
+    bool commitGame(const LibraryGame& game, const QString& receipt);
 
     QVector<LibraryGame> m_games;
     QHash<QString, QString> m_portableReplacementReceipts;

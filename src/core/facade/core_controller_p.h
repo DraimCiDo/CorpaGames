@@ -34,8 +34,8 @@
     void beginInstallSession(const QString&, const QString&, const QString&, const QStringList&);
     void advanceInstallSession(const QString&);
     void markCatalogAddonInstalled(const QString&, const QString&, const QString&);
-    void commitInstalledCatalogGame(const CatalogEntry&, const QString&, const QString&,
-                                    const QString&, const QString&, InstallKind);
+    bool commitInstalledCatalogGame(const CatalogEntry&, const QString&, const QString&,
+                                    const QString&, const QString&, InstallKind, const QString& = {});
     QString resolveAddonArtifactPath(const QString&, const QString&) const;
     std::optional<CatalogEntry> resolveCatalogEntry(const QString&, const QString&,
                                                     const JobEntry* = nullptr) const;

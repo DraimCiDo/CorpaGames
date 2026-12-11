@@ -160,12 +160,25 @@ void LibraryStore::upsertGame(const LibraryGame& game)
     save();
 }
 
+bool LibraryStore::commitInstalledGame(const LibraryGame& game)
+{
+    return commitGame(game, {});
+}
+
 bool LibraryStore::commitPortableReplacement(const LibraryGame& game, const QString& receipt)
+{
+    return commitGame(game, receipt);
+}
+
+bool LibraryStore::commitGame(const LibraryGame& game, const QString& receipt)
 {
     auto next = m_games;
     auto receipts = m_portableReplacementReceipts;
     upsert(next, game);
-    receipts.insert(repairCatalogEntryId(game.id), receipt);
+    if (receipt.isEmpty())
+        receipts.remove(repairCatalogEntryId(game.id));
+    else
+        receipts.insert(repairCatalogEntryId(game.id), receipt);
     if (!write(next, receipts))
         return false;
     m_games = std::move(next);
@@ -361,7 +374,10 @@ void LibraryStore::load()
         game.platformGameId = obj.value(QStringLiteral("platformGameId")).toString();
         const QString receipt = obj.value(QStringLiteral("portableReplacementReceipt")).toString();
         if (!receipt.isEmpty())
-            receipts.insert(repairCatalogEntryId(game.id), receipt);
+            if (receipt.isEmpty())
+        receipts.remove(repairCatalogEntryId(game.id));
+    else
+        receipts.insert(repairCatalogEntryId(game.id), receipt);
         game.selectedLaunchOptionId = obj.value(QStringLiteral("selectedLaunchOptionId")).toString();
         game.launchOptions = launchOptionsFromJson(obj.value(QStringLiteral("launchOptions")).toArray());
         game.components = componentsFromJson(obj.value(QStringLiteral("components")).toArray());

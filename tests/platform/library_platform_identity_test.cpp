@@ -40,7 +40,53 @@ private slots:
     void loadsSteamAchievementsFromCacheAfterRestart();
     void sortsLocalAchievementsAndScoresOnlyOpenedKnownRarity();
     void recoversPublishedUpdateUsingPersistedLibraryVersion();
+    void commitsNewAndManualInstallsOnlyAfterDurableWrite();
 };
+
+void LibraryPlatformIdentityTest::commitsNewAndManualInstallsOnlyAfterDurableWrite()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setApplicationName(QStringLiteral("corpagames-install-commit-") + QUuid::createUuid().toString(QUuid::Id128));
+    const auto dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QVERIFY(QDir().mkpath(dataDir));
+    const auto libraryPath = QDir(dataDir).filePath(QStringLiteral("library.json"));
+    LibraryStore store;
+    LibraryGame game;
+    game.id = QStringLiteral("installer-game");
+    game.sourceId = QStringLiteral("igruha");
+    game.version = QStringLiteral("1");
+    game.installPath = QStringLiteral("/installed/v1");
+    QVERIFY(QDir().mkdir(libraryPath));
+    QVERIFY(!store.commitInstalledGame(game));
+    QVERIFY(store.games().isEmpty());
+    QVERIFY(QDir().rmdir(libraryPath));
+    QVERIFY(store.commitInstalledGame(game));
+    LibraryStore restarted;
+    restarted.load();
+    QVERIFY(restarted.gameById(game.id));
+    QCOMPARE(restarted.gameById(game.id)->version, QStringLiteral("1"));
+    const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+    QVERIFY(store.commitPortableReplacement(game, receipt));
+    const auto backup = libraryPath + QStringLiteral(".bak");
+    QVERIFY(QFile::rename(libraryPath, backup));
+    QVERIFY(QDir().mkdir(libraryPath));
+    game.version = QStringLiteral("2");
+    game.installPath = QStringLiteral("/installed/v2");
+    game.executableOverride = QStringLiteral("/installed/v2/Game.exe");
+    QVERIFY(!store.commitInstalledGame(game));
+    QCOMPARE(store.gameById(game.id)->version, QStringLiteral("1"));
+    QCOMPARE(store.portableReplacementReceipt(game.id), receipt);
+    QVERIFY(QDir().rmdir(libraryPath));
+    QVERIFY(QFile::rename(backup, libraryPath));
+    QVERIFY(store.commitInstalledGame(game));
+    LibraryStore afterManualInstall;
+    afterManualInstall.load();
+    QCOMPARE(afterManualInstall.gameById(game.id)->version, QStringLiteral("2"));
+    QCOMPARE(afterManualInstall.gameById(game.id)->installPath, QStringLiteral("/installed/v2"));
+    QCOMPARE(afterManualInstall.gameById(game.id)->executableOverride, game.executableOverride);
+    QVERIFY(afterManualInstall.portableReplacementReceipt(game.id).isEmpty());
+    QVERIFY(QDir(dataDir).removeRecursively());
+}
 
 void LibraryPlatformIdentityTest::sortsLocalAchievementsAndScoresOnlyOpenedKnownRarity()
 {
