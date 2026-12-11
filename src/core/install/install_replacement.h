@@ -32,6 +32,12 @@ inline QString externalReplacementPath(const QString& targetPath, const QString&
     return QFileInfo(targetPath).absoluteDir().filePath(QStringLiteral("CorpaGames-") + receipt);
 }
 
+inline QString previousInstallationBackupPath(const QString& targetPath, const QString& receipt)
+{
+    const auto alternate = externalReplacementPath(targetPath, receipt);
+    return alternate.isEmpty() ? QString() : QFileInfo(alternate).dir().filePath(QStringLiteral(".corpagames-previous-") + receipt);
+}
+
 inline QString portableReplacementPath(const QString& targetPath)
 {
     const QFileInfo target(QDir::cleanPath(targetPath));
@@ -88,7 +94,9 @@ inline bool recover(const QString& targetPath, const QString& recoveryPath, QStr
     const QFileInfo previous(directory.filePath(QStringLiteral("previous")));
     const QFileInfo state(directory.filePath(QStringLiteral("state")));
     const QFileInfo target(targetPath);
-    if (state.isSymLink() || (state.exists() && !state.isFile())
+    const QFileInfo preserve(directory.filePath(QStringLiteral("preserve")));
+    if (preserve.isSymLink() || preserve.isJunction() || (preserve.exists() && !preserve.isFile())
+        || state.isSymLink() || (state.exists() && !state.isFile())
         || previous.isSymLink() || previous.isJunction() || (previous.exists() && !previous.isDir())
         || target.isSymLink() || target.isJunction() || (target.exists() && !target.isDir()))
         return fail(error, recoveryError(recoveryPath));
@@ -101,12 +109,25 @@ inline bool recover(const QString& targetPath, const QString& recoveryPath, QStr
         return fail(error, recoveryError(recoveryPath));
     const auto phase = file.read(128);
     file.close();
+    QByteArray backupReceipt;
+    if (preserve.exists()) {
+        QFile marker(preserve.filePath());
+        if (!marker.open(QIODevice::ReadOnly))
+            return fail(error, recoveryError(recoveryPath));
+        const auto record = marker.read(33);
+        backupReceipt = record.first(32);
+        if (record.size() != 33 || record.last(1) != "\n"
+            || previousInstallationBackupPath(targetPath, QString::fromLatin1(backupReceipt)).isEmpty())
+            return fail(error, recoveryError(recoveryPath));
+    }
     const QByteArray publishedPrefix("published:");
     if (!expectedReceipt.isEmpty() && phase != publishedPrefix + expectedReceipt)
         return true;
     bool committed = phase == "committed";
     if (phase.startsWith(publishedPrefix) && phase.size() == publishedPrefix.size() + 32) {
         if (!libraryReceipt)
+            return fail(error, recoveryError(recoveryPath));
+        if (!backupReceipt.isEmpty() && phase.sliced(publishedPrefix.size()) != backupReceipt)
             return fail(error, recoveryError(recoveryPath));
         committed = phase.sliced(publishedPrefix.size()) == *libraryReceipt;
         if (committed && target.isDir() && !writeState(directory, "committed"))
@@ -125,9 +146,18 @@ inline bool recover(const QString& targetPath, const QString& recoveryPath, QStr
         return fail(error, recoveryError(recoveryPath));
     }
 
+    if (committed && !backupReceipt.isEmpty()) {
+        const auto backup = previousInstallationBackupPath(targetPath, QString::fromLatin1(backupReceipt));
+        if (!previous.isDir() || QFileInfo::exists(backup) || QFileInfo(backup).isSymLink()
+            || QFileInfo(backup).isJunction() || !QDir().rename(recoveryPath, backup))
+            return fail(error, recoveryError(recoveryPath));
+        return true;
+    }
+
     // Keep the journal until all backup contents are gone. Cleanup can be interrupted too.
     if (!removeBackup(directory, QStringLiteral("previous"))
-        || !removeBackup(directory, QStringLiteral("discarded")) || !QFile::remove(state.filePath())
+        || !removeBackup(directory, QStringLiteral("discarded"))
+        || (preserve.exists() && !QFile::remove(preserve.filePath())) || !QFile::remove(state.filePath())
         || !QDir().rmdir(recoveryPath))
         return fail(error, recoveryError(recoveryPath));
     return true;
@@ -169,6 +199,27 @@ inline std::optional<bool> publishedPortableReplacement(const QString& targetPat
     if (phase == "committed")
         return false;
     return std::nullopt;
+}
+
+inline bool preservePortableReplacementBackup(const QString& targetPath, const QString& receipt,
+                                               QString* error = nullptr)
+{
+    const auto recovery = portableReplacementPath(targetPath);
+    if (recovery.isEmpty() || previousInstallationBackupPath(targetPath, receipt).isEmpty())
+        return install_replacement::fail(error, install_replacement::recoveryError(recovery));
+    QLockFile lock(recovery + QStringLiteral(".lock"));
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock(0) || !publishedPortableReplacement(targetPath, receipt).value_or(false))
+        return install_replacement::fail(error, install_replacement::recoveryError(recovery));
+    const QFileInfo previous(QDir(recovery).filePath(QStringLiteral("previous")));
+    const QFileInfo marker(QDir(recovery).filePath(QStringLiteral("preserve")));
+    if (!previous.isDir() || previous.isSymLink() || previous.isJunction()
+        || marker.isSymLink() || marker.isJunction() || (marker.exists() && !marker.isFile()))
+        return install_replacement::fail(error, install_replacement::recoveryError(recovery));
+    QSaveFile file(marker.filePath());
+    const auto data = receipt.toLatin1() + '\n' + QFileInfo(targetPath).absoluteFilePath().toUtf8();
+    return (file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit())
+        || install_replacement::fail(error, install_replacement::recoveryError(recovery));
 }
 
 inline bool publishPortableReplacement(const QString& preparedPath, const QString& targetPath,

@@ -363,12 +363,19 @@ bool InstallSessionService::commitInstalledCatalogGame(const CatalogEntry& entry
         previous && m_hooks.preserveInstallationSaves && !previous->installPath.isEmpty()) {
         QString previousRoot = previous->installPath;
         if (!replacementReceipt.isEmpty()
+            && QDir::cleanPath(previous->installPath).compare(QDir::cleanPath(game.installPath), Qt::CaseInsensitive) == 0
             && publishedPortableReplacement(game.installPath, replacementReceipt).value_or(false))
             previousRoot = QDir(portableReplacementPath(game.installPath)).filePath(QStringLiteral("previous"));
         if (!m_hooks.preserveInstallationSaves(*previous, game, previousRoot)) {
             m_lastCommitError = QCoreApplication::translate("Core", "Could not preserve local saves. Installation was not confirmed.");
             return false;
         }
+    }
+    if (!replacementReceipt.isEmpty()
+        && publishedPortableReplacement(game.installPath, replacementReceipt).value_or(false)
+        && !preservePortableReplacementBackup(game.installPath, replacementReceipt)) {
+        m_lastCommitError = QCoreApplication::translate("Core", "Could not preserve local saves. Installation was not confirmed.");
+        return false;
     }
     const bool saved = replacementReceipt.isEmpty() ? m_libraryStore->commitInstalledGame(game)
         : m_libraryStore->commitPortableReplacement(game, replacementReceipt);

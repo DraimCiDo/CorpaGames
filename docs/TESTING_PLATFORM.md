@@ -75,6 +75,30 @@ npm start
 интерфейс — `HOSTNAME`. Для разработки используйте `npm run dev`.
 В Docker уже используется `node server.js` с подготовленными файлами.
 
+## Установка и обновления CG-10
+
+Нужен 7-Zip в `PATH` (`7zz` или `7z`). Описание форматов, метаданных выпуска,
+резервных папок и границ поддержки — в [INSTALLATION.md](INSTALLATION.md).
+Qt-тесты выше проверяют комплекты HTTP, атомарное подтверждение библиотеки,
+восстановление замены, полную копию прежней установки и перенос сохранений.
+
+Из корня репозитория выполните дополнительно:
+
+```bash
+python3 -m unittest discover -s tests -v
+cmake -S sources/igruha -B build-installation -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/absolute/path/to/Qt/gcc_64
+cmake --build build-installation --parallel 2
+ctest --test-dir build-installation --output-on-failure
+```
+
+На Windows используйте соответствующий Qt/MSVC, `-A x64` вместо `-G Ninja`,
+`--config Release` для сборки и `-C Release` для CTest. Сборка создаёт нативный
+тестовый установщик. Сквозной тест скачивает EXE и соседние данные, устанавливает
+пакет и запускает установленный EXE. На Linux этот сценарий использует
+контролируемый тестовый рантайм; настоящий Wine/Proton и выпуски игр требуют
+отдельной ручной приёмки. Не подменяйте этот результат отметкой о проверке
+реального установщика на Windows, Linux или Steam Deck.
+
 ## Графика полной Linux-сборки
 
 На Xvfb с Mesa llvmpipe проверен запуск собранного `arachnel_app` через XCB и

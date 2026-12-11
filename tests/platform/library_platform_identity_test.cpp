@@ -41,7 +41,64 @@ private slots:
     void sortsLocalAchievementsAndScoresOnlyOpenedKnownRarity();
     void recoversPublishedUpdateUsingPersistedLibraryVersion();
     void commitsNewAndManualInstallsOnlyAfterDurableWrite();
+    void retainsPreviousInstallationAcrossInterruptedCleanup();
 };
+
+void LibraryPlatformIdentityTest::retainsPreviousInstallationAcrossInterruptedCleanup()
+{
+    using namespace arachnel::core;
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    const auto target = directory.filePath(QStringLiteral("game"));
+    const auto stage = directory.filePath(QStringLiteral("stage"));
+    const auto receipt = QUuid::createUuid().toString(QUuid::Id128);
+    const auto backup = previousInstallationBackupPath(target, receipt);
+    const auto journal = portableReplacementPath(target);
+    const auto write = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    };
+    const auto read = [](const QString& path) {
+        QFile file(path);
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+    };
+    QVERIFY(QDir().mkpath(target));
+    QVERIFY(QDir().mkpath(stage));
+    QVERIFY(write(QDir(target).filePath(QStringLiteral("unknown-progress.dat")), "player progress"));
+    QVERIFY(write(QDir(stage).filePath(QStringLiteral("New.exe")), "new game"));
+    QVERIFY(publishPortableReplacement(stage, target, nullptr, receipt));
+    QVERIFY(!preservePortableReplacementBackup(target, QStringLiteral("invalid")));
+    QVERIFY(preservePortableReplacementBackup(target, receipt));
+    QVERIFY(recoverPortableReplacement(target));
+    QCOMPARE(read(QDir(target).filePath(QStringLiteral("unknown-progress.dat"))), QByteArray("player progress"));
+    QVERIFY(!QFileInfo::exists(backup));
+    QVERIFY(!QFileInfo::exists(journal));
+    QVERIFY(QDir().mkpath(stage));
+    QVERIFY(write(QDir(stage).filePath(QStringLiteral("New.exe")), "new game"));
+    QVERIFY(publishPortableReplacement(stage, target, nullptr, receipt));
+    QVERIFY(preservePortableReplacementBackup(target, receipt));
+    QVERIFY(write(backup, "existing unrelated file"));
+    QVERIFY(!recoverPortableReplacement(target, nullptr, receipt));
+    QCOMPARE(read(backup), QByteArray("existing unrelated file"));
+    QCOMPARE(read(QDir(journal).filePath(QStringLiteral("previous/unknown-progress.dat"))), QByteArray("player progress"));
+    QCOMPARE(read(QDir(journal).filePath(QStringLiteral("state"))), QByteArray("committed"));
+    QVERIFY(QFile::remove(backup));
+    QVERIFY(recoverPortableReplacement(target, nullptr, receipt));
+    QCOMPARE(read(QDir(backup).filePath(QStringLiteral("previous/unknown-progress.dat"))), QByteArray("player progress"));
+    QCOMPARE(read(QDir(backup).filePath(QStringLiteral("preserve"))), receipt.toLatin1() + '\n' + QFileInfo(target).absoluteFilePath().toUtf8());
+    QCOMPARE(read(QDir(target).filePath(QStringLiteral("New.exe"))), QByteArray("new game"));
+    QVERIFY(!QFileInfo::exists(journal));
+    QVERIFY(recoverPortableReplacement(target, nullptr, receipt));
+    const auto nextReceipt = QUuid::createUuid().toString(QUuid::Id128);
+    QVERIFY(QDir().mkpath(stage));
+    QVERIFY(write(QDir(stage).filePath(QStringLiteral("New.exe")), "next version"));
+    QVERIFY(publishPortableReplacement(stage, target, nullptr, nextReceipt));
+    QVERIFY(preservePortableReplacementBackup(target, nextReceipt));
+    QVERIFY(recoverPortableReplacement(target, nullptr, nextReceipt));
+    QCOMPARE(read(QDir(backup).filePath(QStringLiteral("previous/unknown-progress.dat"))), QByteArray("player progress"));
+    QCOMPARE(read(QDir(previousInstallationBackupPath(target, nextReceipt)).filePath(QStringLiteral("previous/New.exe"))), QByteArray("new game"));
+    QCOMPARE(read(QDir(target).filePath(QStringLiteral("New.exe"))), QByteArray("next version"));
+}
 
 void LibraryPlatformIdentityTest::commitsNewAndManualInstallsOnlyAfterDurableWrite()
 {
@@ -270,6 +327,7 @@ void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVe
     };
 
     QVERIFY(publish());
+    QVERIFY(preservePortableReplacementBackup(game.installPath, receipt));
     QVERIFY(QFileInfo::exists(newExe));
     LibraryStore beforeCommit;
     beforeCommit.load();
@@ -283,6 +341,7 @@ void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVe
     QCOMPARE(downloadInstallArtifact(interruptedJob), artifactPath);
 
     QVERIFY(publish());
+    QVERIFY(preservePortableReplacementBackup(game.installPath, receipt));
     game.version = QStringLiteral("2");
     const QString libraryPath = QDir(dataDir).filePath(QStringLiteral("library.json"));
     const QString savedLibrary = libraryPath + QStringLiteral(".bak");
@@ -301,6 +360,7 @@ void LibraryPlatformIdentityTest::recoversPublishedUpdateUsingPersistedLibraryVe
     QCOMPARE(afterCommit.portableReplacementReceipt(game.id), receipt);
     QVERIFY(QFileInfo::exists(newExe));
     QVERIFY(!oldExe.exists());
+    QVERIFY(QFileInfo::exists(QDir(previousInstallationBackupPath(game.installPath, receipt)).filePath(QStringLiteral("previous/Old.exe"))));
     QVERIFY(!QFileInfo::exists(portableReplacementPath(game.installPath)));
 
     JobEntry finishedJob = installingJob;
