@@ -290,8 +290,13 @@ void CoreController::confirmManualInstall(const QString& jobId)
         return;
     }
 
+    const auto receipt = QUuid::createUuid().toString(QUuid::Id128);
+    if (!m_jobOrchestrator->beginInstallAttempt(jobId, receipt)) {
+        showNotice(QCoreApplication::translate("Core", "Could not save the installation task"));
+        return;
+    }
     const InstallKind kind = detectInstallKindForEntry(job.sourceId, artifact);
-    if (!commitInstalledCatalogGame(*entry, job.sourceId, artifact, job.libraryId, installFolder, kind, executable)) {
+    if (!commitInstalledCatalogGame(*entry, job.sourceId, artifact, job.libraryId, installFolder, kind, executable, receipt)) {
         const auto error = m_installSessionService->lastCommitError();
         m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"), QStringLiteral("Install failed: %1").arg(error));
         showNotice(error);

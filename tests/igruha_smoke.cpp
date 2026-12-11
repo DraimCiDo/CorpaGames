@@ -349,6 +349,7 @@ chmod +x "$destination/New.exe"
     install.sourceId = plugin.id();
     install.downloadPath = downloaded;
     install.targetPath = root + "/http-installed";
+    install.installMode = portableUpdateMode(QUuid::createUuid().toString(QUuid::Id128));
     install.protonExecutable = environment.protonExecutable;
     if (!plugin.analyzeDownload(install).canInstall) return false;
     const auto result = plugin.installFromDownload(install);

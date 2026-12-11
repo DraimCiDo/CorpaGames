@@ -42,7 +42,67 @@ private slots:
     void recoversPublishedUpdateUsingPersistedLibraryVersion();
     void commitsNewAndManualInstallsOnlyAfterDurableWrite();
     void retainsPreviousInstallationAcrossInterruptedCleanup();
+    void recoversCommittedInitialOrManualInstall_data();
+    void recoversCommittedInitialOrManualInstall();
 };
+
+void LibraryPlatformIdentityTest::recoversCommittedInitialOrManualInstall_data()
+{
+    QTest::addColumn<bool>("manual");
+    QTest::newRow("initial-install") << false;
+    QTest::newRow("manual-registration") << true;
+}
+
+void LibraryPlatformIdentityTest::recoversCommittedInitialOrManualInstall()
+{
+    using namespace arachnel::core;
+    QFETCH(bool, manual);
+    QStandardPaths::setTestModeEnabled(true);
+    QCoreApplication::setApplicationName(QStringLiteral("corpagames-first-install-") + QUuid::createUuid().toString(QUuid::Id128));
+    const auto dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    LibraryGame game;
+    game.id = QStringLiteral("new-game");
+    game.sourceId = QStringLiteral("igruha");
+    game.version = QStringLiteral("1");
+    game.installPath = directory.filePath(QStringLiteral("installed"));
+    QVERIFY(QDir().mkpath(game.installPath));
+    const auto executable = QDir(game.installPath).filePath(QStringLiteral("Game.exe"));
+    QFile file(executable);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write("game"), 4);
+    file.close();
+    if (manual)
+        game.executableOverride = executable;
+    JobEntry job;
+    job.id = QStringLiteral("install-job");
+    job.entryId = game.id;
+    job.kind = JobKind::Download;
+    job.status = QStringLiteral("installing");
+    job.artifactPath = directory.filePath(QStringLiteral("removed-package.zip"));
+    job.portableReplacementReceipt = QUuid::createUuid().toString(QUuid::Id128);
+    JobStore queue;
+    queue.setJobs({job});
+    QVERIFY(queue.commitInstallAttempt(job));
+    LibraryStore live;
+    QVERIFY(live.commitPortableReplacement(game, job.portableReplacementReceipt));
+    QVERIFY(!QFileInfo::exists(job.artifactPath));
+    LibraryStore restarted;
+    restarted.load();
+    LibraryMaintenanceService(&restarted, nullptr, {}).pruneBrokenLibraryEntries();
+    JobStore restoredQueue;
+    restoredQueue.load();
+    QCOMPARE(restoredQueue.jobs().size(), 1);
+    auto interrupted = restoredQueue.jobs().first();
+    QVERIFY(recoverInterruptedInstall(interrupted, QStringLiteral("2026-12-11T00:00:00Z"), restarted.portableReplacementReceipt(game.id)));
+    QCOMPARE(interrupted.status, QStringLiteral("completed"));
+    QCOMPARE(interrupted.detail, QStringLiteral("Installed"));
+    QCOMPARE(restarted.gameById(game.id)->executableOverride, game.executableOverride);
+    QVERIFY(QFileInfo::exists(executable));
+    QVERIFY(!QFileInfo::exists(portableReplacementPath(game.installPath)));
+    QVERIFY(QDir(dataDir).removeRecursively());
+}
 
 void LibraryPlatformIdentityTest::retainsPreviousInstallationAcrossInterruptedCleanup()
 {

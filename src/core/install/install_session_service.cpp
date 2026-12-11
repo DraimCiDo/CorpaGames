@@ -96,16 +96,12 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
     const InstallKind detectedKind = plan.analysis.kind;
     ctx.installKind = detectedKind;
     ctx.installMode = kind == JobKind::Update ? QStringLiteral("update") : QStringLiteral("install");
-    QString receipt;
-    if (managedReplacement
-        && plan.installerPlugin->capabilities().contains(portableUpdateCapability)) {
-        receipt = QUuid::createUuid().toString(QUuid::Id128);
+    const QString receipt = QUuid::createUuid().toString(QUuid::Id128);
+    if ((!existing || !existing->isLocalImport())
+        && plan.installerPlugin->capabilities().contains(portableUpdateCapability))
         ctx.installMode = portableUpdateMode(receipt);
-    }
     if (!jobId.isEmpty()) {
-        const JobEntry* job = m_jobStore->jobById(jobId);
-        const bool saveAttempt = !receipt.isEmpty() || (job && !job->portableReplacementReceipt.isEmpty());
-        if (saveAttempt && !m_jobOrchestrator->beginInstallAttempt(jobId, receipt)) {
+        if (!m_jobOrchestrator->beginInstallAttempt(jobId, receipt)) {
             const QString error = QCoreApplication::translate("Core", "Could not save the installation task");
             m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
                                            QStringLiteral("Install failed: %1").arg(error));
@@ -118,9 +114,6 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
         }
         if (m_installSessions.contains(entry.id)) {
             syncInstallSessionPhase(entry.id);
-        } else if (!saveAttempt) {
-            m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("installing"),
-                                           QStringLiteral("Installing…"));
         }
     }
     m_hooks.syncCatalogInstallKind(entry.id, detectedKind);
@@ -133,9 +126,6 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
             const auto published = publishedPortableReplacement(targetPath, receipt);
             const bool awaitingCommit = published.value_or(false);
             const QFileInfo installedPath(result.installPath);
-            const QString alternatePath = externalReplacementPath(targetPath, receipt);
-            const bool installedSeparately = !alternatePath.isEmpty() && !installedPath.isSymLink()
-                && !installedPath.isJunction() && installedPath.absoluteFilePath() == alternatePath;
             QString error = result.error;
             bool installed = false;
             if (result.success && !published) {
@@ -143,7 +133,7 @@ void InstallSessionService::startPluginInstall(const CatalogEntry& entry, const 
             } else if (result.success && installedPath.isDir()
                        && (!awaitingCommit || installedPath.canonicalFilePath() == QFileInfo(targetPath).canonicalFilePath())) {
                 installed = commitInstalledCatalogGame(entry, sourceId, savePath, libId, result.installPath,
-                                                       detectedKind, awaitingCommit || installedSeparately ? receipt : QString());
+                                                       detectedKind, receipt);
                 if (!installed)
                     error = m_lastCommitError;
             } else if (result.success) {
