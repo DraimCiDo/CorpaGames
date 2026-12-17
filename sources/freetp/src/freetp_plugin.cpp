@@ -2,12 +2,15 @@
 #include "freetp_plugin.h"
 
 #include "archive_installer.h"
+#include "catalog_patch.h"
+#include "install_replacement.h"
 #include "installer_runner.h"
 #include "linux_fix_launch.h"
 
 #include "catalog_parser.h"
 #include "install_heuristics.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
@@ -169,7 +172,8 @@ QString FreetpPlugin::version() const
 QStringList FreetpPlugin::capabilities() const
 {
     return {QStringLiteral("search"), QStringLiteral("install"), QStringLiteral("update"),
-            QStringLiteral("launch"), QStringLiteral("background_catalog")};
+            QStringLiteral("launch"), QStringLiteral("background_catalog"),
+            QString(arachnel::core::portableUpdateCapability), QString(arachnel::core::catalogPatchCapability)};
 }
 
 void FreetpPlugin::resetCatalogCache()
@@ -266,6 +270,15 @@ arachnel::core::InstallAnalysis FreetpPlugin::analyzeFileNames(
 arachnel::core::InstallAnalysis FreetpPlugin::analyzeDownload(
     const arachnel::core::InstallContext& ctx) const
 {
+    const QFileInfo download(ctx.downloadPath);
+    if (download.isFile() && download.suffix().compare(QLatin1String("exe"), Qt::CaseInsensitive) == 0) {
+        const bool inno = isInnoSetupExecutable(download.absoluteFilePath());
+        return arachnel::core::makeInstallAnalysis(
+            arachnel::core::InstallKind::Installer,
+            inno ? QStringLiteral("inno-setup") : QStringLiteral("setup-exe"), 95,
+            inno ? QCoreApplication::translate("Core", "Inno Setup installer detected")
+                 : QCoreApplication::translate("Core", "This installer requires manual installation"), inno);
+    }
     const QString contentRoot = findDownloadContentRoot(ctx.downloadPath);
     if (!contentRoot.isEmpty()) {
         QDirIterator ftpIt(contentRoot, QDir::Files, QDirIterator::Subdirectories);
@@ -294,10 +307,32 @@ arachnel::core::InstallAnalysis FreetpPlugin::analyzeDownload(
 arachnel::core::InstallResult FreetpPlugin::installFromDownload(
     const arachnel::core::InstallContext& ctx) const
 {
-    arachnel::core::InstallResult result;
+    return installFromDownloadAt(ctx, {});
+}
 
-    const QString contentRoot = findDownloadContentRoot(ctx.downloadPath);
-    if (contentRoot.isEmpty() || !QDir(contentRoot).exists()) {
+arachnel::core::InstallResult FreetpPlugin::installFromDownloadAt(
+    const arachnel::core::InstallContext& ctx, const QString& innoTarget) const
+{
+    arachnel::core::InstallResult result;
+    const QString receipt = arachnel::core::portableUpdateReceipt(ctx.installMode);
+
+    if (arachnel::core::catalogPatch(QUrl(ctx.magnetUri))) {
+        result.installPath = installCatalogPatch(ctx.downloadPath, ctx.targetPath, ctx.magnetUri, receipt, &result.error);
+        result.success = !result.installPath.isEmpty();
+        return result;
+    }
+
+    const QFileInfo download(ctx.downloadPath);
+    const bool archive = download.isFile()
+        && !arachnel::core::firstArchiveVolumeName(download.fileName()).isEmpty();
+    const bool directExe = download.isFile()
+        && download.suffix().compare(QLatin1String("exe"), Qt::CaseInsensitive) == 0;
+    if (directExe && !isInnoSetupExecutable(download.absoluteFilePath())) {
+        result.error = QCoreApplication::translate("Core", "This installer requires manual installation");
+        return result;
+    }
+    const QString contentRoot = archive || directExe ? download.absoluteFilePath() : findDownloadContentRoot(ctx.downloadPath);
+    if (contentRoot.isEmpty() || !QFileInfo::exists(contentRoot)) {
         result.success = false;
         result.error = QStringLiteral("Файлы загрузки не найдены");
         return result;
@@ -307,15 +342,16 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
     QString installPath;
     const arachnel::core::WindowsRunEnv runEnv = windowsRunEnvFromInstallContext(ctx);
 
-    if (shouldUseInnoInstaller(contentRoot, ctx)) {
-        const QString setupExe = findSetupExecutable(contentRoot);
+    if (directExe || (!archive && shouldUseInnoInstaller(contentRoot, ctx))) {
+        const QString setupExe = directExe ? contentRoot : findSetupExecutable(contentRoot);
         if (setupExe.isEmpty()) {
             result.success = false;
             result.error = QStringLiteral("Inno Setup не найден в загрузке");
             return result;
         }
 
-        installPath = installInnoSetup(setupExe, ctx.targetPath, &error, runEnv);
+        const QString installerTarget = innoTarget.isEmpty() ? ctx.targetPath : innoTarget;
+        installPath = installInnoSetup(setupExe, installerTarget, &error, runEnv, receipt);
         if (installPath.isEmpty()) {
             result.success = false;
             result.error = error.isEmpty() ? QStringLiteral("Ошибка тихой установки Inno Setup")
@@ -323,9 +359,11 @@ arachnel::core::InstallResult FreetpPlugin::installFromDownload(
             return result;
         }
 
+        if (installPath != arachnel::core::externalReplacementPath(installerTarget, receipt))
+            installPath = QDir(installerTarget).absolutePath();
         cleanupInnoSideEffects(installPath);
     } else {
-        installPath = installPortableFromDownload(contentRoot, ctx.targetPath, &error);
+        installPath = installFromArchiveOrPortable(contentRoot, ctx.targetPath, &error, runEnv, receipt, innoTarget);
         if (installPath.isEmpty()) {
             result.success = false;
             result.error = error.isEmpty() ? QStringLiteral("Ошибка portable-установки") : error;

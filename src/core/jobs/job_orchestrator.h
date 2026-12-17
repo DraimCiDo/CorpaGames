@@ -17,6 +17,7 @@
 namespace arachnel::core {
 
 class HttpDownloadSession;
+class LibraryStore;
 class TorrentSession;
 
 class JobOrchestrator : public QObject
@@ -27,7 +28,7 @@ public:
     JobOrchestrator(SettingsStore* settings, JobStore* jobStore, TorrentSession* torrent,
                     HttpDownloadSession* http, JobModel* jobs, QObject* parent = nullptr);
 
-    void restoreJobs();
+    void restoreJobs(const LibraryStore& library);
     void flushPersistence();
     QString startCatalogDownload(const CatalogEntry& entry, JobKind kind,
                                  const QString& libraryId = {});
@@ -51,6 +52,7 @@ public:
     // Keep terminal jobs that still offer an install action (folder/retry).
     void setFinishedJobKeepPredicate(std::function<bool(const JobEntry&)> keep);
     void setJobPhase(const QString& jobId, const QString& status, const QString& detail);
+    bool beginInstallAttempt(const QString& jobId, const QString& receipt);
 
 signals:
     void downloadCompleted(const QString& jobId, const QString& entryId, const QString& sourceId,
@@ -65,9 +67,11 @@ private:
                       const QString& sourceId, const QString& downloadUri, const QString& saveSubdir,
                       const QString& coverUrl, const QString& libraryId,
                       const QString& parentEntryId = {}, bool httpDownload = false,
-                      const QString& referer = {});
+                      const QString& referer = {}, const CatalogEntry* release = nullptr,
+                      const QStringList& httpUrls = {});
     void startTorrent(const JobEntry& job);
     void startHttp(const JobEntry& job);
+    void completeTransfer(const QString& jobId, const QString& artifactPath);
     void persistJob(const JobEntry& job);
     JobEntry jobFromModelRow(int row) const;
     void updateJobInModel(const JobEntry& job);

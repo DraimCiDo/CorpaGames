@@ -4,30 +4,78 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 namespace arachnel::core {
 
 namespace {
 
-QStringList archiveSuffixes()
-{
-    return {QStringLiteral(".zip"), QStringLiteral(".7z"), QStringLiteral(".rar")};
-}
-
 bool pathHasArchive(const QString& rootDir)
 {
     QDirIterator it(rootDir, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext()) {
-        const QString path = it.next();
-        for (const QString& suffix : archiveSuffixes()) {
-            if (path.endsWith(suffix, Qt::CaseInsensitive))
-                return true;
-        }
+        if (!firstArchiveVolumeName(QFileInfo(it.next()).fileName()).isEmpty())
+            return true;
     }
     return false;
 }
 
 } // namespace
+
+QString ArchiveVolume::family() const
+{
+    if (kind == ArchiveVolumeKind::Single)
+        return prefix;
+    return QString::number(static_cast<int>(kind)) + QLatin1Char(':')
+        + (prefix + suffix).toCaseFolded();
+}
+
+QString ArchiveVolume::nameFor(int index) const
+{
+    if (kind == ArchiveVolumeKind::Single)
+        return prefix;
+    if (kind == ArchiveVolumeKind::LegacyRar) {
+        if (index == 1)
+            return prefix + suffix;
+        return prefix + QStringLiteral(".r")
+            + QString::number(index - 2).rightJustified(2, QLatin1Char('0'));
+    }
+    return prefix + QString::number(index).rightJustified(width, QLatin1Char('0')) + suffix;
+}
+
+ArchiveVolume archiveVolume(const QString& fileName)
+{
+    static const QRegularExpression numbered(
+        QStringLiteral(R"(^(.*\.part)([0-9]+)(\.rar)$|^(.*\.(?:7z|zip)\.)([0-9]{3,})$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto volume = numbered.match(fileName);
+    if (volume.hasMatch()) {
+        const int group = volume.capturedStart(1) >= 0 ? 1 : 4;
+        return {ArchiveVolumeKind::Numbered, volume.captured(group),
+                group == 1 ? volume.captured(3) : QString(),
+                volume.captured(group + 1).toInt(), volume.capturedLength(group + 1)};
+    }
+
+    static const QRegularExpression legacyRar(QStringLiteral(R"(^(.*)\.r([0-9]{2})$)"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    const auto legacy = legacyRar.match(fileName);
+    if (legacy.hasMatch())
+        return {ArchiveVolumeKind::LegacyRar, legacy.captured(1), QStringLiteral(".rar"),
+                legacy.captured(2).toInt() + 2, 0};
+
+    const QString suffix = QFileInfo(fileName).suffix();
+    if (suffix.compare(QLatin1String("rar"), Qt::CaseInsensitive) == 0)
+        return {ArchiveVolumeKind::LegacyRar, fileName.chopped(4), fileName.right(4), 1, 0};
+    if (suffix.compare(QLatin1String("7z"), Qt::CaseInsensitive) == 0
+        || suffix.compare(QLatin1String("zip"), Qt::CaseInsensitive) == 0)
+        return {ArchiveVolumeKind::Single, fileName, {}, 1, 0};
+    return {};
+}
+
+QString firstArchiveVolumeName(const QString& fileName)
+{
+    return archiveVolume(fileName).nameFor(1);
+}
 
 bool isExcludedGameExecutable(const QString& fileName)
 {
@@ -227,6 +275,11 @@ QString findDownloadContentRoot(const QString& downloadPath)
 
 InstallAnalysis analyzeDownloadPath(const QString& downloadPath)
 {
+    const QFileInfo download(downloadPath);
+    if (download.isFile() && !firstArchiveVolumeName(download.fileName()).isEmpty()) {
+        return makeInstallAnalysis(InstallKind::PortableArchive, QStringLiteral("portable-archive"),
+                                   80, QStringLiteral("Archive file detected"), true);
+    }
     const QString contentRoot = findDownloadContentRoot(downloadPath);
     if (contentRoot.isEmpty() || !QDir(contentRoot).exists()) {
         return makeInstallAnalysis(InstallKind::PortableArchive, QStringLiteral("unknown"), 0,
@@ -270,10 +323,8 @@ InstallAnalysis analyzeTorrentFileNames(const QStringList& fileNames)
             hasSetup = true;
         if (fileName.endsWith(QStringLiteral(".ftp")))
             hasFtpChunk = true;
-        for (const QString& suffix : archiveSuffixes()) {
-            if (fileName.endsWith(suffix))
-                hasArchive = true;
-        }
+        if (!firstArchiveVolumeName(fileName).isEmpty())
+            hasArchive = true;
     }
 
     if (hasFtpChunk) {

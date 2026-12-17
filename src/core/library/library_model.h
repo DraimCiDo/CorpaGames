@@ -9,6 +9,8 @@
 
 namespace arachnel::core {
 
+class LibraryFilter;
+
 struct InstalledComponent {
     QString id;
     QString title;
@@ -51,14 +53,19 @@ struct LibraryGame {
     QString executableOverride;
     QString protonId;
     QString steamAppId;
+    QString platformGameId;
     QVector<InstalledComponent> components;
     QString selectedLaunchOptionId;
     QVector<GameLaunchOption> launchOptions;
+
+    bool isSteamImport() const { return sourceId == QLatin1String("steam-import"); }
+    bool isLocalImport() const { return sourceId == QLatin1String("local-import") || isSteamImport(); }
 };
 
 class LibraryModel : public QAbstractListModel
 {
     Q_OBJECT
+    Q_PROPERTY(QAbstractItemModel* filtered READ filtered CONSTANT)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
@@ -102,6 +109,12 @@ public:
     Q_INVOKABLE QVariantMap mostRecentGame() const;
     Q_INVOKABLE QVariantMap gameInfo(const QString& id) const;
     Q_INVOKABLE int updateCount() const;
+    Q_INVOKABLE QVariantList sourceOptions() const;
+    Q_INVOKABLE QString entryForPlatformGame(const QString& platformId) const;
+    QAbstractItemModel* filtered() const;
+    Q_INVOKABLE void setFilters(const QString& query, const QString& sourceId, bool updatesOnly,
+                                bool favoritesOnly, const QStringList& favorites,
+                                bool collectionOnly, const QStringList& collection);
 
 signals:
     void countChanged();
@@ -111,6 +124,7 @@ private:
     QVariantMap toMap(const LibraryGame& game) const;
 
     QVector<LibraryGame> m_games;
+    LibraryFilter* m_filter;
 };
 
 } // namespace arachnel::core

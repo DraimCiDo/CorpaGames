@@ -23,6 +23,14 @@ bool hasInstallMarker(const QString& installPath)
     return !path.isEmpty() && QFileInfo::exists(path);
 }
 
+QString installMarkerEntryId(const QString& installPath)
+{
+    QFile file(installMarkerPath(installPath));
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    return QJsonDocument::fromJson(file.read(4096)).object().value(QStringLiteral("id")).toString();
+}
+
 bool writeInstallMarker(const QString& installPath, const QString& gameId,
                         const QString& sourceId)
 {

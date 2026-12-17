@@ -38,6 +38,7 @@ public:
     bool isAvailable(const QString& preferredIdOrLegacyPath = {}) const;
     QString latestGeReleaseName() const { return m_latestGeReleaseName; }
     QString steamCompatClientPath() const;
+    QStringList installedSteamLibraries() const;
     QString compatDataPathForGame(const QString& gameId) const;
     /** Runtime matching the selected Proton tool manifest; empty when unavailable. */
     QString findSteamLinuxRuntime(const QString& protonExecutable = {}) const;

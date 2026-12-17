@@ -23,10 +23,15 @@ Item {
     property int offerIndex: 0
     property string installId: ""
     property string sourceId: ""
+    property string preferredSourceId: ""
+    property string preferredForGameId: ""
     readonly property var selectedOffer: offers[offerIndex] || ({})
     readonly property bool browserDownload: selectedOffer.canDownload === false && !selectedOffer.canResolve
+    readonly property bool canOpenSource: !!selectedOffer.sourcePageUrl
     readonly property string sourceMetadata: {
-        const parts = []
+        const parts = [selectedOffer.sourceName || selectedOffer.sourceId || page.info.sourceName || page.info.sourceId || ""]
+        if (selectedOffer.title && selectedOffer.title !== page.info.title)
+            parts.push(selectedOffer.title)
         if (selectedOffer.recommended && offers.length > 1)
             parts.push(qsTr("Recommended"))
         if (selectedOffer.version)
@@ -36,9 +41,15 @@ Item {
             if (!isNaN(date.getTime()))
                 parts.push(qsTr("Updated %1").arg(Qt.formatDate(date, Qt.locale(), Locale.ShortFormat)))
         }
+        if (selectedOffer.sizeLabel)
+            parts.push(selectedOffer.sizeLabel)
+        if (selectedOffer.installKindLabel)
+            parts.push(selectedOffer.installKindLabel)
+        if (selectedOffer.checksums)
+            parts.push(qsTr("SHA-256 provided"))
         if (browserDownload)
-            parts.push(qsTr("Download on website"))
-        return parts.join(" · ")
+            parts.push(canOpenSource ? qsTr("Download on website") : qsTr("Download unavailable"))
+        return parts.filter(part => part.length > 0).join(" · ")
     }
 
     // DLC of the chosen offer and which of them are ticked.
@@ -51,8 +62,9 @@ Item {
 
     readonly property real baseBytes: {
         const o = offers[offerIndex]
-        const label = o && o.sizeLabel ? o.sizeLabel : (Core.entryDetails(installId).sizeLabel || "")
-        return parseBytes(label)
+        if (!o)
+            return parseBytes(Core.entryDetails(installId).sizeLabel || "")
+        return o.sizeBytes > 0 ? Number(o.sizeBytes) : parseBytes(o.sizeLabel)
     }
     readonly property real dlcBytes: {
         let sum = 0
@@ -104,7 +116,11 @@ Item {
 
     function openStudio() {
         offers = Core.installOffersForEntry(page.gameId) || []
-        offerIndex = 0
+        const chosen = preferredForGameId === page.gameId ? preferredSourceId : ""
+        const previous = chosen || page.downloadJob.sourceId || (page.inLibrary ? page.info.sourceId : "")
+        const previousIndex = previous ? offers.findIndex(offer => offer.sourceId === previous) : -1
+        const recommendedIndex = offers.findIndex(offer => offer.recommended)
+        offerIndex = previousIndex >= 0 ? previousIndex : Math.max(0, recommendedIndex)
         libraryId = Core.settings.storageLibraries.defaultLibraryId
         applyOffer()
         open = true
@@ -126,6 +142,8 @@ Item {
         if (i === offerIndex)
             return
         offerIndex = i
+        preferredSourceId = selectedOffer.sourceId || ""
+        preferredForGameId = page.gameId
         applyOffer()
     }
 
@@ -179,7 +197,9 @@ Item {
 
     function confirm() {
         if (root.browserDownload) {
-            Core.openExternalUrl(root.selectedOffer.sourcePageUrl || "")
+            if (!root.canOpenSource)
+                return
+            Core.openExternalUrl(root.selectedOffer.sourcePageUrl)
             close()
             return
         }
@@ -659,13 +679,13 @@ Item {
                     MD.Button {
                         Layout.fillWidth: true
                         Layout.topMargin: MD.Token.spacing.small
-                        text: root.browserDownload ? qsTr("Open download page") : qsTr("Install")
+                        text: root.browserDownload ? (root.canOpenSource ? qsTr("Open download page") : qsTr("Download unavailable")) : qsTr("Install")
                         icon.name: MD.Token.icon.download
                         mdState.type: MD.Enum.BtFilled
                         mdState.size: MD.Enum.M
                         mdState.backgroundColor: root.accent
                         mdState.textColor: root.accentInk
-                        enabled: root.browserDownload || (!root.addonsLoading && (!root.needsLocation || root.libraryId.length > 0))
+                        enabled: root.browserDownload ? root.canOpenSource : (!root.addonsLoading && (!root.needsLocation || root.libraryId.length > 0))
                         onClicked: root.confirm()
                     }
                 }

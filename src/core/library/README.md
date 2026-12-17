@@ -6,7 +6,8 @@ It is the source of truth for entries persisted across application restarts.
 ## Main types
 
 - `LibraryStore` persists `LibraryGame` records.
-- `LibraryModel` exposes games and components to QML.
+- `LibraryModel` exposes games, components and a filtered view to QML.
+- `LibraryCollections` stores named collections with stable IDs in `collections.json`.
 - `StorageLibrary` and `StorageLibraryModel` represent library locations.
 - `LibraryController` performs user-facing library operations.
 - `LibraryMaintenanceService` restores and reconciles persisted state.
@@ -24,3 +25,14 @@ source-specific update rules, while `GameUpdateService` coordinates the common
 library-facing flow.
 
 Keep filesystem persistence and QML model synchronization separate.
+
+Search in the library matches titles, genres and source names. Source,
+favorites, updates and collection filters can be combined. Manage collections
+from the library or a game card. Collections, including empty ones, are
+available offline.
+
+Import an existing game from the library by choosing its executable. The
+launcher records the path and keeps the original files in place. Imported
+entries use the regular native or configured Proton launch path. Removing the
+entry preserves the original files. Use game settings to update the executable
+path if the game has moved.

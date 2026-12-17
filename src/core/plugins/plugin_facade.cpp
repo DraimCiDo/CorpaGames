@@ -49,6 +49,14 @@ void CoreController::startPluginInstall(const CatalogEntry& entry, const QString
                                         const QString& savePath, JobKind kind,
                                         const QString& libraryId, const QString& jobId)
 {
+    if (kind == JobKind::Update && gameRunning() && runningGameId() == entry.id) {
+        const QString error = QCoreApplication::translate("Core", "Close the game before updating it");
+        if (!jobId.isEmpty())
+            m_jobOrchestrator->setJobPhase(jobId, QStringLiteral("failed"),
+                                           QStringLiteral("Install failed: %1").arg(error));
+        showNotice(error);
+        return;
+    }
     m_installSessionService->startPluginInstall(entry, sourceId, savePath, kind, libraryId, jobId);
 }
 

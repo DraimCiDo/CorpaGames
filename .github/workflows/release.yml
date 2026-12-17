@@ -12,11 +12,18 @@ on:
         required: false
         type: boolean
         default: false
+      draft:
+        description: "Keep the release unpublished for verification"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 env:
+  CORPAGAMES_DEFAULT_API_URL: ${{ vars.CORPAGAMES_DEFAULT_API_URL }}
+  CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY: ${{ vars.CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY }}
   # Match local Windows kit: D:\Qt\6.11.1\mingw_64
   QT_VERSION: "6.11.1"
   BUILD_TYPE: Release
@@ -42,7 +49,7 @@ jobs:
         with:
           version: ${{ env.QT_VERSION }}
           arch: win64_mingw
-          modules: qtshadertools qtmultimedia
+          modules: qtshadertools qtmultimedia qtwebsockets
           tools: tools_mingw1310 tools_opensslv3_x64
           cache: true
           # aqtinstall 3.3.0 cannot resolve Qt 6.11+ Windows layout yet
@@ -81,6 +88,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "choco install ninja failed" }
           choco install innosetup -y --no-progress --allow-downgrade
           if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+          choco install 7zip -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install 7zip failed" }
           choco install pkgconfiglite -y --no-progress --allow-downgrade
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::warning::pkgconfiglite install failed (non-fatal on Windows)"
@@ -144,6 +153,10 @@ jobs:
           # Guard against accidental "dev" stamped into the binary via file name only;
           # the app version comes from ARACHNEL_VERSION during cmake package.
 
+      - name: Check installed launcher and bundled tools
+        shell: pwsh
+        run: .\scripts\ci\smoke-windows.ps1 -Installer "CorpaGames-${{ inputs.version }}-Setup.exe" -Version "${{ inputs.version }}"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -187,9 +200,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
           name: CorpaGames v${{ inputs.version }}
           body_path: RELEASE_NOTES.md
           prerelease: ${{ inputs.prerelease }}
+          draft: ${{ inputs.draft }}
           files: |
             release/CorpaGames-${{ inputs.version }}-Setup.exe
             release/CorpaGames-${{ inputs.version }}-x86_64.AppImage

@@ -5,6 +5,7 @@
 #include "job_store.h"
 #include "library_store.h"
 #include "library_model.h"
+#include "library_collections.h"
 #include "notification_model.h"
 #include "settings_store.h"
 #include "social_controller.h"
@@ -32,6 +33,7 @@ namespace arachnel::core {
 
 struct GameMetadata;
 struct GameLaunchTarget;
+struct ConfiguredCloudSave;
 
 class CatalogFilterService;
 class CatalogDiscoveryService;
@@ -51,6 +53,11 @@ class LibraryController;
 class LibraryMaintenanceService;
 class GameUpdateService;
 class LaunchController;
+class PlatformAccount;
+class PlatformFriends;
+class PlatformLobbies;
+class SteamAchievementCatalog;
+class PlayTimeStore;
 class PluginHost;
 class ProtonManager;
 class RuntimeDependencyService;
@@ -62,6 +69,7 @@ class CoreController : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(LibraryModel* library READ library CONSTANT)
+    Q_PROPERTY(LibraryCollections* collections READ collections CONSTANT)
     Q_PROPERTY(SourcePluginModel* sources READ sources CONSTANT)
     Q_PROPERTY(CatalogModel* catalog READ catalog CONSTANT)
     Q_PROPERTY(JobModel* jobs READ jobs CONSTANT)
@@ -111,6 +119,10 @@ class CoreController : public QObject
     Q_PROPERTY(QStringList hiddenCatalogSourceIds READ hiddenCatalogSourceIds NOTIFY catalogFiltersChanged)
     Q_PROPERTY(CatalogDiscoveryService* catalogDiscovery READ catalogDiscovery CONSTANT)
     Q_PROPERTY(QObject* social READ social CONSTANT)
+    Q_PROPERTY(QObject* account READ account CONSTANT)
+    Q_PROPERTY(QObject* platformFriends READ platformFriends CONSTANT)
+    Q_PROPERTY(QObject* platformLobbies READ platformLobbies CONSTANT)
+    Q_PROPERTY(QObject* steamAchievements READ steamAchievements CONSTANT)
     Q_PROPERTY(QString pendingDeepLinkGameId READ pendingDeepLinkGameId NOTIFY pendingDeepLinkChanged)
 
 public:
@@ -118,6 +130,7 @@ public:
     static CoreController& instance();
     static void setCrashReporterMode(bool);
 
+    LibraryCollections* collections() { return &m_collections; }
     LibraryModel* library() { return &m_library; }
     SourcePluginModel* sources() { return &m_sources; }
     CatalogModel* catalog() { return &m_catalog; }
@@ -128,6 +141,10 @@ public:
     PluginCatalogService* pluginCatalog() { return m_pluginCatalog; }
     CatalogDiscoveryService* catalogDiscovery() { return m_catalogDiscovery; }
     QObject* social() { return m_socialController; }
+    QObject* account() const;
+    QObject* platformFriends() const;
+    QObject* platformLobbies() const;
+    QObject* steamAchievements() const;
 
     QString userNotice() const { return m_userNotice; }
     int userNoticeSerial() const { return m_userNoticeSerial; }
@@ -148,6 +165,7 @@ public:
     bool pluginInstallBusy() const { return m_pluginInstallBusy; }
     bool pluginRemoveBusy() const { return m_pluginRemoveBusy; }
     bool pluginAutoUpdating() const { return m_autoUpdatingOfficialPlugins; }
+    Q_INVOKABLE qint64 playedMilliseconds(const QString& gameId) const;
     bool gameRunning() const;
     QString runningGameId() const;
     QString runningGameTitle() const;
@@ -186,6 +204,11 @@ public:
 #include "core_controller_api.h"
 
 signals:
+    void cloudSaveChanged(const QString& gameId, const QString& status);
+    void cloudSaveHistoryChanged(const QString& gameId, const QVariantMap& history);
+    void cloudSaveTransferProgress(const QString& gameId, qint64 transferred, qint64 total);
+    void cloudSaveProfilesChanged(const QString& status);
+    void cloudSaveLaunchChoice(const QString& gameId, const QString& reason, bool canRestore);
     void userNoticeChanged();
     void pendingDeepLinkChanged();
     void deepLinkRequested(const QString& gameId);
@@ -203,6 +226,7 @@ signals:
     void pluginRemoveBusyChanged();
     void pluginAutoUpdatingChanged();
     void runningGameChanged();
+    void playTimeChanged(const QString& gameId);
     void launchSessionEnded(const QString& gameId, qint64 elapsedMs, bool suppressQuickExitLog);
     void launchOptionSelectionRequested(const QString& gameId, const QVariantList& options);
     void runtimeSetupChanged();

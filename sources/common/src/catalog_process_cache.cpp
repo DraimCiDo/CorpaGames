@@ -16,6 +16,19 @@
 #include <QStandardPaths>
 
 namespace corpagames {
+QString findSourcePython()
+{
+#if defined(Q_OS_WIN)
+    const QString primary = QStringLiteral("python");
+    const QString fallback = QStringLiteral("python3");
+#else
+    const QString primary = QStringLiteral("python3");
+    const QString fallback = QStringLiteral("python");
+#endif
+    const QString executable = QStandardPaths::findExecutable(primary);
+    return executable.isEmpty() ? QStandardPaths::findExecutable(fallback) : executable;
+}
+
 QByteArray readSourceCatalog(const QString& pluginRoot, const QString& sourceId, bool force)
 {
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
@@ -45,9 +58,7 @@ QByteArray readSourceCatalog(const QString& pluginRoot, const QString& sourceId,
         if (force || now - attempted.value(path) >= 60) {
             attempted[path] = now;
             const QString script = pluginRoot + QStringLiteral("/tools/catalog_sync.py");
-            QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
-            if (python.isEmpty())
-                python = QStandardPaths::findExecutable(QStringLiteral("python"));
+            const QString python = findSourcePython();
             if (!python.isEmpty() && QFileInfo::exists(script)) {
                 QProcess process;
                 process.setProgram(python);
@@ -82,9 +93,9 @@ arachnel::core::CatalogEntry resolveSourceDownload(const QString& pluginRoot, co
         return entry;
     seed.write(arachnel::core::serializePluginCatalogJson({entry}));
     seed.close();
-    QString python = QStandardPaths::findExecutable(QStringLiteral("python3"));
+    const QString python = findSourcePython();
     if (python.isEmpty())
-        python = QStandardPaths::findExecutable(QStringLiteral("python"));
+        return entry;
     QProcess process;
     process.start(python, {pluginRoot + QStringLiteral("/tools/catalog_sync.py"),
         QStringLiteral("--source"), sourceId, QStringLiteral("--article"), entry.sourcePageUrl,

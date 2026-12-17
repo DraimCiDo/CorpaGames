@@ -18,6 +18,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <QUrl>
@@ -199,6 +200,25 @@ QStringList ProtonManager::steamLibraryRoots(const QString& steamRoot) const
         }
     }
 
+    return libraries;
+}
+
+QStringList ProtonManager::installedSteamLibraries() const
+{
+    auto roots = steamRoots();
+#if defined(Q_OS_WIN)
+    const QSettings user(QStringLiteral(R"(HKEY_CURRENT_USER\Software\Valve\Steam)"), QSettings::NativeFormat);
+    roots.append(user.value(QStringLiteral("SteamPath")).toString());
+    const QSettings machine(QStringLiteral(R"(HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam)"),
+                            QSettings::NativeFormat);
+    roots.append(machine.value(QStringLiteral("InstallPath")).toString());
+#endif
+    QStringList libraries;
+    for (const QString& root : roots) {
+        if (!root.isEmpty())
+            libraries.append(steamLibraryRoots(root));
+    }
+    libraries.removeDuplicates();
     return libraries;
 }
 

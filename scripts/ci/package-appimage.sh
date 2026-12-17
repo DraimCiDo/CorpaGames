@@ -16,12 +16,28 @@ ctest --test-dir "${BUILD}" --output-on-failure
 python3 "${ROOT}/scripts/ci/appimage-tools.py" "${TOOLS}"
 QMAKE="${QMAKE:-${QT_ROOT_DIR}/bin/qmake}"
 QT_PREFIX="$("${QMAKE}" -query QT_INSTALL_PREFIX)"
-export QMAKE QML_SOURCES_PATHS="${ROOT}/qml:${BUILD}/qml_modules"
+QT_PLUGINS="$("${QMAKE}" -query QT_INSTALL_PLUGINS)"
+QT_DEPLOY="$(mktemp -d "${TOOLS}/qt-deploy-XXXXXX")"
+mkdir -p "${QT_DEPLOY}/plugins/sqldrivers"
+for category in "${QT_PLUGINS}"/*; do
+    if [[ -d "${category}" && "${category##*/}" != sqldrivers ]]; then
+        ln -s "${category}" "${QT_DEPLOY}/plugins/${category##*/}"
+    fi
+done
+ln -s "${QT_PLUGINS}/sqldrivers/libqsqlite.so" "${QT_DEPLOY}/plugins/sqldrivers/libqsqlite.so"
+printf '[Paths]\nPrefix=%s\nPlugins=%s\n' "${QT_PREFIX}" "${QT_DEPLOY}/plugins" > "${QT_DEPLOY}/qt.conf"
+export CORPAGAMES_DEPLOY_QMAKE="${QMAKE}" CORPAGAMES_DEPLOY_QTCONF="${QT_DEPLOY}/qt.conf"
+cat > "${QT_DEPLOY}/qmake" <<'EOF'
+#!/usr/bin/env bash
+exec "${CORPAGAMES_DEPLOY_QMAKE}" -qtconf "${CORPAGAMES_DEPLOY_QTCONF}" "$@"
+EOF
+chmod +x "${QT_DEPLOY}/qmake"
+export QML_SOURCES_PATHS="${ROOT}/qml:${BUILD}/qml_modules"
 python3 "${ROOT}/scripts/ci/appimage-bundle.py" stage --build "${BUILD}" \
     --appdir "${APPDIR}" --tools "${TOOLS}" --qt "${QT_PREFIX}"
 ln -sf qtplugin "${TOOLS}/linuxdeploy-plugin-qt"
 export PATH="${TOOLS}:${PATH}"
-"${TOOLS}/linuxdeploy" --appdir "${APPDIR}" --plugin qt \
+QMAKE="${QT_DEPLOY}/qmake" "${TOOLS}/linuxdeploy" --appdir "${APPDIR}" --plugin qt \
     --executable "${APPDIR}/usr/bin/arachnel_app" \
     --library "${APPDIR}/usr/lib/libqml_material.so" \
     --desktop-file "${APPDIR}/corpagames.desktop" --icon-file "${APPDIR}/arachnel.png" \

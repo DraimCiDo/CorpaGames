@@ -44,7 +44,7 @@ ShowLanguageDialog=no
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} Setup
 VersionInfoProductName={#MyAppName}
-VersionInfoVersion=0.0.0.0
+VersionInfoVersion={#MyAppVersion}
 ; Only launcher files under {app}. Game libraries / settings live in AppData - never wipe those.
 
 [Languages]

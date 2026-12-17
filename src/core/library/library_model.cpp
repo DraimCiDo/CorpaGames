@@ -2,6 +2,10 @@
 
 #include "catalog_types.h"
 
+#include <QMap>
+#include <QSet>
+#include <QSortFilterProxyModel>
+
 namespace arachnel::core {
 
 namespace {
@@ -18,9 +22,80 @@ int installedComponentCount(const QVector<InstalledComponent>& components)
 
 } // namespace
 
-LibraryModel::LibraryModel(QObject* parent)
-    : QAbstractListModel(parent)
+class LibraryFilter final : public QSortFilterProxyModel
 {
+public:
+    using QSortFilterProxyModel::QSortFilterProxyModel;
+
+    void setFilters(const QString& query, const QString& sourceId, bool updatesOnly,
+                    bool favoritesOnly, const QStringList& favorites,
+                    bool collectionOnly, const QStringList& collection)
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+        beginFilterChange();
+#endif
+        m_terms = query.simplified().split(u' ', Qt::SkipEmptyParts);
+        m_sourceId = sourceId;
+        m_updatesOnly = updatesOnly;
+        m_favoritesOnly = favoritesOnly;
+        m_collectionOnly = collectionOnly;
+        m_favorites = repairedIds(favorites);
+        m_collection = repairedIds(collection);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+        endFilterChange(Direction::Rows);
+#elif QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+        invalidateRowsFilter();
+#else
+        invalidateFilter();
+#endif
+    }
+
+protected:
+    bool filterAcceptsRow(int row, const QModelIndex& parent) const override
+    {
+        const auto index = sourceModel()->index(row, 0, parent);
+        const auto id = index.data(LibraryModel::GameIdRole).toString();
+        if ((!m_sourceId.isEmpty() && index.data(LibraryModel::SourceIdRole).toString() != m_sourceId)
+            || (m_updatesOnly && !index.data(LibraryModel::HasUpdateRole).toBool())
+            || (m_favoritesOnly && !m_favorites.contains(id))
+            || (m_collectionOnly && !m_collection.contains(id)))
+            return false;
+        if (m_terms.isEmpty())
+            return true;
+        const QString searchText = index.data(LibraryModel::TitleRole).toString() + u' '
+            + index.data(LibraryModel::GenresRole).toString() + u' '
+            + index.data(LibraryModel::SourceNameRole).toString();
+        for (const auto& term : m_terms) {
+            if (!searchText.contains(term, Qt::CaseInsensitive))
+                return false;
+        }
+        return true;
+    }
+
+private:
+    static QSet<QString> repairedIds(const QStringList& ids)
+    {
+        QSet<QString> result;
+        for (const auto& id : ids) {
+            result.insert(id);
+            result.insert(repairCatalogEntryId(id));
+        }
+        return result;
+    }
+
+    QStringList m_terms;
+    QString m_sourceId;
+    QSet<QString> m_favorites;
+    QSet<QString> m_collection;
+    bool m_updatesOnly = false;
+    bool m_favoritesOnly = false;
+    bool m_collectionOnly = false;
+};
+
+LibraryModel::LibraryModel(QObject* parent)
+    : QAbstractListModel(parent), m_filter(new LibraryFilter(this))
+{
+    m_filter->setSourceModel(this);
 }
 
 int LibraryModel::rowCount(const QModelIndex& parent) const
@@ -193,6 +268,42 @@ const LibraryGame* LibraryModel::gameById(const QString& id) const
     return nullptr;
 }
 
+QString LibraryModel::entryForPlatformGame(const QString& platformId) const
+{
+    if (platformId.isEmpty())
+        return {};
+    for (const auto& game : m_games) {
+        if (game.platformGameId == platformId)
+            return game.id;
+    }
+    return {};
+}
+
+QVariantList LibraryModel::sourceOptions() const
+{
+    QMap<QString, QString> sources;
+    for (const auto& game : m_games) {
+        if (!game.sourceId.isEmpty())
+            sources.insert(game.sourceId, game.sourceName.isEmpty() ? game.sourceId : game.sourceName);
+    }
+    QVariantList result;
+    for (auto it = sources.cbegin(); it != sources.cend(); ++it)
+        result.append(QVariantMap{{"value", it.key()}, {"label", it.value()}});
+    return result;
+}
+
+QAbstractItemModel* LibraryModel::filtered() const
+{
+    return m_filter;
+}
+
+void LibraryModel::setFilters(const QString& query, const QString& sourceId, bool updatesOnly,
+                              bool favoritesOnly, const QStringList& favorites,
+                              bool collectionOnly, const QStringList& collection)
+{
+    m_filter->setFilters(query, sourceId, updatesOnly, favoritesOnly, favorites, collectionOnly, collection);
+}
+
 QVariantMap LibraryModel::toMap(const LibraryGame& game) const
 {
     QVariantList components;
@@ -243,6 +354,7 @@ QVariantMap LibraryModel::toMap(const LibraryGame& game) const
         {QStringLiteral("executableOverride"), game.executableOverride},
         {QStringLiteral("protonId"), game.protonId},
         {QStringLiteral("steamAppId"), game.steamAppId},
+        {QStringLiteral("platformGameId"), game.platformGameId},
         {QStringLiteral("selectedLaunchOptionId"), game.selectedLaunchOptionId},
         {QStringLiteral("launchOptions"), options},
         {QStringLiteral("componentCount"), game.components.size()},

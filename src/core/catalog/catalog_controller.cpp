@@ -1,5 +1,6 @@
 #include "catalog_update_policy.h"
 #include "catalog_offer_merge.h"
+#include "catalog_install_offer.h"
 #include "catalog_controller.h"
 
 #include "catalog_disk_cache.h"
@@ -703,25 +704,54 @@ QVariantList CatalogController::installOffersForEntry(const QString& entryId) co
         row.insert(QStringLiteral("version"), offer.version);
         row.insert(QStringLiteral("uploadDate"), offer.uploadDate);
         row.insert(QStringLiteral("sourcePageUrl"), offer.sourcePageUrl);
-        const auto* source = m_sources->pluginById(offer.sourceId);
-        row.insert(QStringLiteral("canDownload"), !offer.magnetUris.isEmpty()
-            || (source && source->capabilities.contains(QStringLiteral("owns_download"))));
-        row.insert(QStringLiteral("canResolve"), source && source->capabilities.contains(QStringLiteral("resolve_download")));
-        row.insert(QStringLiteral("recommended"), out.isEmpty());
+        row.insert(QStringLiteral("installKindLabel"), installKindLabel(offer.installKind));
 
-        row.insert(QStringLiteral("sizeBytes"), offer.sizeBytes);
-        const QString sizeLabel =
-            offer.sizeLabel.isEmpty() ? formatSizeLabelBytes(offer.sizeBytes) : offer.sizeLabel;
-        row.insert(QStringLiteral("sizeLabel"), sizeLabel);
+        const bool pluginDownload = m_pluginHost && m_pluginHost->pluginOwnsDownload(offer.sourceId);
+        const auto* plugin = m_pluginHost ? m_pluginHost->plugin(offer.sourceId) : nullptr;
+        const auto files = pluginDownload ? CatalogOfferFiles{} : describeCatalogOfferFiles(offer.magnetUris);
+        const bool ownedReady = pluginDownload && (!offer.steamAppId.isEmpty() || !offer.magnetUris.isEmpty());
+        row.insert(QStringLiteral("canDownload"), !offer.magnetUris.isEmpty() || ownedReady);
+        row.insert(QStringLiteral("canResolve"), plugin && plugin->capabilities().contains(QStringLiteral("resolve_download")));
+        row.insert(QStringLiteral("checksums"), files.checksums);
+        row.insert(QStringLiteral("recommended"), false);
+
+        const qint64 bytes = files.size > 0 ? files.size : offer.sizeBytes;
+        row.insert(QStringLiteral("sizeBytes"), bytes);
+        row.insert(QStringLiteral("sizeLabel"), files.size > 0 || offer.sizeLabel.isEmpty()
+            ? formatSizeLabelBytes(bytes) : offer.sizeLabel);
         out.append(row);
     };
 
+    const auto canInstall = [](const QVariantMap& row) {
+        return row.value(QStringLiteral("canDownload")).toBool() || row.value(QStringLiteral("canResolve")).toBool();
+    };
+    const auto markRecommended = [&out](qsizetype index) {
+        auto row = out.at(index).toMap();
+        row.insert(QStringLiteral("recommended"), true);
+        out[index] = row;
+    };
     const QString groupKey = m_entryIdToOfferGroup.value(entryId);
     if (!groupKey.isEmpty()) {
         const QVector<CatalogEntry> offers = m_installOffers.value(groupKey);
         if (!offers.isEmpty()) {
-            for (const CatalogEntry& offer : offers)
-                appendOffer(offer);
+            qsizetype requested = 0;
+            for (qsizetype i = 0; i < offers.size(); ++i) {
+                appendOffer(offers[i]);
+                if (offers[i].id == entryId)
+                    requested = i;
+            }
+            if (canInstall(out.at(requested).toMap())) {
+                markRecommended(requested);
+            } else {
+                for (qsizetype i = 0; i < offers.size(); ++i) {
+                    const auto candidate = out.at(i).toMap();
+                    if (canInstall(candidate) && candidate.value(QStringLiteral("checksums")).toBool()
+                        && sameExplicitSteamEdition(offers[requested], offers[i])) {
+                        markRecommended(i);
+                        break;
+                    }
+                }
+            }
             return out;
         }
     }
@@ -733,6 +763,8 @@ QVariantList CatalogController::installOffersForEntry(const QString& entryId) co
         for (const CatalogEntry& entry : *m_mergedCache) {
             if (entry.id == entryId) {
                 appendOffer(entry);
+                if (canInstall(out.first().toMap()))
+                    markRecommended(0);
                 return;
             }
         }

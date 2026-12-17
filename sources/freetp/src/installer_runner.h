@@ -11,7 +11,7 @@ QString findSetupExecutable(const QString& rootDir);
 bool isInnoSetupExecutable(const QString& setupPath);
 
 QString installInnoSetup(const QString& setupPath, const QString& targetPath, QString* errorOut,
-                         const arachnel::core::WindowsRunEnv& env = {});
+                         const arachnel::core::WindowsRunEnv& env = {}, const QString& receipt = {});
 
 QString installInnoOverlay(const QString& setupPath, const QString& targetPath, QString* errorOut,
                            const arachnel::core::WindowsRunEnv& env = {});

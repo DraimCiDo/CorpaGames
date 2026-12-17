@@ -3,6 +3,14 @@
 
     explicit CoreController(QObject* parent = nullptr);
     void initializeServices();
+    ConfiguredCloudSave configuredCloudSave(const QString& gameId) const;
+    ConfiguredCloudSave configuredCloudSave(const LibraryGame& game, QVector<GameLaunchOption> options = {}) const;
+    bool preserveInstallationSaves(const LibraryGame& previous, const LibraryGame& next, const QString& previousRoot);
+    bool prepareCloudSaveLaunch(const QString& gameId);
+    bool checkCloudSaveBeforeLaunch(const QString& gameId, const QString& optionId);
+    void launchPreparedGame(const QString& gameId, const QString& optionId);
+    void retryCloudSaveUploads();
+    void rememberCloudSaveSession(const QString& gameId);
 
     QString sourceWebsiteFor(const QString&) const;
     void applyMetadataToEntry(CatalogEntry&, const GameMetadata&) const;
@@ -28,8 +36,8 @@
     void beginInstallSession(const QString&, const QString&, const QString&, const QStringList&);
     void advanceInstallSession(const QString&);
     void markCatalogAddonInstalled(const QString&, const QString&, const QString&);
-    void commitInstalledCatalogGame(const CatalogEntry&, const QString&, const QString&,
-                                    const QString&, const QString&, InstallKind);
+    bool commitInstalledCatalogGame(const CatalogEntry&, const QString&, const QString&,
+                                    const QString&, const QString&, InstallKind, const QString& = {}, const QString& = {});
     QString resolveAddonArtifactPath(const QString&, const QString&) const;
     std::optional<CatalogEntry> resolveCatalogEntry(const QString&, const QString&,
                                                     const JobEntry* = nullptr) const;
@@ -78,6 +86,7 @@
     bool installPluginArachInternal(const QUrl& fileUrl, bool quiet);
 
     LibraryModel m_library;
+    LibraryCollections m_collections;
     SourcePluginModel m_sources;
     CatalogModel m_catalog;
     JobModel m_jobs;
@@ -102,10 +111,23 @@
     LibraryMaintenanceService* m_libraryMaintenance = nullptr;
     GameUpdateService* m_gameUpdates = nullptr;
     LaunchController* m_launchController = nullptr;
+    QString m_cloudSaveBusyGame;
+    bool m_cloudSaveRestoring = false;
+    bool m_cloudSaveProfilesBusy = false;
+    QString m_cloudLaunchGame;
+    QString m_cloudLaunchOption;
+    QString m_cloudLaunchScope;
+    QString m_cloudLaunchHead;
+    bool m_cloudLaunchRestoring = false;
+    PlayTimeStore* m_playTimeStore = nullptr;
     RuntimeDependencyService* m_runtimeDependencyService = nullptr;
     ProtonManager* m_protonManager = nullptr;
     SteamlessService* m_steamlessService = nullptr;
     SocialController* m_socialController = nullptr;
+    PlatformAccount* m_platformAccount = nullptr;
+    PlatformFriends* m_platformFriends = nullptr;
+    PlatformLobbies* m_platformLobbies = nullptr;
+    SteamAchievementCatalog* m_steamAchievements = nullptr;
     AppUpdater* m_appUpdater = nullptr;
     PluginCatalogService* m_pluginCatalog = nullptr;
     bool m_autoUpdatingOfficialPlugins = false;

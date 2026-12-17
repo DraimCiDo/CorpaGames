@@ -1,22 +1,29 @@
 #include "archive_installer.h"
 
+#include "catalog_patch.h"
 #include "file_utils.h"
+#include "install_heuristics.h"
+#include "install_replacement.h"
+#include "installer_runner.h"
 
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QMap>
 #include <QProcess>
-#include <QRegularExpression>
+#include <QCoreApplication>
+#include <QStandardPaths>
+#include <QStorageInfo>
+#include <QTemporaryDir>
 #include <QSet>
+
+#include <algorithm>
+#include <limits>
+#include <utility>
 
 namespace freetp {
 
 namespace {
-
-QStringList archiveSuffixes()
-{
-    return {QStringLiteral(".zip"), QStringLiteral(".7z"), QStringLiteral(".rar")};
-}
 
 bool runProcess(QProcess& process, int timeoutMs, QString* errorOut)
 {
@@ -26,6 +33,7 @@ bool runProcess(QProcess& process, int timeoutMs, QString* errorOut)
             *errorOut = QStringLiteral("Не удалось запустить: %1").arg(process.program());
         return false;
     }
+    process.closeWriteChannel();
     if (!process.waitForFinished(timeoutMs)) {
         process.kill();
         if (errorOut)
@@ -48,23 +56,96 @@ bool runProcess(QProcess& process, int timeoutMs, QString* errorOut)
 
 QString find7zExecutable()
 {
-    const QStringList candidates = {
-#if defined(Q_OS_WIN)
-        QStringLiteral("7z"),
-        QStringLiteral("7z.exe"),
-        QStringLiteral("C:/Program Files/7-Zip/7z.exe"),
-#else
-        QStringLiteral("7z"),
-        QStringLiteral("7za"),
-#endif
-    };
-    for (const QString& candidate : candidates) {
-        QProcess probe;
-        probe.start(candidate, {QStringLiteral("--help")});
-        if (probe.waitForFinished(3000) && probe.exitCode() == 0)
-            return candidate;
+    for (const auto* name : {"7zz", "7z", "7za"}) {
+        const QString path = QStandardPaths::findExecutable(QString::fromLatin1(name));
+        if (!path.isEmpty())
+            return path;
     }
+#if defined(Q_OS_WIN)
+    const QString bundled = QStringLiteral("C:/Program Files/7-Zip/7z.exe");
+    if (QFileInfo(bundled).isExecutable())
+        return bundled;
+#endif
     return {};
+}
+
+struct ArchiveMember {
+    QFileInfo file;
+    arachnel::core::ArchiveVolume volume;
+};
+
+bool checkArchiveVolumes(QList<ArchiveMember>& members, QString* errorOut)
+{
+    std::sort(members.begin(), members.end(), [](const auto& a, const auto& b) {
+        return a.volume.number < b.volume.number;
+    });
+    const auto& first = members.front().volume;
+    for (qsizetype i = 0; i < members.size(); ++i) {
+        const auto& member = members.at(i);
+        const int expected = static_cast<int>(i + 1);
+        const QString expectedName = first.nameFor(expected);
+        if (member.volume.number > expected) {
+            if (errorOut)
+                *errorOut = expected == 1
+                    ? QCoreApplication::translate("Core", "Missing first archive volume: %1").arg(expectedName)
+                    : QCoreApplication::translate("Core", "Missing archive volume: %1").arg(expectedName);
+            return false;
+        }
+        if (member.volume.number != expected || member.file.fileName().compare(expectedName, Qt::CaseInsensitive) != 0
+            || member.file.isSymbolicLink() || !member.file.isFile() || member.file.size() <= 0) {
+            if (errorOut)
+                *errorOut = QCoreApplication::translate("Core", "Invalid archive volume: %1").arg(member.file.fileName());
+            return false;
+        }
+    }
+    return true;
+}
+
+QList<QList<ArchiveMember>> collectArchiveVolumes(const QFileInfo& download)
+{
+    QMap<QPair<QString, QString>, QList<ArchiveMember>> groups;
+    const auto collect = [&groups](const QFileInfo& info, const QString& selectedFamily) {
+        auto volume = arachnel::core::archiveVolume(info.fileName());
+        if (volume.prefix.isEmpty())
+            return;
+        const QString family = volume.family();
+        if (selectedFamily.isEmpty() || selectedFamily == family)
+            groups[{info.absolutePath(), family}].append({info, std::move(volume)});
+    };
+    if (download.isFile()) {
+        const auto selected = arachnel::core::archiveVolume(download.fileName());
+        if (selected.prefix.isEmpty())
+            return {};
+        const QString family = selected.family();
+        for (const auto& file : download.dir().entryInfoList(QDir::Files | QDir::Hidden))
+            collect(file, family);
+    } else {
+        QDirIterator files(download.absoluteFilePath(), QDir::Files, QDirIterator::Subdirectories);
+        while (files.hasNext()) {
+            files.next();
+            collect(files.fileInfo(), {});
+        }
+    }
+    return groups.values();
+}
+
+bool testArchive(const QString& sevenZip, const QString& archive, QString* errorOut)
+{
+    if (sevenZip.isEmpty()) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Install 7-Zip to verify archive: %1").arg(archive);
+        return false;
+    }
+    QProcess process;
+    process.setProgram(sevenZip);
+    process.setArguments({QStringLiteral("t"), QStringLiteral("--"), archive});
+    QString detail;
+    if (runProcess(process, 3600000, &detail))
+        return true;
+    if (errorOut)
+        *errorOut = QCoreApplication::translate("Core", "Archive verification failed: %1\n%2")
+            .arg(QFileInfo(archive).fileName(), detail);
+    return false;
 }
 
 bool extractWith7z(const QString& sevenZip, const QString& archive, const QString& destDir,
@@ -74,7 +155,7 @@ bool extractWith7z(const QString& sevenZip, const QString& archive, const QStrin
     QProcess process;
     process.setProgram(sevenZip);
     process.setArguments({QStringLiteral("x"), QStringLiteral("-y"),
-                          QStringLiteral("-o") + destDir, archive});
+                          QStringLiteral("-o") + destDir, QStringLiteral("--"), archive});
     return runProcess(process, 3600000, errorOut);
 }
 
@@ -93,7 +174,7 @@ bool isExcludedExecutable(const QString& fileName)
         QStringLiteral("unins000.exe"), QStringLiteral("uninstall.exe"),
         QStringLiteral("unitycrashhandler64.exe"), QStringLiteral("easyanticheat"),
         QStringLiteral("redist"), QStringLiteral("directx"), QStringLiteral("vcredist"),
-        QStringLiteral("installscript"), QStringLiteral("setup.exe"),
+        QStringLiteral("installscript"), QStringLiteral("setup"),
     };
     const QString lower = fileName.toLower();
     for (const QString& token : excluded) {
@@ -129,11 +210,8 @@ QString findDownloadContentRoot(const QString& downloadPath)
 
     QDirIterator archives(downloadPath, QDir::Files, QDirIterator::Subdirectories);
     while (archives.hasNext()) {
-        const QString path = archives.next();
-        for (const QString& suffix : archiveSuffixes()) {
-            if (path.endsWith(suffix, Qt::CaseInsensitive))
-                return downloadPath;
-        }
+        if (!arachnel::core::firstArchiveVolumeName(QFileInfo(archives.next()).fileName()).isEmpty())
+            return downloadPath;
     }
 
     const QStringList children = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
@@ -171,32 +249,31 @@ QString findGameExecutable(const QString& rootDir)
     return bestPath;
 }
 
-bool extractArchivesInDirectory(const QString& downloadDir, const QString& destDir,
-                                QString* errorOut)
+namespace {
+
+bool extractDownloadArchives(const QFileInfo& download, const QString& destDir, QString* errorOut)
 {
-    QDir dir(downloadDir);
-    if (!dir.exists()) {
+    auto groups = collectArchiveVolumes(download);
+    if (groups.isEmpty() && download.isFile()) {
         if (errorOut)
-            *errorOut = QStringLiteral("Папка загрузки не найдена");
+            *errorOut = QCoreApplication::translate("Core", "Unsupported archive file");
         return false;
     }
 
+    const QString sevenZip = find7zExecutable();
     QStringList archives;
-    QDirIterator it(downloadDir, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        for (const QString& suffix : archiveSuffixes()) {
-            if (path.endsWith(suffix, Qt::CaseInsensitive)) {
-                archives.append(path);
-                break;
-            }
-        }
+    for (auto& members : groups) {
+        if (!checkArchiveVolumes(members, errorOut))
+            return false;
+        const auto& first = members.front();
+        const QString archive = first.file.absoluteFilePath();
+        if (first.volume.kind != arachnel::core::ArchiveVolumeKind::Single
+            && !testArchive(sevenZip, archive, errorOut))
+            return false;
+        archives.append(archive);
     }
 
-    if (archives.isEmpty())
-        return true;
-
-    const QString sevenZip = find7zExecutable();
+    archives.sort();
     for (const QString& archive : archives) {
         bool ok = false;
         if (!sevenZip.isEmpty())
@@ -213,16 +290,125 @@ bool extractArchivesInDirectory(const QString& downloadDir, const QString& destD
     return true;
 }
 
-namespace {
-
-QString portableSourceRoot(const QString& downloadPath)
+bool patchTree(const QDir& root, const QDir* destination, qint64& bytes)
 {
-    if (findGameExecutable(downloadPath).isEmpty())
-        return findDownloadContentRoot(downloadPath);
-    return downloadPath;
+    QDirIterator entries(root.path(), QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+                         QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
+        entries.next();
+        const auto info = entries.fileInfo();
+        const QString relative = root.relativeFilePath(info.filePath());
+        if (info.isSymLink() || info.isJunction() || !arachnel::core::patchRelativePath(relative))
+            return false;
+        if (info.isDir()) {
+            if (destination && !destination->mkpath(relative))
+                return false;
+        } else {
+            if (!info.isFile() || info.size() > std::numeric_limits<qint64>::max() - bytes)
+                return false;
+            bytes += info.size();
+            if (destination) {
+                const QString path = destination->filePath(relative);
+                if (!destination->mkpath(QFileInfo(path).absolutePath())
+                    || (QFileInfo::exists(path) && !QFile::remove(path)) || !QFile::copy(info.filePath(), path))
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool listPatchArchive(const QString& sevenZip, const QString& archive, qint64& bytes)
+{
+    QProcess process;
+    process.setProgram(sevenZip);
+    process.setArguments({QStringLiteral("l"), QStringLiteral("-slt"), QStringLiteral("-ba"),
+                          QStringLiteral("-sccUTF-8"), QStringLiteral("--"), archive});
+    if (!runProcess(process, 60000, nullptr))
+        return false;
+    const auto lines = QString::fromUtf8(process.readAllStandardOutput()).split(u'\n');
+    bool hasPath = false;
+    static const QRegularExpression specialType(QStringLiteral("(?:^|\\s)[lbcpDs][rwxstST-]{9}(?:$|\\s)"));
+    for (QString line : lines) {
+        if (line.endsWith(u'\r'))
+            line.chop(1);
+        if (line.startsWith(QLatin1String("Path = "))) {
+            QString path = line.sliced(7);
+#ifdef Q_OS_WIN
+            path = QDir::fromNativeSeparators(path);
+#endif
+            if (!arachnel::core::patchRelativePath(path))
+                return false;
+            hasPath = true;
+        } else if (line.startsWith(QLatin1String("Size = "))) {
+            bool ok = false;
+            const qint64 size = line.sliced(7).toLongLong(&ok);
+            if (!ok || size < 0 || size > std::numeric_limits<qint64>::max() - bytes)
+                return false;
+            bytes += size;
+        } else if (line.startsWith(QLatin1String("Symbolic Link = ")) || line.startsWith(QLatin1String("Hard Link = "))
+                   || (line.startsWith(QLatin1String("Attributes = ")) && specialType.match(line.sliced(13)).hasMatch())) {
+            return false;
+        }
+    }
+    return hasPath;
 }
 
 } // namespace
+
+QString installCatalogPatch(const QString& downloadPath, const QString& targetPath,
+                            const QString& offerUrl, const QString& receipt, QString* errorOut)
+{
+    using namespace arachnel::core;
+    const auto fail = [&](const char* reason) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", reason);
+        return QString();
+    };
+    const QUrl url(offerUrl);
+    const auto patch = catalogPatch(url);
+    const auto file = catalogDownloadFile(url);
+    const QFileInfo target(targetPath);
+    if (!patch || !file || !target.isDir() || target.isSymLink() || target.isJunction()
+        || !patchBaseMatches(targetPath, *patch))
+        return fail(QT_TRANSLATE_NOOP("Core", "This patch requires a different base version"));
+    const QFileInfo download(downloadPath);
+    const QFileInfo archive(download.isDir() ? QDir(downloadPath).filePath(file->name) : downloadPath);
+    if (archive.fileName() != file->name || archive.size() != file->size
+        || !patchFileMatches(archive.filePath(), file->sha256))
+        return fail(QT_TRANSLATE_NOOP("Core", "The patch archive failed verification"));
+
+    qint64 baseBytes = 0;
+    qint64 overlayBytes = 0;
+    const QDir base(targetPath);
+    const QString sevenZip = find7zExecutable();
+    if (sevenZip.isEmpty() || !listPatchArchive(sevenZip, archive.absoluteFilePath(), overlayBytes)
+        || !patchTree(base, nullptr, baseBytes))
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare the patch files"));
+    const QStorageInfo storage(target.absolutePath());
+    if (overlayBytes > (std::numeric_limits<qint64>::max() - baseBytes) / 2
+        || (storage.isReady() && storage.bytesAvailable() >= 0 && storage.bytesAvailable() < baseBytes + 2 * overlayBytes))
+        return fail(QT_TRANSLATE_NOOP("Core", "Not enough disk space to apply the patch"));
+
+    QTemporaryDir stage(target.absolutePath() + QStringLiteral("/.corpagames-patch-XXXXXX"));
+    if (!stage.isValid())
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare installation directory"));
+    const QDir patched(stage.filePath(QStringLiteral("game")));
+    const QDir overlay(stage.filePath(QStringLiteral("overlay")));
+    qint64 copiedBytes = 0;
+    if (!QDir().mkpath(patched.path()) || !patchTree(base, &patched, copiedBytes)
+        || !patchBaseMatches(patched.path(), *patch))
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare the patch files"));
+    if (!extractWith7z(sevenZip, archive.absoluteFilePath(), overlay.path(), errorOut))
+        return {};
+    copiedBytes = 0;
+    if (!patchTree(overlay, &patched, copiedBytes) || copiedBytes == 0
+        || findGameExecutable(patched.path()).isEmpty())
+        return fail(QT_TRANSLATE_NOOP("Core", "Could not prepare the patch files"));
+    if (!publishPortableReplacement(patched.path(), targetPath, errorOut, receipt))
+        return {};
+    return target.absoluteFilePath();
+}
 
 bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPath,
                               QString* errorOut)
@@ -269,64 +455,81 @@ bool relocateInstalledContent(const QString& sourceRoot, const QString& targetPa
     return true;
 }
 
-QString installPortableFromDownload(const QString& downloadPath, const QString& targetPath,
-                                    QString* errorOut)
+QString installFromArchiveOrPortable(const QString& downloadPath, const QString& targetPath,
+                                     QString* errorOut, const arachnel::core::WindowsRunEnv& env,
+                                     const QString& replacementReceipt, const QString& innoTarget)
 {
-    QDir targetDir(targetPath);
-    if (targetDir.exists()) {
-        if (!targetDir.removeRecursively()) {
+    const QFileInfo download(downloadPath);
+    const QFileInfo target(QDir::cleanPath(targetPath));
+    if (!download.exists() || targetPath.isEmpty() || target.fileName().isEmpty()
+        || target.fileName() == QLatin1String(".") || target.fileName() == QLatin1String("..")
+        || target.isSymLink() || (target.exists() && !target.isDir())
+        || !QDir().mkpath(target.absolutePath())) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Could not prepare installation directory");
+        return {};
+    }
+    const QString sourceRoot = download.isDir() ? download.canonicalFilePath() : download.dir().canonicalPath();
+    const QString targetLocation = QDir(QDir(target.absolutePath()).canonicalPath()).filePath(target.fileName());
+    if (targetLocation.compare(sourceRoot, Qt::CaseInsensitive) == 0
+        || targetLocation.startsWith(sourceRoot + QLatin1Char('/'), Qt::CaseInsensitive)
+        || sourceRoot.startsWith(targetLocation + QLatin1Char('/'), Qt::CaseInsensitive)) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Choose separate download and installation directories");
+        return {};
+    }
+
+    QTemporaryDir stage(target.absolutePath() + QStringLiteral("/.corpagames-portable-XXXXXX"));
+    if (!stage.isValid() || !QDir(stage.path()).mkdir(QStringLiteral("game"))) {
+        if (errorOut)
+            *errorOut = QCoreApplication::translate("Core", "Could not prepare installation directory");
+        return {};
+    }
+    const QString stagedGame = stage.filePath(QStringLiteral("game"));
+    if (!extractDownloadArchives(download, stagedGame, errorOut))
+        return {};
+
+    if (findGameExecutable(stagedGame).isEmpty()) {
+        const QString setup = findSetupExecutable(stagedGame);
+        if (!setup.isEmpty()) {
+            if (!isInnoSetupExecutable(setup)) {
+                if (errorOut)
+                    *errorOut = QCoreApplication::translate("Core", "This installer requires manual installation");
+                return {};
+            }
+            const QString installerTarget = innoTarget.isEmpty() ? targetPath : innoTarget;
+            const QString installed = installInnoSetup(setup, installerTarget, errorOut, env, replacementReceipt);
+            if (installed.isEmpty())
+                return {};
+            const QString isolated = arachnel::core::externalReplacementPath(installerTarget, replacementReceipt);
+            return installed == isolated ? installed : QDir(installerTarget).absolutePath();
+        }
+        const QString exe = download.isDir() ? findGameExecutable(downloadPath) : QString();
+        if (exe.isEmpty()) {
             if (errorOut)
-                *errorOut = QStringLiteral("Не удалось очистить папку установки");
+                *errorOut = QCoreApplication::translate("Core", "Game executable not found after installation");
             return {};
         }
-    }
-    if (!QDir().mkpath(targetPath)) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Не удалось создать папку установки");
-        return {};
-    }
-
-    QFileInfo downloadInfo(downloadPath);
-    if (!downloadInfo.exists()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Загрузка не найдена: %1").arg(downloadPath);
-        return {};
-    }
-
-    const QString workRoot =
-        downloadInfo.isFile() ? downloadInfo.absolutePath() : downloadPath;
-    const QString sourceRoot = portableSourceRoot(workRoot);
-
-    QString extractError;
-    if (!extractArchivesInDirectory(workRoot, targetPath, &extractError)) {
-        if (errorOut)
-            *errorOut = extractError;
-        return {};
+        const QDir gameRoot(downloadPath);
+        QDirIterator files(gameRoot.absolutePath(), QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System,
+                           QDirIterator::Subdirectories);
+        while (files.hasNext()) {
+            files.next();
+            const auto file = files.fileInfo();
+            if (file.isSymbolicLink() || file.isJunction() || (!file.isDir() && !file.isFile())) {
+                if (errorOut)
+                    *errorOut = QCoreApplication::translate("Core", "Unsupported file in portable package: %1").arg(file.fileName());
+                return {};
+            }
+        }
+        for (const QFileInfo& file : gameRoot.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (!arachnel::core::copyPathRecursive(file.absoluteFilePath(), QDir(stagedGame).filePath(file.fileName()), errorOut))
+                return {};
+        }
     }
 
-    QString exe = findGameExecutable(targetPath);
-    if (!exe.isEmpty())
-        return QDir(targetPath).absolutePath();
-
-    exe = findGameExecutable(sourceRoot);
-    if (exe.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Исполняемый файл игры не найден после распаковки");
+    if (!arachnel::core::publishPortableReplacement(stagedGame, targetPath, errorOut, replacementReceipt))
         return {};
-    }
-
-    const QString gameRoot = QFileInfo(exe).absolutePath();
-    if (!relocateInstalledContent(gameRoot, targetPath, errorOut))
-        return {};
-
-    exe = findGameExecutable(targetPath);
-    if (exe.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("Игра установлена, но исполняемый файл не найден");
-        return {};
-    }
-
-    // Always keep installPath = configured library folder so updates wipe/replace the same tree.
     return QDir(targetPath).absolutePath();
 }
 
@@ -346,25 +549,7 @@ bool installAddonOverlay(const QString& downloadPath, const QString& gameInstall
         return false;
     }
 
-    if (artifact.isFile()) {
-        for (const QString& suffix : archiveSuffixes()) {
-            if (!downloadPath.endsWith(suffix, Qt::CaseInsensitive))
-                continue;
-            const QString sevenZip = find7zExecutable();
-            if (!sevenZip.isEmpty())
-                return extractWith7z(sevenZip, downloadPath, gameInstallPath, errorOut);
-            if (suffix == QStringLiteral(".zip"))
-                return extractZipWithTar(downloadPath, gameInstallPath, errorOut);
-            if (errorOut)
-                *errorOut = QStringLiteral("Установите 7-Zip для распаковки %1").arg(downloadPath);
-            return false;
-        }
-        if (errorOut)
-            *errorOut = QStringLiteral("Неподдерживаемый файл дополнения");
-        return false;
-    }
-
-    return extractArchivesInDirectory(downloadPath, gameInstallPath, errorOut);
+    return extractDownloadArchives(artifact, gameInstallPath, errorOut);
 }
 
 } // namespace freetp

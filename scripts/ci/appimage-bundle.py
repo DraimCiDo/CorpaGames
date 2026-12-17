@@ -52,6 +52,9 @@ def stage(build, appdir, tools, qt):
         if src.exists():
             (plugin_root/'platforms').mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, plugin_root/'platforms'/name)
+    sqlite = qt/'plugins/sqldrivers/libqsqlite.so'
+    (plugin_root/'sqldrivers').mkdir(parents=True, exist_ok=True)
+    shutil.copy2(sqlite, plugin_root/'sqldrivers'/sqlite.name)
     multimedia = qt/'plugins/multimedia/libffmpegmediaplugin.so'
     if multimedia.exists():
         (plugin_root/'multimedia').mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,43 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #101117;
+  color: #f3f4fa;
+  --muted: #b6b9c9;
+  --surface: #181a24;
+  --edge: #323647;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { border-bottom: 1px solid var(--edge); }
+nav, main { width: min(100% - 2rem, 55rem); margin: auto; }
+nav { min-height: 4.25rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+a { color: #bdc3ff; text-underline-offset: .22em; }
+nav a:first-child { color: inherit; font-weight: 750; text-decoration: none; }
+main { padding: clamp(2rem, 5vw, 4rem) 0; }
+h1 { margin: 0 0 1.4rem; font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1.1; }
+h2 { margin: 0; font-size: 1.18rem; }
+p { margin: .35rem 0 0; color: var(--muted); line-height: 1.55; }
+.up { --indicator: #56d9a1; }
+.down { --indicator: #ff8c91; }
+.unknown { --indicator: #acb1c6; }
+.overview, article { background: var(--surface); border: 1px solid var(--edge); border-radius: .9rem; padding: 1rem clamp(.85rem, 3vw, 1.4rem); margin-bottom: .85rem; }
+.overview { border-inline-start: .25rem solid var(--indicator); }
+.overview strong { color: var(--indicator); font-size: 1.15rem; }
+.summary, .range, details li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.state { color: var(--indicator); border: 1px solid var(--edge); border-radius: 2rem; padding: .3rem .6rem; font-size: .9rem; text-align: center; }
+.bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: clamp(2px, .55vw, 5px); margin: 1rem 0 .45rem; }
+.bars span { border-radius: .2rem; height: 1.35rem; background: var(--indicator); }
+.bars .unknown { background: #43485c; }
+.range { color: var(--muted); font-size: .875rem; }
+.range strong { color: #f3f4fa; text-align: center; }
+.range-label { font-weight: normal; color: var(--muted); }
+details { margin-top: .8rem; font-size: .9rem; }
+summary { color: #bdc3ff; cursor: pointer; }
+details ul { list-style: none; padding: 0; max-height: 12rem; overflow: auto; margin: .7rem 0 0; }
+details li { border-top: 1px solid var(--edge); padding: .45rem 0; }
+.footnote { font-size: .9rem; }
+@media (max-width: 32rem) {
+  .summary { flex-wrap: wrap; }
+  .range-label { display: none; }
+}

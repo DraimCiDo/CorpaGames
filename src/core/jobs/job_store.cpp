@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -42,6 +43,8 @@ JobEntry jobFromJson(const QJsonObject& obj)
     job.parentEntryId = obj.value(QStringLiteral("parentEntryId")).toString();
     job.referer = obj.value(QStringLiteral("referer")).toString();
     job.httpDownload = obj.value(QStringLiteral("httpDownload")).toBool(false);
+    for (const auto& url : obj.value(QStringLiteral("httpUrls")).toArray())
+        job.httpUrls.append(url.toString());
     job.pluginDownload = obj.value(QStringLiteral("pluginDownload")).toBool(false);
     job.artifactPath = obj.value(QStringLiteral("artifactPath")).toString();
     job.expectedVersion = obj.value(QStringLiteral("expectedVersion")).toString();
@@ -49,6 +52,8 @@ JobEntry jobFromJson(const QJsonObject& obj)
     job.expectedSteamAppId = obj.value(QStringLiteral("expectedSteamAppId")).toString();
     job.createdAt = obj.value(QStringLiteral("createdAt")).toString();
     job.completedAt = obj.value(QStringLiteral("completedAt")).toString();
+    job.transferCompletedAt = obj.value(QStringLiteral("transferCompletedAt")).toString();
+    job.portableReplacementReceipt = obj.value(QStringLiteral("portableReplacementReceipt")).toString();
     return job;
 }
 
@@ -72,6 +77,8 @@ QJsonObject jobToJson(const JobEntry& job)
     obj.insert(QStringLiteral("parentEntryId"), job.parentEntryId);
     obj.insert(QStringLiteral("referer"), job.referer);
     obj.insert(QStringLiteral("httpDownload"), job.httpDownload);
+    if (!job.httpUrls.isEmpty())
+        obj.insert(QStringLiteral("httpUrls"), QJsonArray::fromStringList(job.httpUrls));
     obj.insert(QStringLiteral("pluginDownload"), job.pluginDownload);
     obj.insert(QStringLiteral("artifactPath"), job.artifactPath);
     if (!job.expectedVersion.isEmpty())
@@ -82,6 +89,10 @@ QJsonObject jobToJson(const JobEntry& job)
         obj.insert(QStringLiteral("expectedSteamAppId"), job.expectedSteamAppId);
     obj.insert(QStringLiteral("createdAt"), job.createdAt);
     obj.insert(QStringLiteral("completedAt"), job.completedAt);
+    if (!job.transferCompletedAt.isEmpty())
+        obj.insert(QStringLiteral("transferCompletedAt"), job.transferCompletedAt);
+    if (!job.portableReplacementReceipt.isEmpty())
+        obj.insert(QStringLiteral("portableReplacementReceipt"), job.portableReplacementReceipt);
     return obj;
 }
 
@@ -121,6 +132,20 @@ void JobStore::upsertJob(const JobEntry& job)
     emit jobsChanged();
 }
 
+bool JobStore::commitInstallAttempt(const JobEntry& job)
+{
+    const auto existing = std::find_if(m_jobs.begin(), m_jobs.end(),
+                                       [&](const JobEntry& item) { return item.id == job.id; });
+    if (existing == m_jobs.end())
+        return false;
+    const JobEntry previous = *existing;
+    *existing = job;
+    if (save())
+        return true;
+    *existing = previous;
+    return false;
+}
+
 void JobStore::removeJob(const QString& id)
 {
     const auto it = std::find_if(m_jobs.begin(), m_jobs.end(),
@@ -157,16 +182,15 @@ void JobStore::load()
     emit jobsChanged();
 }
 
-void JobStore::save()
+bool JobStore::save()
 {
     QJsonArray array;
     for (const auto& job : m_jobs)
         array.append(jobToJson(job));
 
-    QFile file(jobsFilePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return;
-    file.write(QJsonDocument(array).toJson(QJsonDocument::Indented));
+    QSaveFile file(jobsFilePath());
+    const QByteArray data = QJsonDocument(array).toJson(QJsonDocument::Indented);
+    return file.open(QIODevice::WriteOnly) && file.write(data) == data.size() && file.commit();
 }
 
 } // namespace arachnel::core

@@ -12,6 +12,9 @@ void jobDisplayTranslationSeed()
     QT_TRANSLATE_NOOP("Core", "Installed");
     QT_TRANSLATE_NOOP("Core", "Download complete");
     QT_TRANSLATE_NOOP("Core", "Installation required");
+    QT_TRANSLATE_NOOP("Core", "Install failed: interrupted");
+    QT_TRANSLATE_NOOP("Core", "Install failed: download files not found");
+    QT_TRANSLATE_NOOP("Core", "Install failed: missing installation directory");
     QT_TRANSLATE_NOOP("Core", "Downloading…");
     QT_TRANSLATE_NOOP("Core", "Connecting…");
     QT_TRANSLATE_NOOP("Core", "0% · Fetching metadata…");
@@ -132,6 +135,9 @@ QString displayJobDetail(const QString& detail)
         {"Download complete", "Download complete"},
         {"Требуется установка", "Installation required"},
         {"Installation required", "Installation required"},
+        {"Install failed: interrupted", "Install failed: interrupted"},
+        {"Install failed: download files not found", "Install failed: download files not found"},
+        {"Install failed: missing installation directory", "Install failed: missing installation directory"},
         {"Загрузка…", "Downloading…"},
         {"Downloading…", "Downloading…"},
         {"Подключение…", "Connecting…"},

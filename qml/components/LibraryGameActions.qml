@@ -15,6 +15,8 @@ Item {
     readonly property bool busy: running || !!Core.jobs.jobForEntry(gameId).inProgress
     signal openDetails(string gameId)
     signal requestUpdate(string gameId)
+    signal manageCollections(string gameId)
+    readonly property bool imported: game.sourceId === "local-import" || game.sourceId === "steam-import"
 
     function openForGame(id, position) {
         gameId = id
@@ -34,6 +36,18 @@ Item {
         MD.MenuItem {
             text: qsTr("Details")
             onTriggered: root.openDetails(root.gameId)
+        }
+        MD.MenuItem {
+            text: {
+                void Core.settings.bookmarkedEntryIds
+                return Core.settings.isBookmarked(root.gameId) ? qsTr("Remove from favorites") : qsTr("Add to favorites")
+            }
+            onTriggered: Core.settings.toggleBookmark(root.gameId, root.game.title || "",
+                                                      root.game.coverUrl || "", root.game.sourceName || "")
+        }
+        MD.MenuItem {
+            text: qsTr("Manage collections")
+            onTriggered: root.manageCollections(root.gameId)
         }
         MD.MenuItem {
             text: qsTr("Game settings")
@@ -67,7 +81,7 @@ Item {
         MD.MenuItem {
             text: qsTr("Delete…")
             enabled: !root.busy
-            onTriggered: { deleteFiles.checked = true; removeDialog.open() }
+            onTriggered: { deleteFiles.checked = !root.imported; removeDialog.open() }
         }
     }
 
@@ -113,10 +127,11 @@ Item {
             width: removeDialog.availableWidth
             MD.Label {
                 Layout.fillWidth: true
-                text: qsTr("Remove this game from your library. Deleting its files cannot be undone.")
+                text: root.imported ? qsTr("Remove the library entry and keep the game files.")
+                                    : qsTr("Remove this game from your library. Deleting its files cannot be undone.")
                 wrapMode: Text.WordWrap
             }
-            MD.CheckBox { id: deleteFiles; text: qsTr("Delete game files") }
+            MD.CheckBox { id: deleteFiles; visible: !root.imported; text: qsTr("Delete game files") }
         }
         footer: MD.DialogButtonBox {
             MD.Button { text: qsTr("Cancel"); onClicked: removeDialog.close() }

@@ -59,6 +59,15 @@ int main(int argc, char** argv)
         valid = QFileInfo(info.executable).fileName() == QStringLiteral("Dungeons.exe");
     }
     if (valid) {
+        const QString setupScript = QDir(QString::fromLocal8Bit(argv[2])).filePath(QStringLiteral("tools/install.py"));
+        valid = QFile::copy(setupScript, root + QStringLiteral("/tools/install.py"));
+        arachnel::core::InstallContext install;
+        install.downloadPath = gamePath;
+        install.targetPath = temporary.filePath(QStringLiteral("installed"));
+        const auto installed = plugin->installFromDownload(install);
+        valid = valid && installed.success && QFileInfo::exists(install.targetPath + QStringLiteral("/Dungeons.exe"));
+    }
+    if (valid) {
         valid = writeFile(root + QStringLiteral("/tools/catalog_sync.py"),
             "import json,sys\np=sys.argv[sys.argv.index('--output')+1]\n"
             "open(p,'w').write(json.dumps({'entries':[{'id':'changed-by-source','title':'Fixture','sourcePageUrl':'https://online-fix.me/games/arcade/1-fixture.html','uris':['magnet:?xt=abc']}]}))\n");

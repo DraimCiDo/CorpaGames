@@ -113,9 +113,12 @@ MD.BottomSheet {
                                 Layout.fillWidth: true
                                 visible: text.length > 0
                                 text: [modelData.recommended && root.offers.length > 1 ? qsTr("Recommended") : "",
+                                       modelData.title && modelData.title !== root.entryTitle ? modelData.title : "",
                                        modelData.version ? qsTr("Version %1").arg(modelData.version) : "",
                                        modelData.uploadDate ? qsTr("Updated %1").arg(modelData.uploadDate.substring(0, 10)) : "",
-                                       modelData.sizeLabel || ""].filter(function (x) { return x.length > 0 }).join(" · ")
+                                       modelData.sizeLabel || "",
+                                       modelData.installKindLabel || "",
+                                       modelData.checksums ? qsTr("SHA-256 provided") : ""].filter(function (x) { return x.length > 0 }).join(" · ")
                                 color: MD.Token.color.on_surface_variant
                                 typescale: MD.Token.typescale.body_small
                             }

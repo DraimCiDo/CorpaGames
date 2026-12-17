@@ -16,6 +16,8 @@ struct ResolvedLaunch {
     QStringList arguments;
     QString workingDirectory;
     QProcessEnvironment environment;
+    QString gameExecutable;
+    bool usesProton = false;
 };
 
 QStringList splitLaunchArguments(const QString& text);

@@ -16,18 +16,36 @@ set(ARACHNEL_APP_SOURCES
     src/core/catalog/catalog_types.cpp
     src/core/social/friends_model.cpp
     src/core/library/library_model.cpp
+    src/core/library/library_collections.cpp
     src/core/plugins/source_plugin_model.cpp
     src/core/catalog/catalog_model.cpp
     src/core/settings/notification_model.cpp
     src/core/jobs/job_model.cpp
     src/core/jobs/job_status.cpp
     src/core/jobs/job_store.cpp
+    src/core/jobs/download_completion_outbox.cpp
+    src/core/platform/platform_account.cpp
+    src/core/platform/platform_account_data.cpp
+    src/core/platform/platform_account_profile.cpp
+    src/core/platform/steam_achievement_catalog.cpp
+    src/core/platform/local_achievements.cpp
+    src/core/platform/cloud_save_profile.cpp
+    src/core/platform/cloud_save_snapshot.cpp
+    src/core/platform/cloud_save_restore.cpp
+    src/core/platform/cloud_save_resolution.cpp
+    src/core/facade/core_cloud_saves.cpp
+    src/core/social/platform_friends.cpp
+    src/core/social/lobby_installation.cpp
+    src/core/social/platform_lobbies.cpp
+    src/core/social/platform_chat.cpp
+    src/core/platform/platform_account.h
     src/core/settings/settings_store.cpp
     src/core/settings/settings_store_persistence.cpp
     src/core/library/storage_library.cpp
     src/core/library/storage_library_model.cpp
     src/core/util/file_utils.cpp
     src/core/library/library_store.cpp
+    src/core/library/library_platform_identity.cpp
     src/core/library/library_controller.cpp
     src/core/library/library_maintenance_service.cpp
     src/core/library/game_update_service.cpp
@@ -89,6 +107,9 @@ set(ARACHNEL_APP_SOURCES
     src/core/runtime/proton_manager.cpp
     src/core/runtime/proton_manager_download.cpp
     src/core/runtime/windows_runner.cpp
+    src/core/launch/play_time_session.cpp
+    src/core/launch/play_process.cpp
+    src/core/library/play_time_store.cpp
     src/core/launch/process_tracker.cpp
     src/core/launch/wine_error_probe.cpp
     src/core/launch/launch_controller.cpp

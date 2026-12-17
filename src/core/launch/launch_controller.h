@@ -1,9 +1,11 @@
 #pragma once
 
 #include "library_model.h"
+#include "play_time_session.h"
 #include "wine_error_probe.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QStringList>
 #include <QTimer>
@@ -24,6 +26,7 @@ public:
     struct Hooks {
         std::function<void(const QString&)> notice;
         std::function<void(const QString&)> touchLastPlayed;
+        PlayTimeSession::Record recordPlayTime;
         std::function<void(const QString& gameId, bool enabled)> setOnlineFixEnabled;
         std::function<void(const QString& gameId, const QString& optionId)> setSelectedLaunchOption;
     };
@@ -33,6 +36,7 @@ public:
                      QObject* parent = nullptr);
     bool gameRunning() const { return !m_gameId.isEmpty(); }
     QString runningGameId() const { return m_gameId; }
+    QString confirmedPlayGameId() const { return m_confirmedPlayGameId; }
     QString runningGameTitle() const { return m_gameTitle; }
     QString runningGameCoverUrl() const { return m_gameCoverUrl; }
 
@@ -47,9 +51,12 @@ public:
     void launchGame(const QString& gameId, const QString& optionId = {});
     void setGameSelectedLaunchOption(const QString& gameId, const QString& optionId);
     void stopRunningGame();
+    void finishPlayTime();
+    void setPlayTimeProfile(const QString& profileId);
 
 signals:
     void runningGameChanged();
+    void confirmedPlayGameChanged();
     /** Emitted when a tracked session ends. elapsedMs is wall time since markRunning.
      *  suppressQuickExitLog: OF auto-retry or the user closed the game - don't pop the log. */
     void launchSessionEnded(const QString& gameId, qint64 elapsedMs, bool suppressQuickExitLog);
@@ -58,10 +65,13 @@ signals:
 
 private:
     void markRunning(const LibraryGame& game, qint64 processId, bool watchingOnlineFix,
-                     const WineErrorWatchHints& watchHints);
+                     const WineErrorWatchHints& watchHints, const QString& executable,
+                     bool usesProton, const QUuid& playSession, qint64 launchedAtMs);
     void clearRunning(bool allowOnlineFixFallback, bool suppressQuickExitLog = false,
                      int exitCode = -1);
     void pollRunningGame();
+    bool observePlayTime();
+    void setConfirmedPlayGameId(const QString& gameId);
     void handleOnlineFixLaunchFailure(const QString& gameId, const QString& reason);
     void terminateTrackedLaunch();
     void logLine(const QString& line);
@@ -79,6 +89,14 @@ private:
     QString m_logGameId;
     QStringList m_launchLogLines;
     QDateTime m_launchStartedAt;
+    PlayTimeSession m_playTime;
+    QElapsedTimer m_playClock;
+    QByteArray m_playToken;
+    QString m_playExecutable;
+    QString m_confirmedPlayGameId;
+    QString m_playProfileId;
+    qint64 m_playLaunchedAtMs = 0;
+    bool m_playUsesProton = false;
     QString m_lastSessionGameId;
     qint64 m_lastSessionElapsedMs = -1;
     bool m_watchingOnlineFix = false;

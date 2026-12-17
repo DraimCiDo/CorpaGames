@@ -17,6 +17,7 @@ class SocialController : public QObject
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel* friends READ friends CONSTANT)
     Q_PROPERTY(QString displayName READ displayName WRITE setDisplayName NOTIFY identityChanged)
+    Q_PROPERTY(QString legacyPublicKey READ legacyPublicKey NOTIFY identityChanged)
     Q_PROPERTY(QString deviceId READ deviceId NOTIFY identityChanged)
     Q_PROPERTY(QString relayBaseUrl READ relayBaseUrl WRITE setRelayBaseUrl NOTIFY relayBaseUrlChanged)
     Q_PROPERTY(bool relayConnected READ relayConnected NOTIFY relayStateChanged)
@@ -36,6 +37,7 @@ public:
 
     QAbstractItemModel* friends() { return &m_friendsModel; }
     QString displayName() const { return m_store.identity().displayName; }
+    QString legacyPublicKey() const { return m_store.identity().publicKey; }
     QString deviceId() const { return m_store.identity().deviceId; }
     QString relayBaseUrl() const { return m_store.relayBaseUrl(); }
     bool relayConnected() const { return m_relayConnected; }

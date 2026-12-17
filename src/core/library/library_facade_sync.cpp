@@ -298,7 +298,7 @@ void CoreController::syncLibraryFromStore()
     bool storeDirty = false;
     for (auto& game : games) {
         // FreeTP promo stub was sometimes saved as the launch exe - drop it.
-        if (!game.executableOverride.isEmpty()
+        if (!game.isLocalImport() && !game.executableOverride.isEmpty()
             && isExcludedGameExecutable(QFileInfo(game.executableOverride).fileName())) {
             game.executableOverride.clear();
             m_libraryStore.upsertGame(game);

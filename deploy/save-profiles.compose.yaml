@@ -1,0 +1,12 @@
+services:
+  api:
+    environment:
+      CLOUD_SAVE_PROFILES_FILE: /app/save-profiles.json
+      CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY: ${CORPAGAMES_SAVE_PROFILE_PUBLIC_KEY:?Set the pinned Ed25519 public key}
+    volumes:
+      - type: bind
+        source: ${CLOUD_SAVE_PROFILES_HOST_FILE:?Set the absolute signed profile file path}
+        target: /app/save-profiles.json
+        read_only: true
+        bind:
+          create_host_path: false

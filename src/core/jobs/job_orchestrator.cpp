@@ -3,6 +3,8 @@
 #include "http_download_session.h"
 #include "i18n.h"
 #include "job_status.h"
+#include "job_install_artifact.h"
+#include "library_store.h"
 #include "torrent_session.h"
 
 #include <QCoreApplication>
@@ -53,7 +55,7 @@ JobOrchestrator::JobOrchestrator(SettingsStore* settings, JobStore* jobStore,
     m_pruneTimer.start();
 }
 
-void JobOrchestrator::restoreJobs()
+void JobOrchestrator::restoreJobs(const LibraryStore& library)
 {
     QVector<JobEntry> jobs = m_jobStore->jobs();
     for (auto& job : jobs) {
@@ -66,6 +68,14 @@ void JobOrchestrator::restoreJobs()
             }
             continue;
         }
+        QString installedReceipt;
+        if (!job.portableReplacementReceipt.isEmpty()) {
+            const LibraryGame* game = library.gameById(job.entryId);
+            if (game && !game->isLocalImport() && QFileInfo(game->installPath).isDir())
+                installedReceipt = library.portableReplacementReceipt(game->id);
+        }
+        if (recoverInterruptedInstall(job, isoNow(), installedReceipt))
+            continue;
         if (job.pluginDownload) {
             // Old bug routed plugin jobs through startTorrent ("Failed to start torrent").
             const bool falseTorrentFail = job.status == QStringLiteral("failed")
@@ -94,12 +104,14 @@ void JobOrchestrator::restoreJobs()
         if (isJobTerminal(job.status) || job.pluginDownload)
             continue;
         const bool wasPaused = isJobPaused(job.status);
-        if (job.httpDownload)
-            startHttp(job);
-        else
+        if (job.httpDownload) {
+            if (!wasPaused)
+                startHttp(job);
+        } else {
             startTorrent(job);
-        if (!job.httpDownload && wasPaused)
-            m_torrent->setPaused(job.id, true);
+            if (wasPaused)
+                m_torrent->setPaused(job.id, true);
+        }
     }
 
     pruneFinishedJobs();
@@ -176,11 +188,12 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
                                      const QString& sourceId, const QString& downloadUri,
                                      const QString& saveSubdir, const QString& coverUrl,
                                      const QString& libraryId, const QString& parentEntryId,
-                                     bool httpDownload, const QString& referer)
+                                     bool httpDownload, const QString& referer, const CatalogEntry* release,
+                                     const QStringList& httpUrls)
 {
     const QString jobId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     const QString downloadsRoot = m_settings->resolvedDownloadsRoot(libraryId);
-    const QString savePath = downloadsRoot + QLatin1Char('/') + saveSubdir;
+    const QString savePath = downloadsRoot + QLatin1Char('/') + saveSubdir + QLatin1Char('/') + jobId;
 
     JobEntry job;
     job.id = jobId;
@@ -199,11 +212,18 @@ QString JobOrchestrator::createJob(const QString& title, JobKind kind, const QSt
     job.parentEntryId = parentEntryId;
     job.referer = referer;
     job.httpDownload = httpDownload;
+    job.httpUrls = httpUrls;
+    if (release) {
+        job.expectedVersion = release->version;
+        job.expectedUploadDate = release->uploadDate;
+        job.expectedSteamAppId = release->steamAppId;
+    }
     job.createdAt = isoNow();
     m_jobKinds.insert(jobId, kind);
 
-    m_jobs->addJob(job);
     m_jobStore->upsertJob(job);
+    m_jobStore->save();
+    m_jobs->addJob(job);
     if (httpDownload)
         startHttp(job);
     else
@@ -227,7 +247,10 @@ void JobOrchestrator::startTorrent(const JobEntry& job)
 
 void JobOrchestrator::startHttp(const JobEntry& job)
 {
-    if (!m_http->addJob(job.id, job.magnetUri, job.referer, job.savePath)) {
+    const bool started = job.httpUrls.isEmpty()
+        ? m_http->addJob(job.id, job.magnetUri, job.referer, job.savePath)
+        : m_http->addBundle(job.id, job.httpUrls, job.referer, job.savePath);
+    if (!started) {
         JobEntry failed = job;
         failed.status = QStringLiteral("failed");
         failed.detail = QStringLiteral("Failed to start HTTP download");
@@ -272,12 +295,15 @@ JobEntry JobOrchestrator::jobFromModelRow(int row) const
     job.artifactPath = m_jobs->data(idx, JobModel::ArtifactPathRole).toString();
     job.createdAt = m_jobs->data(idx, JobModel::CreatedAtRole).toString();
     job.completedAt = m_jobs->data(idx, JobModel::CompletedAtRole).toString();
-    // Expected markers live on the store (not QML roles); keep them across progress updates.
+    // Keep transfer and catalog metadata across model updates.
     if (m_jobStore) {
         if (const JobEntry* stored = m_jobStore->jobById(job.id)) {
+            job.transferCompletedAt = stored->transferCompletedAt;
+            job.httpUrls = stored->httpUrls;
             job.expectedVersion = stored->expectedVersion;
             job.expectedUploadDate = stored->expectedUploadDate;
             job.expectedSteamAppId = stored->expectedSteamAppId;
+            job.portableReplacementReceipt = stored->portableReplacementReceipt;
         }
     }
     return job;
@@ -301,7 +327,6 @@ QString JobOrchestrator::startCatalogDownload(const CatalogEntry& entry, JobKind
 
     const QString prefix =
         kind == JobKind::Update ? QStringLiteral("update") : QStringLiteral("install");
-    const QString saveSubdir = QStringLiteral("%1/%2").arg(prefix, entry.id);
     const QString title = kind == JobKind::Update
                               ? QStringLiteral("Updating %1").arg(entry.title)
                               : QStringLiteral("Downloading %1").arg(entry.title);
@@ -309,18 +334,9 @@ QString JobOrchestrator::startCatalogDownload(const CatalogEntry& entry, JobKind
     const QString libId = libraryId.isEmpty() ? m_settings->defaultLibraryId() : libraryId;
     const bool http = uri.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive)
                       || uri.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive);
-    const QString jobId = createJob(title, kind, entry.id, entry.sourceId, uri, saveSubdir, entry.coverUrl, libId,
-                                     {}, http);
-    if (!jobId.isEmpty() && m_jobStore) {
-        if (const auto* stored = m_jobStore->jobById(jobId)) {
-            auto job = *stored;
-            job.expectedVersion = entry.version;
-            job.expectedUploadDate = entry.uploadDate;
-            job.expectedSteamAppId = entry.steamAppId;
-            m_jobStore->upsertJob(job);
-        }
-    }
-    return jobId;
+    return createJob(title, kind, entry.id, entry.sourceId, uri, prefix, entry.coverUrl, libId,
+                     {}, http, {}, &entry, http ? HttpDownloadSession::bundleUrls(uri, entry.magnetUris)
+                                                 : QStringList());
 }
 
 QString JobOrchestrator::startPluginOwnedDownload(const CatalogEntry& entry, JobKind kind,
@@ -367,8 +383,9 @@ QString JobOrchestrator::startPluginOwnedDownload(const CatalogEntry& entry, Job
         job.totalBytes = estimatedTotal;
     }
     m_jobKinds.insert(jobId, kind);
-    m_jobs->addJob(job);
     m_jobStore->upsertJob(job);
+    m_jobStore->save();
+    m_jobs->addJob(job);
     return jobId;
 }
 

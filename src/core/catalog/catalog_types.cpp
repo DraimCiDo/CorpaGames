@@ -1,4 +1,5 @@
 #include "catalog_types.h"
+#include "catalog_download_files.h"
 
 #include "catalog_genre_normalize.h"
 
@@ -69,14 +70,15 @@ void prepareCatalogEntry(CatalogEntry& entry)
         if (entry.coverUrl.startsWith(QLatin1String("http"), Qt::CaseInsensitive))
             entry.coverUrl.clear();
         entry.remoteCoverUrl.clear();
-        bool hasTorrentMagnet = false;
+        bool hasDownload = false;
         for (const QString& uri : entry.magnetUris) {
-            if (uri.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)) {
-                hasTorrentMagnet = true;
+            if (uri.startsWith(QLatin1String("magnet:"), Qt::CaseInsensitive)
+                || hasCatalogDownloadFile(QUrl(uri))) {
+                hasDownload = true;
                 break;
             }
         }
-        if (!hasTorrentMagnet) {
+        if (!hasDownload) {
             entry.magnetUris.clear();
             entry.magnetUris.squeeze();
         }

@@ -858,6 +858,22 @@
         <translation>Installation required</translation>
     </message>
     <message>
+        <source>Install failed: interrupted</source>
+        <translation>Install failed: interrupted</translation>
+    </message>
+    <message>
+        <source>Install failed: download files not found</source>
+        <translation>Install failed: download files not found</translation>
+    </message>
+    <message>
+        <source>Install failed: missing installation directory</source>
+        <translation>Install failed: missing installation directory</translation>
+    </message>
+    <message>
+        <source>Automatic installation is unavailable for %1</source>
+        <translation>Automatic installation is unavailable for %1</translation>
+    </message>
+    <message>
         <location line="+1"/>
         <source>Downloading…</source>
         <translation>Downloading…</translation>
@@ -2852,9 +2868,115 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Could not recover the previous installation at %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save the game library</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save the installation task</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <location line="+14"/>
         <location line="+8"/>
         <source>ISO installer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Missing first archive volume: %1</source>
+        <translation>Missing first archive volume: %1</translation>
+    </message>
+    <message>
+        <source>Missing archive volume: %1</source>
+        <translation>Missing archive volume: %1</translation>
+    </message>
+    <message>
+        <source>Invalid archive volume: %1</source>
+        <translation>Invalid archive volume: %1</translation>
+    </message>
+    <message>
+        <source>Install 7-Zip to verify archive: %1</source>
+        <translation>Install 7-Zip to verify archive: %1</translation>
+    </message>
+    <message>
+        <source>Archive verification failed: %1
+%2</source>
+        <translation>Archive verification failed: %1
+%2</translation>
+    </message>
+    <message>
+        <source>Downloaded file does not match the catalog: %1</source>
+        <translation>Downloaded file does not match the catalog: %1</translation>
+    </message>
+    <message>
+        <source>Could not download an archive volume</source>
+        <translation>Could not download an archive volume</translation>
+    </message>
+    <message>
+        <source>Could not publish the downloaded archive volumes</source>
+        <translation>Could not publish the downloaded archive volumes</translation>
+    </message>
+    <message>
+        <source>Unsupported archive file</source>
+        <translation>Unsupported archive file</translation>
+    </message>
+    <message>
+        <source>Archive file detected</source>
+        <translation>Archive file detected</translation>
+    </message>
+    <message>
+        <source>Choose separate download and installation directories</source>
+        <translation>Choose separate download and installation directories</translation>
+    </message>
+    <message>
+        <source>Previous installation preserved at %1</source>
+        <translation>Previous installation preserved at %1</translation>
+    </message>
+    <message>
+        <source>Unsupported file in portable package: %1</source>
+        <translation>Unsupported file in portable package: %1</translation>
+    </message>
+    <message>
+        <source>This installer requires manual installation</source>
+        <translation>This installer requires manual installation</translation>
+    </message>
+    <message>
+        <source>This patch requires a different base version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The patch archive failed verification</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not prepare the patch files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not enough disk space to apply the patch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading a patch for %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wait for the game update to finish</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Imported %1 game(s) from Steam</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No new Steam games found</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not open this game in Steam</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -3200,9 +3322,9 @@
     </message>
 </context>
 <context>
-    <name>FriendsPage</name>
+    <name>LegacyFriendsPage</name>
     <message>
-        <location filename="../qml/app/FriendsPage.qml" line="+32"/>
+        <location filename="../qml/app/LegacyFriendsPage.qml" line="+32"/>
         <location line="+209"/>
         <source>Friends</source>
         <translation>Friends</translation>
@@ -3282,7 +3404,106 @@
     </message>
 </context>
 <context>
+    <name>GameDetailsAchievements</name>
+    <message>
+        <source>Achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hide achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading achievements…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Achievements are unavailable for this installation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Showing saved achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This game has no Steam achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 opened · %2 local points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Hidden achievement</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened locally</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1% of players · %2 points</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Opened by friend</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Show more</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refresh achievements</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Compare with friends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading comparison…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Comparison is temporarily unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Friend opened %1 achievements locally</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No friends have shared achievements for this game</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update shared progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Share local progress with friends</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Stop sharing progress</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>GameDetailsContent</name>
+    <message>
+        <source>Played on this device: less than a minute</source>
+        <translation>Played on this device: less than a minute</translation>
+    </message>
+    <message>
+        <source>Played on this device: %1 h %2 min</source>
+        <translation>Played on this device: %1 h %2 min</translation>
+    </message>
     <message>
         <location filename="../qml/app/GameDetailsContent.qml" line="+152"/>
         <source>Game not found</source>
@@ -3951,6 +4172,10 @@
         <source>Cancel</source>
         <translation>Cancel</translation>
     </message>
+    <message>
+        <source>SHA-256 provided</source>
+        <translation>SHA-256 provided</translation>
+    </message>
 </context>
 <context>
     <name>InstallStudio</name>
@@ -4044,6 +4269,14 @@
         <location line="+0"/>
         <source>Open download page</source>
         <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>SHA-256 provided</source>
+        <translation>SHA-256 provided</translation>
+    </message>
+    <message>
+        <source>Download unavailable</source>
+        <translation>Download unavailable</translation>
     </message>
 </context>
 <context>
@@ -4168,6 +4401,10 @@
             <numerusform>%n game</numerusform>
             <numerusform>%n games</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Import Steam games</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -5225,6 +5462,62 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <source>Refresh</source>
         <translation>Refresh</translation>
     </message>
+    <message>
+        <source>CorpaGames account</source>
+        <translation>CorpaGames account</translation>
+    </message>
+    <message>
+        <source>Signed in</source>
+        <translation>Signed in</translation>
+    </message>
+    <message>
+        <source>Sign in to CorpaGames</source>
+        <translation>Sign in to CorpaGames</translation>
+    </message>
+    <message>
+        <source>Sign out</source>
+        <translation>Sign out</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>Sign in</source>
+        <translation>Sign in</translation>
+    </message>
+    <message>
+        <source>Create account</source>
+        <translation>Create account</translation>
+    </message>
+    <message>
+        <source>Email</source>
+        <translation>Email</translation>
+    </message>
+    <message>
+        <source>Password</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>Register</source>
+        <translation>Register</translation>
+    </message>
+    <message>
+        <source>Back to sign in</source>
+        <translation>Back to sign in</translation>
+    </message>
+    <message>
+        <source>Public profile</source>
+        <translation>Public profile</translation>
+    </message>
+    <message>
+        <source>Public profile link</source>
+        <translation>Public profile link</translation>
+    </message>
+    <message>
+        <source>Open on website</source>
+        <translation>Open on website</translation>
+    </message>
 </context>
 <context>
     <name>SettingsHubPage</name>
@@ -6188,6 +6481,190 @@ Many multiplayer titles need an **Online Fix** (Steam API shim). The Steam plugi
         <location line="+120"/>
         <source>Friend</source>
         <translation>Friend</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformAccount</name>
+    <message>
+        <source>Could not load the CorpaGames profile</source>
+        <translation>Could not load the CorpaGames profile</translation>
+    </message>
+    <message>
+        <source>The CorpaGames session expired. Sign in again.</source>
+        <translation>The CorpaGames session expired. Sign in again.</translation>
+    </message>
+    <message>
+        <source>Email or password is incorrect.</source>
+        <translation>Email or password is incorrect.</translation>
+    </message>
+    <message>
+        <source>Could not register this email.</source>
+        <translation>Could not register this email.</translation>
+    </message>
+    <message>
+        <source>Enter a valid email and a password of 12 to 128 characters.</source>
+        <translation>Enter a valid email and a password of 12 to 128 characters.</translation>
+    </message>
+    <message>
+        <source>Too many attempts. Try again shortly.</source>
+        <translation>Too many attempts. Try again shortly.</translation>
+    </message>
+    <message>
+        <source>Could not connect to CorpaGames.</source>
+        <translation>Could not connect to CorpaGames.</translation>
+    </message>
+    <message>
+        <source>Could not change profile visibility.</source>
+        <translation>Could not change profile visibility.</translation>
+    </message>
+</context>
+<context>
+    <name>FriendsPage</name>
+    <message>
+        <source>Account friends</source>
+        <translation>Account friends</translation>
+    </message>
+</context>
+<context>
+    <name>AccountFriendsPage</name>
+    <message>
+        <source>Friends</source>
+        <translation>Friends</translation>
+    </message>
+    <message>
+        <source>Contacts by code</source>
+        <translation>Contacts by code</translation>
+    </message>
+    <message>
+        <source>Sign in to find friends by their CorpaGames profile ID.</source>
+        <translation>Sign in to find friends by their CorpaGames profile ID.</translation>
+    </message>
+    <message>
+        <source>Open account settings</source>
+        <translation>Open account settings</translation>
+    </message>
+    <message>
+        <source>Your profile ID</source>
+        <translation>Your profile ID</translation>
+    </message>
+    <message>
+        <source>Friend's profile ID or link</source>
+        <translation>Friend's profile ID or link</translation>
+    </message>
+    <message>
+        <source>Find profile</source>
+        <translation>Find profile</translation>
+    </message>
+    <message>
+        <source>Send request</source>
+        <translation>Send request</translation>
+    </message>
+    <message>
+        <source>No contacts or requests yet.</source>
+        <translation>No contacts or requests yet.</translation>
+    </message>
+    <message>
+        <source>Loading contacts…</source>
+        <translation>Loading contacts…</translation>
+    </message>
+    <message>
+        <source>Contacts are temporarily unavailable.</source>
+        <translation>Contacts are temporarily unavailable.</translation>
+    </message>
+    <message>
+        <source>Incoming request</source>
+        <translation>Incoming request</translation>
+    </message>
+    <message>
+        <source>Request sent</source>
+        <translation>Request sent</translation>
+    </message>
+    <message>
+        <source>Blocked</source>
+        <translation>Blocked</translation>
+    </message>
+    <message>
+        <source>Friend</source>
+        <translation>Friend</translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation>Offline</translation>
+    </message>
+    <message>
+        <source>Playing %1</source>
+        <translation>Playing %1</translation>
+    </message>
+    <message>
+        <source>Online</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <source>Accept</source>
+        <translation>Accept</translation>
+    </message>
+    <message>
+        <source>Decline</source>
+        <translation>Decline</translation>
+    </message>
+    <message>
+        <source>Cancel request</source>
+        <translation>Cancel request</translation>
+    </message>
+    <message>
+        <source>Remove friend</source>
+        <translation>Remove friend</translation>
+    </message>
+    <message>
+        <source>Open profile</source>
+        <translation>Open profile</translation>
+    </message>
+    <message>
+        <source>Unblock</source>
+        <translation>Unblock</translation>
+    </message>
+    <message>
+        <source>Block</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Block this profile?</source>
+        <translation>Block this profile?</translation>
+    </message>
+    <message>
+        <source>Blocking removes the contact and prevents new requests.</source>
+        <translation>Blocking removes the contact and prevents new requests.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancel</translation>
+    </message>
+</context>
+<context>
+    <name>arachnel::core::PlatformFriends</name>
+    <message>
+        <source>Enter another user's profile ID or a profile link from this server.</source>
+        <translation>Enter another user's profile ID or a profile link from this server.</translation>
+    </message>
+    <message>
+        <source>Contacts updated.</source>
+        <translation>Contacts updated.</translation>
+    </message>
+    <message>
+        <source>This profile is unavailable.</source>
+        <translation>This profile is unavailable.</translation>
+    </message>
+    <message>
+        <source>This contact or request is unavailable.</source>
+        <translation>This contact or request is unavailable.</translation>
+    </message>
+    <message>
+        <source>This user already sent you a request.</source>
+        <translation>This user already sent you a request.</translation>
+    </message>
+    <message>
+        <source>Could not update CorpaGames contacts.</source>
+        <translation>Could not update CorpaGames contacts.</translation>
     </message>
 </context>
 </TS>

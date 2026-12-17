@@ -20,12 +20,13 @@ public:
 
     const JobEntry* jobById(const QString& id) const;
     void upsertJob(const JobEntry& job);
+    bool commitInstallAttempt(const JobEntry& job);
     void removeJob(const QString& id);
 
     QVector<JobEntry> incompleteJobs() const;
 
     void load();
-    void save();
+    bool save();
 
 signals:
     void jobsChanged();

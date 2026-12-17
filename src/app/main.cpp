@@ -95,13 +95,10 @@ void applyTranslations(QQmlApplicationEngine& engine, QCoreApplication& app)
 int main(int argc, char* argv[])
 {
 #if defined(Q_OS_LINUX)
-    if (!qEnvironmentVariableIsEmpty("CORPAGAMES_APPDIR")) {
-        // QmlMaterial's desktop shaders require at least GLSL 1.30.
-        auto format = QSurfaceFormat::defaultFormat();
-        format.setVersion(3, 3);
-        format.setProfile(QSurfaceFormat::CoreProfile);
-        QSurfaceFormat::setDefaultFormat(format);
-    }
+    auto format = QSurfaceFormat::defaultFormat();
+    format.setVersion(3, 3);
+    format.setProfile(QSurfaceFormat::CoreProfile);
+    QSurfaceFormat::setDefaultFormat(format);
 #endif
 #if !defined(Q_OS_WIN)
     QApplication app(argc, argv);
@@ -110,6 +107,15 @@ int main(int argc, char* argv[])
 #endif
 
     arachnel::configureApplicationIdentity();
+
+#if defined(Q_OS_WIN)
+    const QString helpers = QCoreApplication::applicationDirPath() + QStringLiteral("/helpers");
+    if (QDir(helpers).exists()) {
+        qputenv("PATH", (QDir::toNativeSeparators(helpers + QStringLiteral("/python"))
+                        + QLatin1Char(';') + QDir::toNativeSeparators(helpers)
+                        + QLatin1Char(';') + qEnvironmentVariable("PATH")).toLocal8Bit());
+    }
+#endif
 
     const bool crashDialogMode = arachnel::isCrashDialogMode(argc, argv);
 
