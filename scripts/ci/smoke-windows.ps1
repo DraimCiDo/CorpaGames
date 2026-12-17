@@ -8,16 +8,14 @@ $ErrorActionPreference = 'Stop'
 $Installer = (Resolve-Path $Installer).Path
 $probe = Join-Path $PSScriptRoot '../../.cache/windows-smoke'
 $appDir = Join-Path $probe 'installed app'
-$env:APPDATA = Join-Path $probe 'roaming'
-$env:LOCALAPPDATA = Join-Path $probe 'local'
-New-Item -ItemType Directory -Force -Path $appDir, $env:APPDATA, $env:LOCALAPPDATA | Out-Null
+New-Item -ItemType Directory -Force -Path $appDir | Out-Null
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
 foreach ($name in @('QT_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH', 'PYTHONHOME', 'PYTHONPATH')) {
     Remove-Item "Env:$name" -ErrorAction SilentlyContinue
 }
 $env:QT_QUICK_BACKEND = 'software'
 $env:QT_QPA_PLATFORM = 'offscreen'
-$dataDir = Join-Path $env:APPDATA 'CorpaGames/CorpaGames'
+$dataDir = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'CorpaGames/CorpaGames'
 $log = Join-Path $dataDir 'run.log'
 $app = $null
 
