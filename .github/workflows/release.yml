@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      draft:
+        description: "Keep the release unpublished for verification"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -189,9 +194,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version }}
+          target_commitish: ${{ github.sha }}
           name: CorpaGames v${{ inputs.version }}
           body_path: RELEASE_NOTES.md
           prerelease: ${{ inputs.prerelease }}
+          draft: ${{ inputs.draft }}
           files: |
             release/CorpaGames-${{ inputs.version }}-Setup.exe
             release/CorpaGames-${{ inputs.version }}-x86_64.AppImage
