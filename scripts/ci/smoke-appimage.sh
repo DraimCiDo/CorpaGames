@@ -2,7 +2,17 @@
 set -euo pipefail
 IMAGE="$(readlink -f "$1")"
 PROBE="$(mktemp -d)"
-trap 'if [[ -n "${APP_PID:-}" ]]; then kill "$APP_PID" 2>/dev/null || true; fi; rm -rf "$PROBE"' EXIT
+cleanup() {
+    result=$?
+    trap - EXIT
+    if [[ -n "${APP_PID:-}" ]]; then
+        kill "$APP_PID" 2>/dev/null || true
+        wait "$APP_PID" 2>/dev/null || true
+    fi
+    rm -rf "$PROBE" 2>/dev/null || true
+    exit "$result"
+}
+trap cleanup EXIT
 cd "$PROBE"
 "$IMAGE" --appimage-extract >/dev/null
 APP="$PROBE/squashfs-root"
