@@ -14,7 +14,8 @@ foreach ($name in @('QT_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH', 'PY
     Remove-Item "Env:$name" -ErrorAction SilentlyContinue
 }
 $env:QT_QUICK_BACKEND = 'software'
-$env:QT_QPA_PLATFORM = 'offscreen'
+$env:QT_QPA_PLATFORM = 'windows'
+$env:QT_LOGGING_TO_CONSOLE = '1'
 $dataDir = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'CorpaGames/CorpaGames'
 $log = Join-Path $dataDir 'run.log'
 $app = $null
@@ -70,7 +71,9 @@ with zipfile.ZipFile('payload.zip', 'w') as archive:
     Set-Content (Join-Path $oldPlugin 'igruha_plugin.dll') 'incompatible Qt library fixture'
     Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
     $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-    $app = Start-Process (Join-Path $appDir 'arachnel_app.exe') -PassThru
+    $app = Start-Process (Join-Path $appDir 'arachnel_app.exe') -PassThru `
+        -RedirectStandardOutput (Join-Path $probe 'stdout.log') `
+        -RedirectStandardError (Join-Path $probe 'stderr.log')
     for ($i = 0; $i -lt 30; $i++) {
         Start-Sleep -Seconds 2
         if ($app.HasExited) { throw "Installed launcher exited: $($app.ExitCode)" }
@@ -92,4 +95,8 @@ with zipfile.ZipFile('payload.zip', 'w') as archive:
 } finally {
     Stop-InstalledApp
     if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
+    foreach ($name in @('stdout.log', 'stderr.log')) {
+        $output = Join-Path $probe $name
+        if (Test-Path -LiteralPath $output) { Get-Content -LiteralPath $output }
+    }
 }
