@@ -192,6 +192,11 @@ endif()
 
 qt_add_qml_module(arachnel_app ${_arachnel_qml_module_args})
 
+# Qt adds the source root, where VERSION shadows <version> on Windows.
+get_target_property(_arachnel_qml_includes arachnel_app INCLUDE_DIRECTORIES)
+list(REMOVE_ITEM _arachnel_qml_includes "${CMAKE_CURRENT_SOURCE_DIR}")
+set_property(TARGET arachnel_app PROPERTY INCLUDE_DIRECTORIES "${_arachnel_qml_includes}")
+
 arachnel_setup_translations(arachnel_app)
 
 add_dependencies(arachnel_app qml_materialplugin)
