@@ -63,8 +63,9 @@ jobs:
           if-no-files-found: error
 
       - name: Check minimal Ubuntu without Qt, Python or 7-Zip
+        timeout-minutes: 10
         run: |
-          docker run --rm -v "$PWD:/project:ro" ubuntu:22.04 /bin/bash -ec '
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/project:ro" ubuntu:22.04 /bin/bash -ec '
             apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update >/dev/null
             apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
             ! command -v python3
@@ -73,17 +74,19 @@ jobs:
             bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - name: Check Debian 12
+        timeout-minutes: 10
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          docker run --rm -v "$PWD:/project:ro" debian:12-slim /bin/bash -ec '
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/project:ro" debian:12-slim /bin/bash -ec '
             apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update >/dev/null
             apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 install -y --no-install-recommends libgl1 libegl1 libvulkan1 >/dev/null
             bash /project/scripts/ci/smoke-appimage.sh /project/dist-linux/CorpaGames-*-x86_64.AppImage
           '
       - name: Check Ubuntu 24.04 with Mesa OpenGL
+        timeout-minutes: 10
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          docker run --rm -v "$PWD:/project:ro" ubuntu:24.04 /bin/bash -ec '
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/project:ro" ubuntu:24.04 /bin/bash -ec '
             apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 update >/dev/null
             apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=2 install -y --no-install-recommends libgl1 libegl1 libvulkan1 xvfb xauth >/dev/null
             export LIBGL_ALWAYS_SOFTWARE=1 SMOKE_QPA_PLATFORM=xcb SMOKE_QUICK_BACKEND=
