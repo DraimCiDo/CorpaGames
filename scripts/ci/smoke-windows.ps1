@@ -6,7 +6,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $Installer = (Resolve-Path $Installer).Path
-$probe = Join-Path $PSScriptRoot '../../.cache/windows-smoke'
+$probe = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../.cache/windows-smoke'))
 $appDir = Join-Path $probe 'installed app'
 New-Item -ItemType Directory -Force -Path $appDir | Out-Null
 $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
@@ -28,7 +28,8 @@ function Stop-InstalledApp {
 try {
     foreach ($attempt in 1..2) {
         $setup = Start-Process -FilePath $Installer -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES',
-            '/NORESTART', "/DIR=`"$appDir`"") -PassThru -Wait
+            '/NORESTART', "/DIR=`"$appDir`"") -PassThru
+        if (-not $setup.WaitForExit(180000)) { throw 'Installer did not finish within three minutes' }
         if ($setup.ExitCode -ne 0) { throw "Installer failed: $($setup.ExitCode)" }
         Stop-InstalledApp
         if ($attempt -eq 1) {
