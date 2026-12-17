@@ -88,6 +88,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "choco install ninja failed" }
           choco install innosetup -y --no-progress --allow-downgrade
           if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+          choco install 7zip -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install 7zip failed" }
           choco install pkgconfiglite -y --no-progress --allow-downgrade
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::warning::pkgconfiglite install failed (non-fatal on Windows)"
@@ -150,6 +152,10 @@ jobs:
           Move-Item -LiteralPath CorpaGames-Setup.exe -Destination "CorpaGames-$v-Setup.exe" -Force
           # Guard against accidental "dev" stamped into the binary via file name only;
           # the app version comes from ARACHNEL_VERSION during cmake package.
+
+      - name: Check installed launcher and bundled tools
+        shell: pwsh
+        run: .\scripts\ci\smoke-windows.ps1 -Installer "CorpaGames-${{ inputs.version }}-Setup.exe" -Version "${{ inputs.version }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

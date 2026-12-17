@@ -638,6 +638,16 @@ Imports=qml
 
     Resolve-WindowsTlsRuntime -DestDir $DIST_DIR -QtPrefix $plan.Qt.Prefix
 
+    $sourcePlugins = Join-Path $BUILD_DIR "plugins"
+    foreach ($sourceId in @('freetp', 'online-fix', 'igruha')) {
+        $bundle = Join-Path $sourcePlugins $sourceId
+        if (-not (Test-Path -LiteralPath (Join-Path $bundle 'plugin.json'))) {
+            throw "Built source plugin missing: $sourceId"
+        }
+    }
+    Copy-Item -LiteralPath $sourcePlugins -Destination (Join-Path $DIST_DIR 'plugins') -Recurse -Force
+    & (Join-Path $ROOT 'scripts\ci\package-windows-tools.ps1') -DestDir $DIST_DIR
+
     $libtorrentDll = Resolve-LibtorrentSharedDll $BUILD_DIR
     if ($libtorrentDll) {
         $dllName = Split-Path -Leaf $libtorrentDll

@@ -108,6 +108,15 @@ int main(int argc, char* argv[])
 
     arachnel::configureApplicationIdentity();
 
+#if defined(Q_OS_WIN)
+    const QString helpers = QCoreApplication::applicationDirPath() + QStringLiteral("/helpers");
+    if (QDir(helpers).exists()) {
+        qputenv("PATH", (QDir::toNativeSeparators(helpers + QStringLiteral("/python"))
+                        + QLatin1Char(';') + QDir::toNativeSeparators(helpers)
+                        + QLatin1Char(';') + qEnvironmentVariable("PATH")).toLocal8Bit());
+    }
+#endif
+
     const bool crashDialogMode = arachnel::isCrashDialogMode(argc, argv);
 
     arachnel::installCrashLogging();
